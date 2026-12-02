@@ -13,3 +13,4 @@ runtime/
 data/
 work/
 *.log
+*.tsbuildinfo

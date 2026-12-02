@@ -15,3 +15,10 @@
 - [ ] Browser interface with transcript and readiness feedback
 - [ ] Automated checks and real model round trip
 - [ ] Human microphone verification
+
+## Section 2 — browser voice interface
+
+- Added the responsive React voice workspace with readiness, microphone controls,
+  generated-response transcript, a microphone waveform, and a pipeline event list.
+- Added WebRTC negotiation, playback permission recovery, and session teardown.
+- Production TypeScript/Vite build passes. Real audio integration is checked in the next section.
