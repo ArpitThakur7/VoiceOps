@@ -1,0 +1,56 @@
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+
+from voiceops.pipeline import bounded_messages, BrowserEvents
+from pipecat.frames.frames import BotStartedSpeakingFrame, BotStoppedSpeakingFrame
+from voiceops.server import SessionManager, app
+
+
+@pytest.mark.asyncio
+async def test_concurrent_session_admission():
+    manager = SessionManager()
+    results = await asyncio.gather(manager.reserve(), manager.reserve(), return_exceptions=True)
+    assert sum(isinstance(result, str) for result in results) == 1
+    rejected = next(result for result in results if isinstance(result, HTTPException))
+    assert rejected.status_code == 409
+    first = manager.session_id
+    await manager.stop("stale-session")
+    assert manager.session_id == first
+    await manager.stop(first)
+    assert await manager.reserve() != first
+
+
+def test_context_preserves_system_and_latest_request_with_bounded_size():
+    messages = [{"role": "system", "content": "Follow the current user request."}]
+    messages.extend({"role": "user", "content": f"Turn {i} " + "word " * 500} for i in range(40))
+    bounded = bounded_messages(messages)
+    assert bounded[0] == messages[0]
+    assert bounded[-1]["content"] == messages[-1]["content"][-1500:]
+    assert sum(len(message["content"]) for message in bounded[1:]) <= 7000
+    assert len(messages) == 41
+
+
+def test_remote_origin_cannot_control_local_session():
+    with TestClient(app) as client:
+        response = client.delete("/api/sessions/anything", headers={"Origin": "https://example.com"})
+        assert response.status_code == 403
+
+
+def test_offer_requires_valid_sdp_shape():
+    with TestClient(app) as client:
+        response = client.post("/api/offer", json={"type": "answer", "sdp": "short"})
+        assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_speech_events_are_unique_across_pipeline_directions():
+    events = []
+    observer = BrowserEvents(SimpleNamespace(send_app_message=events.append))
+    for frame in (BotStartedSpeakingFrame(), BotStartedSpeakingFrame(),
+                  BotStoppedSpeakingFrame(), BotStoppedSpeakingFrame()):
+        await observer.on_push_frame(SimpleNamespace(frame=frame))
+    assert [event["event"] for event in events] == ["bot_started", "bot_stopped"]

@@ -1,0 +1,136 @@
+"""Local FastAPI server with one-session admission and explicit cleanup."""
+import asyncio
+from contextlib import asynccontextmanager, suppress
+import logging
+import sys
+import uuid
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from loguru import logger as pipeline_logger
+
+from voiceops.config import LLM_URL, WEB_DIST, missing_assets
+
+logger = logging.getLogger(__name__)
+# Pipecat's debug logs include transcripts and prompts; keep them off by default.
+pipeline_logger.remove()
+pipeline_logger.add(sys.stderr, level="INFO")
+
+
+class Offer(BaseModel):
+    sdp: str = Field(min_length=10, max_length=64000)
+    type: str = Field(pattern="^offer$")
+
+
+class SessionManager:
+    def __init__(self):
+        self.session_id = None
+        self.connection = None
+        self.task = None
+        self.lock = asyncio.Lock()
+
+    async def reserve(self):
+        async with self.lock:
+            if self.session_id:
+                raise HTTPException(409, "A conversation is already active. End it before starting another.")
+            self.session_id = uuid.uuid4().hex
+            return self.session_id
+
+    async def stop(self, session_id):
+        async with self.lock:
+            if session_id != self.session_id:
+                return
+            if self.connection:
+                await self.connection.disconnect()
+            if self.task and self.task is not asyncio.current_task():
+                self.task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await self.task
+            self.session_id = self.connection = self.task = None
+
+
+manager = SessionManager()
+
+
+async def llm_ready():
+    try:
+        async with httpx.AsyncClient(timeout=2) as client:
+            response = await client.get(LLM_URL.removesuffix("/v1") + "/health")
+            return response.status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
+@asynccontextmanager
+async def lifespan(app):
+    yield
+    await manager.stop(manager.session_id)
+
+
+app = FastAPI(title="VoiceOps", lifespan=lifespan)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+
+
+@app.middleware("http")
+async def local_origin_only(request: Request, call_next):
+    origin = request.headers.get("origin")
+    if origin and origin not in {"http://localhost:8080", "http://127.0.0.1:8080", "http://localhost:5173", "http://127.0.0.1:5173"}:
+        return JSONResponse({"detail": "Open VoiceOps from its local address."}, status_code=403)
+    return await call_next(request)
+
+
+@app.get("/api/status")
+async def status():
+    missing = missing_assets()
+    ready = await llm_ready()
+    return {"ready": not missing and ready, "missing_assets": missing, "llm_ready": ready,
+            "busy": manager.session_id is not None,
+            "models": {"stt": "Whisper small.en", "llm": "Qwen3 4B · Q4_K_M", "tts": "Kokoro 82M · af_heart"}}
+
+
+@app.post("/api/offer")
+async def offer(body: Offer):
+    if missing_assets() or not await llm_ready():
+        raise HTTPException(503, "Local models are unavailable. Run setup.ps1 and start.ps1.")
+    session_id = await manager.reserve()
+    try:
+        from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
+        from voiceops.pipeline import load_speech_services, run_voice_session
+        speech_services = await asyncio.to_thread(load_speech_services)
+        connection = SmallWebRTCConnection(ice_servers=[])
+        manager.connection = connection
+        await connection.initialize(sdp=body.sdp, type=body.type)
+
+        async def run():
+            try:
+                await run_voice_session(connection, speech_services)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Voice session failed")
+                connection.send_app_message({"type": "voiceops", "event": "error", "message": "The speech pipeline stopped. Check the server log and reconnect."})
+            finally:
+                connection.send_app_message({"type": "voiceops", "event": "connection_lost",
+                                             "message": "Session ended. Start a new conversation to continue."})
+                # Schedule cleanup outside this task so stop() can await it safely.
+                asyncio.create_task(manager.stop(session_id))
+
+        manager.task = asyncio.create_task(run())
+        return {**connection.get_answer(), "session_id": session_id}
+    except BaseException:
+        await manager.stop(session_id)
+        raise
+
+
+@app.delete("/api/sessions/{session_id}")
+async def stop(session_id: str):
+    await manager.stop(session_id)
+    return {"stopped": True}
+
+
+if WEB_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
