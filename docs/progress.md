@@ -37,3 +37,16 @@
   ending a conversation releases the session. Runtime Hugging Face access was set offline.
 - Browser inspection verified ready state, desktop layout, and no horizontal overflow at a
   narrow viewport. Human microphone, browser playback, and interruption quality remain unverified.
+
+## Section 4 — setup verification and handoff (2026-12-02)
+
+- Reran the complete setup script successfully: locked dependencies, model/runtime verification,
+  editable package installation, npm clean installation, and the production build completed.
+- Added installation, launch, verification, troubleshooting, model-source, and lifecycle documentation.
+- GitHub synchronization recovered after a temporary certificate-trust failure. The repository
+  remains private; milestones are separate commits in the same repository.
+- Stopped test-owned model and application processes. Start the installed project with `start.ps1`.
+- Next manual check: start a conversation in the browser, allow microphone access, speak a request,
+  hear the response, then end the conversation and confirm the browser microphone indicator clears.
+- Next implementation section: phase-two interruption handling and evaluation; booking actions are
+  deliberately outside this first implementation.
