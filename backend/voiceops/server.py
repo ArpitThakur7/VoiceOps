@@ -89,6 +89,7 @@ class SessionManager:
 
 
 manager = SessionManager()
+timeline = TimelineStore()
 
 
 async def llm_ready():
@@ -159,9 +160,8 @@ async def offer(body: Offer):
         speech_services = await asyncio.to_thread(load_speech_services)
         connection = SmallWebRTCConnection(ice_servers=[])
         manager.connection = connection
-        archive = TimelineStore()
-        await database_call(archive.start, session_id)
-        recorder = TimelineRecorder(archive, session_id, connection.send_app_message)
+        await database_call(timeline.start, session_id)
+        recorder = TimelineRecorder(timeline, session_id, connection.send_app_message)
         dialogue = Dialogue(recorder.send)
         manager.workflow = BookingWorkflow(session_id, dialogue)
         manager.recorder = recorder
@@ -199,6 +199,19 @@ async def stop(session_id: str):
 @app.get("/api/services")
 async def services():
     return {"services": await database_call(BookingStore().services)}
+
+
+@app.get("/api/history")
+async def history():
+    return {"sessions": await database_call(timeline.recent)}
+
+
+@app.get("/api/history/{session_id}")
+async def replay(session_id: str):
+    saved = await database_call(timeline.read, session_id)
+    if saved is None:
+        raise HTTPException(404, "No saved conversation with this ID.")
+    return saved
 
 
 @app.get("/api/bookings")

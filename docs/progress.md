@@ -180,3 +180,11 @@
   remains authoritative for accepted confirmations.
 - Tested archive isolation, retry deduplication, event order and reopening through a fresh store.
   The browser discloses local transcript storage before requesting the microphone.
+
+## Section 15 — read-only conversation replay (2026-12-04)
+
+- Added a session picker for the 50 most recent calls and a text replay with timestamps,
+  turn numbers, previous/next controls and automatic stepping.
+- Replay loads a snapshot through GET requests. Navigating events happens in the browser.
+  An HTTP regression check reads a confirmed booking twice and verifies that the operation
+  and booking receipt stay identical.

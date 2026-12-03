@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { VoiceConnection, type VoiceEvent } from "./voice";
 import { emptySession, reduceSession } from "./session";
 import { BookingPanel } from "./BookingPanel";
+import { ReplayPanel } from "./ReplayPanel";
 
 type Status = {
   ready: boolean;
@@ -348,6 +349,7 @@ export function App() {
         </div>
         <BookingPanel booking={session.booking} appliance={session.appliance} connection={connection.current}
           active={active && phase !== "connecting"} speechPending={session.speechPending} />
+        <ReplayPanel />
         <section className="model-strip" aria-label="Local pipeline">
           <div>
             <span>SPEECH TO TEXT</span>

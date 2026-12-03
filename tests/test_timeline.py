@@ -37,3 +37,26 @@ async def test_ordered_timeline_survives_reopen_and_duplicate_delivery(store):
     assert events[4]["detail"]["text"] == "The oven."
     assert events[6]["detail"]["receipt"]["booking_id"] == "demo"
     assert [e["sequence"] for e in events] == sorted({e["sequence"] for e in events})
+
+
+def test_replay_api_preserves_confirmed_booking(store, monkeypatch):
+    from fastapi.testclient import TestClient
+    from voiceops import server
+
+    archive = TimelineStore(store.connect)
+    monkeypatch.setattr(server, "timeline", archive)
+    archive.start("demo")
+    slot = store.available("oven", "central")[0]
+    proposal = store.propose("demo", 1, slot["slot_id"], "central")
+    receipt = store.confirm("demo", proposal["proposal_id"], 1)
+    before = store.operation(proposal["proposal_id"])
+    archive.append("demo", [{"sequence": 14, "turn_id": 1, "elapsed_ms": 5200,
+                             "event": "operation_status", "receipt": receipt}])
+    with TestClient(server.app) as client:
+        assert client.get("/api/history").json()["sessions"][0]["id"] == "demo"
+        for _ in range(2):
+            replay = client.get("/api/history/demo").json()
+            assert replay["events"][0]["detail"]["receipt"] == receipt
+        assert client.get("/api/history/missing").status_code == 404
+    assert store.operation(proposal["proposal_id"]) == before
+    assert store.recent() == [receipt]

@@ -581,6 +581,13 @@ footer {
 .operation-panel { border-top: 1px solid #354238; margin-top: 24px; padding-top: 20px; }
 .operation-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .operation-heading h3 { font-weight: 500; font-size: 16px; margin: 8px 0; }
+.replay summary { cursor: pointer; font-size: 18px; }
+.replay .operation-heading { margin: 20px 0 10px; }
+.replay select, .operator-input { width: 100%; background: #101713; color: #e6eee8; border: 1px solid #455248; border-radius: 7px; padding: 10px; font: inherit; }
+.replay-entry { margin-top: 16px; padding: 18px; background: #131b16; border-left: 2px solid #91b861; overflow-wrap: anywhere; }
+.replay-entry small { color: #adbfad; }
+.replay-entry h3 { margin: 10px 0; }
+.replay-entry p { line-height: 1.5; }
 .operation-heading button, .operation-row button { padding: 8px 12px; font-size: 11px; white-space: nowrap; }
 .operation-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px solid #2d3c30; padding: 14px 0; font-size: 12px; }
 .operation-row > div { min-width: 0; }
