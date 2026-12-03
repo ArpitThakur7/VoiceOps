@@ -575,6 +575,22 @@ footer {
 .proposal-empty p { max-width: 290px; }
 .proposal-icon { color: #a6ce75; font-size: 32px; }
 .receipt-status { font-size: 12px; color: #c9f36b; }
+.confirm-change { width: 100%; margin-top: 8px; }
+.saved-bookings .booking-status { display: inline-block; font-size: 10px; padding: 3px 7px; border-radius: 12px; margin-left: 8px; background: #30412b; color: #c1dba9; }
+.saved-bookings .booking-status.cancelled { background: #3c3030; color: #d8aeaa; }
+.operation-panel { border-top: 1px solid #354238; margin-top: 24px; padding-top: 20px; }
+.operation-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.operation-heading h3 { font-weight: 500; font-size: 16px; margin: 8px 0; }
+.operation-heading button, .operation-row button { padding: 8px 12px; font-size: 11px; white-space: nowrap; }
+.operation-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px solid #2d3c30; padding: 14px 0; font-size: 12px; }
+.operation-row > div { min-width: 0; }
+.operation-row strong { font-weight: 500; }
+.operation-state { display: inline-block; margin-left: 10px; color: #a9b8ab; font-size: 11px; }
+.operation-state.pending, .operation-state.unknown, .operation-state.not_recorded { color: #e0ca8a; }
+.operation-state.succeeded { color: #c9f36b; }
+.operation-state.failed { color: #e7ada1; }
+.operation-row code { display: block; margin-top: 7px; font-size: 10px; color: #8c9b90; overflow-wrap: anywhere; }
+.operation-row p { color: #c1b9a4; font-size: 12px; line-height: 1.6; max-width: 500px; }
 .saved-bookings { border-top: 1px solid #354238; margin-top: 24px; padding-top: 18px; font-size: 12px; color: #a8b8ac; }
 .saved-bookings summary { cursor: pointer; }
 .saved-bookings summary span { float: right; color: #8d9e91; }

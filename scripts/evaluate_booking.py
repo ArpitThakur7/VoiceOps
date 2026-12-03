@@ -20,11 +20,11 @@ UTTERANCES = [
 ]
 
 
-def fixtures():
-    OUTPUT.mkdir(parents=True, exist_ok=True)
+def fixtures(texts=UTTERANCES, output=OUTPUT):
+    output.mkdir(parents=True, exist_ok=True)
     model, result = None, {}
-    for text in UTTERANCES:
-        path = OUTPUT / (hashlib.sha256(("af_heart:" + text).encode()).hexdigest()[:20] + ".npy")
+    for text in texts:
+        path = output / (hashlib.sha256(("af_heart:" + text).encode()).hexdigest()[:20] + ".npy")
         if not path.exists():
             model = model or Kokoro(str(ROOT / "models/kokoro-v1.0.onnx"), str(ROOT / "models/voices-v1.0.bin"))
             samples, rate = model.create(text, voice="af_heart", lang="en-us")

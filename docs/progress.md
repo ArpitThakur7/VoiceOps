@@ -158,3 +158,15 @@
   an unknown outcome separately from a request whose acceptance was recorded.
 - The process-crash evaluation passed all five cases, including a lost response after commit.
   Tests cover changed terms, concurrent confirmations, database outages and consent wording.
+
+## Section 13 — Phase 4 booking controls and end-to-end verification (2026-12-04)
+
+- Added screen controls to review and confirm a reschedule or cancellation. Saved visits show
+  the current appointment state. Confirmation status can be checked after a browser reload.
+- Verified the nine-turn synthetic speech workflow and all five process-crash scenarios.
+  Booking, rescheduling and cancellation kept one booking ID, and retries returned each
+  action's original result. See [Phase 4 verification](phase4.md#verification).
+- The verification run passed 67 backend checks, 8 client checks, the web production build
+  and the Python dependency check. Browser inspection covered saved visits and completed actions.
+- Phase 4 is complete for the local demo. Physical microphone input and speaker playback
+  still require a manual check.

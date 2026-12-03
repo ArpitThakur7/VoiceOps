@@ -126,7 +126,7 @@ server timings from the decoded-audio measurements in [the evaluation report](ph
 1. Implemented: speech loop and a local start/stop interface.
 2. Implemented: tuned interruptions, stale-response cancellation, and structured conversation state.
 3. Implemented: PostgreSQL-backed demo service coverage, policy lookup, availability, and confirmed booking.
-4. Extend basic idempotency/slot uniqueness with durable operation recovery, timeout reconciliation, and rescheduling.
+4. Implemented durable operation recovery, timeout reconciliation, cancellation and atomic rescheduling.
 5. Persisted event timelines, replay, and operator handoff.
 6. Repeatable speech and workflow evaluations with held-out scenarios.
 
@@ -176,7 +176,7 @@ when the user starts speaking. New non-confirmation utterances invalidate prior 
 five-minute expiry, current fees/coverage, future start times, and unique slot/proposal constraints.
 Database work runs in worker threads with connection, statement and lock timeouts. Once explicit
 consent is accepted, cancellation of its response does not cancel the accepted transaction;
-the application finishes reading its receipt. Broader distributed recovery remains Phase 4.
+the application finishes reading its receipt. Phase 4 extends this path across process restarts.
 
 The launcher manages a separate PostgreSQL cluster at `runtime/postgres`, bound to loopback
 port 55432 with a generated SCRAM password. Seeding uses stable natural keys to preserve bookings.
@@ -184,17 +184,44 @@ Tests create and drop their own unique schemas without truncating application ta
 uses a fixed local demo customer, not a production authentication system. No real PII is collected.
 See [Phase 3](phase3.md) for workflow semantics, API contracts, test results and limitations.
 
-## Business workflow
+## Phase four — recoverable booking changes
 
-Implemented demo: collect appliance/area -> check options -> offer a slot -> confirm a versioned
-proposal -> commit -> read receipt. Corrections invalidate prior proposals. Retries of an acknowledged
-confirmation return the same receipt. After an uncertain failure, check saved bookings; durable
-operation-ID reconciliation and authenticated customer identity are later phases.
+The voice agent adds two tools. `list_bookings` numbers saved visits for the current conversation.
+`select_booking` resolves a displayed number to an existing booking and revision. On screen, the
+selected row supplies the same booking ID and revision. The server prepares either a cancellation
+proposal or a choice of replacement slots. Only a matching confirmation phrase or a confirmation
+button for the current proposal accepts the change.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Reviewed: Prepare proposal
+    Reviewed --> Pending: Commit matching consent and operation ID
+    Reviewed --> Invalid: Change details or let proposal expire
+    Pending --> Succeeded: Commit booking change and receipt together
+    Pending --> Failed: Record business rejection
+    Pending --> Pending: Restart or recover after a transient failure
+    Succeeded --> [*]
+    Failed --> [*]
+```
+
+Each operation uses its proposal UUID as its immutable request identifier. Acceptance takes
+a per-customer lock and prevents a second confirmation while an earlier operation is pending.
+Execution locks the operation, checks the booking revision and applies the mutation in one
+PostgreSQL transaction with its terminal result. Rescheduling updates the existing booking in
+place. The unique index on active slots rejects conflicting claims. Cancellation increments
+the revision, releases the slot and preserves the booking record.
+
+FastAPI starts a recovery worker at startup. It scans due operations every five seconds, with
+backoff after transient database errors. Both the worker and a manual retry call the same
+execution method. The browser polls status across sessions and keeps unresolved screen
+confirmation IDs in local storage. The saved booking gives the current appointment, while the
+operation receipt records what happened to that particular request. See the [Phase 4 guide](phase4.md).
 
 ## Future data model
 
-Implemented: services, slots, proposals and bookings. Future: authenticated customers, operations,
-persisted sessions/turns/events/tool calls, policy documents/chunks, handoffs and evaluation runs.
+The current schema stores services, slots, proposals, bookings and confirmation operations.
+Future work includes authenticated customers, persisted sessions and turns, tool events,
+policy documents, handoffs and evaluation runs.
 Audio retention remains opt-in.
 
 ## Verification

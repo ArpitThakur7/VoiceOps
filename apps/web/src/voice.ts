@@ -1,3 +1,5 @@
+import { trackOperation } from "./recovery";
+
 export type Slot = {
   slot_id: string;
   starts_at: string;
@@ -13,12 +15,27 @@ export type Proposal = Slot & {
   revision: number;
   expires_at: string;
   area: string;
+  kind: "book" | "cancel" | "reschedule";
+  previous_starts_at?: string;
 };
 export type Receipt = Slot & {
   booking_id: string;
   proposal_id: string;
   confirmed_at: string;
   area: string;
+  status: "active" | "cancelled";
+  action: "book" | "cancel" | "reschedule";
+  booking_revision: number;
+  updated_at: string;
+};
+export type Operation = {
+  id: string;
+  kind?: "book" | "cancel" | "reschedule";
+  status: "pending" | "succeeded" | "failed" | "unknown" | "not_recorded";
+  attempts?: number;
+  result?: Receipt | null;
+  error_message?: string | null;
+  accepted_at?: string;
 };
 export type BookingState = {
   version: number;
@@ -26,6 +43,10 @@ export type BookingState = {
   slots: Slot[];
   proposal: Proposal | null;
   receipt: Receipt | null;
+  saved: Receipt[];
+  selected_booking: Receipt | null;
+  mode: "book" | "cancel" | "reschedule";
+  operation: Operation | null;
 };
 export type VoiceEvent = {
   type: string;
@@ -215,14 +236,21 @@ export class VoiceConnection {
     if (!this.closed) this.onEvent({ type: "voiceops", event: "booking_sync", booking });
   }
 
-  async bookingAction(action: "tools" | "confirm", body: unknown) {
+  async bookingAction(action: "tools" | "confirm" | "changes", body: unknown) {
     if (this.closed || !this.sessionId) throw new Error("Start a conversation first.");
-    const response = await fetch(`/api/sessions/${this.sessionId}/${action}`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
-    });
+    if (action === "confirm") trackOperation((body as { proposal_id: string }).proposal_id);
+    let response: Response;
+    try {
+      response = await fetch(`/api/sessions/${this.sessionId}/${action}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
+      });
+    } catch (failure) {
+      if (action === "confirm") throw new Error("The response was interrupted. Check confirmation status before retrying.");
+      throw failure;
+    }
     const result = await response.json();
-    await this.syncBooking();
+    await this.syncBooking().catch(() => {});
     if (!response.ok) throw new Error(result.detail ?? "The booking action failed.");
     return result;
   }

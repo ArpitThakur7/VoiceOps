@@ -393,7 +393,7 @@ export function App() {
           </div>
         </details>
         <footer>
-          VoiceOps <span>Voice to confirmed action · Phase 3</span>
+          VoiceOps <span>Recoverable booking changes · Phase 4</span>
         </footer>
       </main>
     </div>

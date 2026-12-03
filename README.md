@@ -4,7 +4,8 @@ A local voice agent for service operations. The implemented speech loop connects
 microphone to recognition, a local language model, and synthesized speech over WebRTC.
 Phase two adds interruptions, correction state, stale-response protection, and audio evaluation.
 Phase three adds local service tools, PostgreSQL availability, reviewed proposals, and confirmed
-demo bookings with persistent receipts.
+demo bookings with persistent receipts. Phase four lets you reschedule or cancel a saved visit
+and recover the outcome when a confirmation is interrupted.
 
 ## Stack
 
@@ -16,8 +17,8 @@ demo bookings with persistent receipts.
 - Silero voice activity detection
 - PostgreSQL 18 and Psycopg 3.3.9 for the local demo booking workflow
 
-The app supports one active English conversation. Later phases add advanced transaction recovery,
-rescheduling, document retrieval, session replay, and broader evaluation. Dependencies and model
+The app supports one active English conversation. Later phases cover operator handoff, session
+replay, and broader evaluation. Dependencies and model
 assets run locally. Initial setup needs internet access to download them.
 
 ## Run on this computer
@@ -52,6 +53,25 @@ areas. Every visit is a demo: **no payment is collected and no technician is dis
 A plain "yes" does not confirm. Any other spoken turn invalidates the previous proposal, so
 select a slot again after changing details or asking a question. Proposals expire after five minutes.
 See [Phase 3 setup, confirmation rules and verification](docs/phase3.md).
+
+## Change a saved visit
+
+Start a conversation and say **“List my bookings.”** Choose the number for the active future
+visit you want to change. You can also open **Saved demo bookings** and use the controls beside
+the matching booking reference.
+
+| Action | Request | Review and confirm |
+| --- | --- | --- |
+| Reschedule | Say **“Reschedule booking one”** or click **Reschedule** on the intended visit. | Choose a replacement slot, review both times, then say **“Confirm reschedule”** or click the matching button. |
+| Cancel | Say **“Cancel booking one”** or click **Review cancellation** on the intended visit. | Review the appointment being cancelled, then say **“Confirm cancellation”** or click the matching button. |
+
+The booking reference stays the same after a move. If another request takes the replacement
+slot, your original appointment stays booked. Cancellation releases the slot and marks the
+visit **Cancelled** in history.
+
+If you lose a confirmation response, choose **Check status** in the confirmation panel.
+VoiceOps resumes accepted requests after a restart. **Recover now** retries the same accepted
+operation. See the [Phase 4 recovery guide](docs/phase4.md).
 
 ## Set up another Windows computer
 
@@ -116,6 +136,21 @@ It checks spoken lookup, slot selection, appliance correction, rejected ambiguou
 explicit confirmation, duplicate receipt handling and persistence across reconnects. Reports and
 synthetic audio fixtures stay in ignored `runtime/booking-evaluation/`.
 
+To exercise recovery after a process exits, run the following from the project root. The
+script creates its own PostgreSQL schema and writes its results to `runtime/recovery-evaluation/report.json`.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_recovery.py
+```
+
+With the app running and the voice session free, the following command exercises spoken
+booking, rescheduling, and cancellation. A successful run leaves one cancelled dryer visit
+in local demo history and writes its report to `runtime/change-evaluation/report.json`.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_changes.py
+```
+
 ## Interrupt and correct the agent
 
 While the agent is speaking, say something like: **"Sorry, I meant my dishwasher, not my
@@ -130,13 +165,14 @@ starts with empty conversation state. No paid service or additional model is nee
 
 - One English conversation at a time, at most 10 minutes; idle sessions expire after 90 seconds.
 - Buffered utterance transcription, a bounded model/tool decision, and chunked speech output.
-- Recent context is bounded to 10 messages and 7,000 characters, with per-message truncation.
+- The pipeline keeps up to 10 recent messages and 7,000 characters. The booking agent sends up
+  to six recent messages (3,600 characters total) alongside the system instruction and current booking details.
 - Conversation text is held in memory; normal operation does not record audio or save transcripts.
   Default pipeline logging excludes verbose prompt/transcript logs. Synthetic checks save fixtures.
-- Demo service data, proposals and booking receipts persist in the local PostgreSQL cluster.
+- Demo service data, proposals, bookings and confirmation operations persist in the local PostgreSQL cluster.
   This is a single local demo identity, without real customer details or multi-user authentication.
 - App and model servers listen on loopback only, on ports 8080 and 8081. Remote deployment,
-  authentication for multiple users, production load and distributed write recovery are later work.
+  authentication for multiple users and production load testing are later work.
 - Voice start requires about 180 ms of detected speech. The turn policy waits for both a quiet
   interval and finalized Whisper transcription, with a 10-second watchdog for stalled turns.
 - Appliance state covers a small English vocabulary, aliases, simple preceding negation, and
@@ -155,8 +191,9 @@ Read `runtime/logs/backend.log` and `runtime/logs/llama.log` for startup errors.
 models are unavailable, run setup with a working network and restart. Keep ports 8080/8081
 available. Model loading may take a few seconds when starting a conversation.
 The database needs port 55432. If it is unavailable, check `runtime/postgres/server.log` and the
-PostgreSQL binary path described in the Phase 3 guide. If a confirmation request fails, refresh
-saved bookings before preparing a replacement; never assume a lost response means no write occurred.
+PostgreSQL binary path described in the Phase 3 guide. After a timeout or restart, check the
+operation's status first. A completed operation has a saved receipt. A failed change shows the
+reason so you can refresh the booking and review a new proposal.
 
 For frontend changes, run `npm run dev` inside `apps/web` while the launcher runs; Vite proxies
 `/api` to port 8080. Run `npm run build` to update the frontend served by the launcher.

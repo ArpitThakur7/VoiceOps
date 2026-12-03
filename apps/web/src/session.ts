@@ -30,7 +30,8 @@ export function emptySession(): SessionView {
     interruptions: 0,
     appliance: null,
     metrics: {},
-    booking: { version: -1, area: "central", slots: [], proposal: null, receipt: null },
+    booking: { version: -1, area: "central", slots: [], proposal: null, receipt: null,
+      saved: [], selected_booking: null, mode: "book", operation: null },
     speechPending: false,
   };
 }
