@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react";
+import type { BookingState, Receipt, VoiceConnection, Slot } from "./voice";
+
+const appliances = ["dishwasher", "washing machine", "refrigerator", "microwave", "oven", "dryer"];
+function when(slot: Slot) {
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "short", day: "numeric", month: "short", year: "numeric",
+    hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata",
+  }).format(new Date(slot.starts_at)) + " IST";
+}
+function price(slot: Slot) {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: slot.currency, maximumFractionDigits: 0 }).format(slot.fee_paise / 100);
+}
+
+export function BookingPanel({ booking, appliance, connection, active, speechPending }: {
+  booking: BookingState; appliance: string | null; connection: VoiceConnection | null;
+  active: boolean; speechPending: boolean;
+}) {
+  const [selection, setSelection] = useState("dishwasher");
+  const [area, setArea] = useState("central");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [history, setHistory] = useState<Receipt[]>([]);
+  const [historyError, setHistoryError] = useState("");
+  useEffect(() => { if (appliance) setSelection(appliance); }, [appliance]);
+  useEffect(() => setArea(booking.area), [booking.area]);
+  async function refreshHistory() {
+    try {
+      const response = await fetch("/api/bookings", { signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error("Saved bookings are unavailable. Check the local database and refresh.");
+      setHistory((await response.json()).bookings);
+      setHistoryError("");
+    } catch (failure) { setHistoryError(failure instanceof Error ? failure.message : "Could not load saved bookings."); }
+  }
+  useEffect(() => { void refreshHistory(); }, [booking.receipt?.booking_id]);
+  async function action(kind: "tools" | "confirm", body: unknown) {
+    if (!connection || busy) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await connection.bookingAction(kind, body);
+      setNotice(result.message ?? "Demo booking saved. Your receipt is shown below.");
+      if (kind === "confirm") await refreshHistory();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "The request failed. Check saved bookings before retrying.");
+      await refreshHistory();
+    } finally { setBusy(false); }
+  }
+  const disabled = !active || speechPending || busy;
+  const proposal = booking.proposal;
+  const expired = !!proposal && Date.parse(proposal.expires_at) <= Date.now();
+  const changedSelection = !!proposal && (proposal.appliance !== selection || proposal.area !== area);
+  return <section className="booking-panel" aria-label="Demo service booking">
+    <div className="booking-heading"><div><span className="eyebrow">FROM CONVERSATION TO ACTION</span>
+      <h2>Find a visit. Review it. Confirm.</h2></div><span className="demo-badge">Demo appointments</span></div>
+    <p className="booking-intro">Local demo customer · No payment or technician dispatch. All appointment times are in India Standard Time.</p>
+    <div className="booking-grid">
+      <div className="booking-options">
+        <div className="booking-fields">
+          <label>Appliance<select value={selection} onChange={e => setSelection(e.target.value)} disabled={disabled}>
+            {appliances.map(value => <option value={value} key={value}>{value}</option>)}</select></label>
+          <label>Demo area<select value={area} onChange={e => setArea(e.target.value)} disabled={disabled}>
+            <option value="central">Central</option><option value="north">North</option><option value="south">South (outside coverage)</option>
+          </select></label>
+        </div>
+        <div className="booking-actions">
+          <button className="secondary" disabled={disabled} onClick={() => void action("tools", { name: "lookup_service", arguments: { appliance: selection, area } })}>Service & policy</button>
+          <button className="secondary" disabled={disabled} onClick={() => void action("tools", { name: "check_availability", arguments: { appliance: selection, area } })}>{busy ? "Working…" : "Check availability"}</button>
+        </div>
+        {!active && <p className="booking-hint">Start a conversation to check slots and prepare a proposal.</p>}
+        {speechPending && <p className="booking-hint">Finishing your spoken request. Previous proposals cannot be confirmed while details change.</p>}
+        {error && <div className="error" role="alert">{error}</div>}
+        {notice && <p className="booking-notice" role="status">{notice}</p>}
+        <div className="slot-list">{booking.slots.map((slot, index) => <button className="slot-option" key={slot.slot_id} disabled={disabled}
+          onClick={() => void action("tools", { name: "prepare_booking", arguments: { slot_number: index + 1 } })}>
+          <span className="slot-number">0{index + 1}</span><span><strong>{when(slot)}</strong><small>{slot.service} · {slot.duration_minutes} min · {price(slot)}</small></span><span aria-hidden="true">↗</span>
+        </button>)}</div>
+        {booking.slots.length > 0 && <p className="booking-hint">Choose a slot to review. Availability is checked again when you confirm.</p>}
+      </div>
+      <div className="proposal-card" aria-live="polite">
+        {proposal ? <>
+          <span className="eyebrow">REVIEW BEFORE SAVING</span><h3>{proposal.service}</h3>
+          <dl><div><dt>Appointment</dt><dd>{when(proposal)}</dd></div><div><dt>Area</dt><dd>{proposal.area}</dd></div>
+            <div><dt>Duration</dt><dd>{proposal.duration_minutes} minutes</dd></div><div><dt>Demo visit fee</dt><dd>{price(proposal)}</dd></div></dl>
+          <p>{proposal.policy}</p><p className="booking-hint">{expired ? "This proposal has expired. Choose a slot again." : "Expires in five minutes. Changing the request requires a new proposal."}</p>
+          {changedSelection && <p className="booking-hint">Your selection changed. Check availability and review a new proposal.</p>}
+          <button className="start-call" disabled={disabled || expired || changedSelection} onClick={() => void action("confirm", { proposal_id: proposal.proposal_id, revision: proposal.revision })}>Confirm demo booking</button>
+          <p className="booking-hint">Or say exactly: “Confirm booking.”</p>
+        </> : booking.receipt ? <>
+          <span className="receipt-status">✓ Saved in the local database</span><h3>{booking.receipt.service}</h3>
+          <p>{when(booking.receipt)} · {booking.receipt.area} · {price(booking.receipt)}</p>
+          <span className="eyebrow">BOOKING REFERENCE</span><code>{booking.receipt.booking_id}</code>
+          <p className="booking-hint">This is a demo booking. No payment was taken.</p>
+        </> : <div className="proposal-empty"><span className="proposal-icon" aria-hidden="true">◷</span><h3>Your proposal will appear here.</h3>
+          <p>Ask “Check dishwasher availability in Central,” then choose a time. Nothing is booked until you confirm.</p></div>}
+      </div>
+    </div>
+    <details className="saved-bookings"><summary>Saved demo bookings <span>{history.length} most recent</span></summary>
+      <button className="secondary" onClick={() => void refreshHistory()}>Refresh saved bookings</button>
+      {historyError && <p role="alert">{historyError}</p>}
+      {!historyError && !history.length && <p>No demo bookings have been saved yet.</p>}
+      {history.map(receipt => <article key={receipt.booking_id}><strong>{receipt.service}</strong><span>{when(receipt)} · {receipt.area} · {price(receipt)}</span><code>{receipt.booking_id}</code></article>)}
+    </details>
+  </section>;
+}

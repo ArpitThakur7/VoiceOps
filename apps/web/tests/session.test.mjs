@@ -52,3 +52,24 @@ test("a new session clears old turns, cancellations and measurements", () => {
   assert.equal(state.revision, 0);
   assert.deepEqual(state.interrupted, []);
 });
+
+test("an older HTTP booking poll cannot restore a replaced proposal", () => {
+  const booking = { version: 3, area: "central", slots: [], proposal: null, receipt: null };
+  let state = reduceSession(emptySession(), { ...event(1, "booking_state"), booking });
+  state = reduceSession(state, { event: "booking_sync", booking: { ...booking, version: 2, proposal: { proposal_id: "old" } } });
+  assert.equal(state.booking.proposal, null);
+  assert.equal(state.booking.version, 3);
+  state = reduceSession(state, { event: "booking_sync", booking: { ...booking, version: 4, receipt: { booking_id: "saved" } } });
+  assert.equal(state.booking.receipt.booking_id, "saved");
+});
+
+test("confirmation stays blocked while a corrected spoken turn is pending", () => {
+  let state = reduceSession(emptySession(), event(1, "response_started", 1));
+  state = reduceSession(state, event(2, "user_started"));
+  state = reduceSession(state, event(3, "response_interrupted", 1));
+  state = reduceSession(state, event(4, "response_started", 2));
+  state = reduceSession(state, event(5, "response_finished", 1));
+  assert.equal(state.speechPending, true);
+  state = reduceSession(state, event(6, "response_finished", 2));
+  assert.equal(state.speechPending, false);
+});

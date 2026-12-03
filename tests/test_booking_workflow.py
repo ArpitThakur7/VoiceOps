@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+import psycopg
 from fastapi.testclient import TestClient
 from pipecat.processors.aggregators.llm_context import LLMContext
 
@@ -183,3 +184,41 @@ def test_api_requires_current_session_and_rejects_invalid_confirmation(store, mo
         assert client.post("/api/sessions/capability/tools", json={"name": "confirm_booking", "arguments": {}}).status_code == 422
         assert client.post("/api/sessions/capability/confirm", json={**body, "revision": "1"}).status_code == 422
     assert store.recent() == []
+
+
+def test_screen_api_proposal_confirmation_and_duplicate_receipt(store, monkeypatch):
+    from voiceops import server
+    dialogue = Dialogue(lambda value: None)
+    dialogue.begin_response()
+    dialogue.finish_generation(1)
+    workflow = BookingWorkflow("screen", dialogue, store)
+    monkeypatch.setattr(server.manager, "session_id", "screen")
+    monkeypatch.setattr(server.manager, "workflow", workflow)
+    monkeypatch.setattr(server, "BookingStore", lambda: store)
+    with TestClient(server.app) as client:
+        path = "/api/sessions/screen"
+        lookup = client.post(path + "/tools", json={"name": "check_availability", "arguments": {"appliance": "dishwasher", "area": "north"}})
+        assert lookup.status_code == 200 and len(lookup.json()["slots"]) == 4
+        review = client.post(path + "/tools", json={"name": "prepare_booking", "arguments": {"slot_number": 2}})
+        assert review.status_code == 200
+        pending = review.json()["proposal"]
+        assert client.get("/api/bookings").json()["bookings"] == []
+        body = {"proposal_id": pending["proposal_id"], "revision": pending["revision"]}
+        first = client.post(path + "/confirm", json=body)
+        second = client.post(path + "/confirm", json=body)
+        assert first.status_code == second.status_code == 200
+        assert first.json()["receipt"] == second.json()["receipt"]
+        assert len(client.get("/api/bookings").json()["bookings"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_database_failure_never_emits_a_success_receipt(workflow, monkeypatch):
+    pending = await draft(workflow)
+    def unavailable(*args):
+        raise psycopg.OperationalError("connection lost")
+    monkeypatch.setattr(workflow.store, "confirm", unavailable)
+    with pytest.raises(BookingError, match="Check saved bookings") as error:
+        await workflow.confirm_from_screen(pending["proposal_id"], pending["revision"])
+    assert error.value.code == "database_unavailable"
+    assert workflow.receipt is None
+    assert workflow.store.recent() == []

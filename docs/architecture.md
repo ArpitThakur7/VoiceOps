@@ -67,8 +67,8 @@ are disabled to avoid storing transcripts/prompts. Diagnostic logs remain local 
 
 The generated transcript can contain words that are interrupted before playback completes;
 it is not an authoritative record of what a listener heard. Phase 2 labels interrupted replies
-explicitly; exact word-level playout acknowledgments remain future work. No customer records
-or real bookings exist yet.
+explicitly; exact word-level playout acknowledgments remain future work. Phase 3 adds persistent
+demo bookings; no real customer records, payments, or dispatch integrations exist.
 
 ## Phase two — implemented
 
@@ -125,8 +125,8 @@ server timings from the decoded-audio measurements in [the evaluation report](ph
 
 1. Implemented: speech loop and a local start/stop interface.
 2. Implemented: tuned interruptions, stale-response cancellation, and structured conversation state.
-3. PostgreSQL-backed service coverage, policy lookup, availability, and confirmed booking.
-4. Idempotent writes, timeout reconciliation, concurrent booking protection, and rescheduling.
+3. Implemented: PostgreSQL-backed demo service coverage, policy lookup, availability, and confirmed booking.
+4. Extend basic idempotency/slot uniqueness with durable operation recovery, timeout reconciliation, and rescheduling.
 5. Persisted event timelines, replay, and operator handoff.
 6. Repeatable speech and workflow evaluations with held-out scenarios.
 
@@ -139,19 +139,63 @@ server timings from the decoded-audio measurements in [the evaluation report](ph
   and interruption success with hardware and test conditions attached.
 
 These synthetic checks are implemented in `scripts/evaluate_conversation.py`. Physical browser
-audio checks remain manual. Phase three adds actual service/availability tools and confirmed
-booking, with database changes kept behind explicit user confirmation and validated proposals.
+audio checks remain manual. Phase three's tool and booking checks are in `scripts/evaluate_booking.py`.
+
+## Phase three — implemented
+
+```mermaid
+flowchart TD
+    Audio[Final user utterance] --> Turn[Versioned turn and appliance state]
+    Turn --> Consent{Exact confirmation phrase?}
+    Consent -->|No| Agent[Local Qwen: one bounded tool decision]
+    Agent --> Validate[Pydantic validation and response ownership]
+    Validate --> Lookup[Service policy and availability reads]
+    Lookup --> DB[(Isolated PostgreSQL)]
+    Validate --> Draft[Versioned proposal for a displayed slot]
+    Draft --> Review[Browser review: date, area, fee, policy]
+    Review -->|Matching confirmation button| Confirm[Application consent gate]
+    Consent -->|Yes, with current proposal| Confirm
+    Confirm --> Tx[Recheck expiry and terms; transaction and unique slot]
+    Tx --> DB
+    DB --> Receipt[Read committed receipt]
+    Receipt --> UI[Saved receipt and deterministic spoken result]
+```
+
+The `BookingLLM` extends the response-owned LLM processor with three tools. It buffers the
+short model decision so pre-tool language cannot imply a completed action. Explicit workflow
+commands require a tool call; the model still extracts arguments which are validated against
+the catalogue and currently displayed slots. Tool responses are application-rendered speech.
+The existing TTS and output guards reject results from interrupted responses.
+
+`BookingWorkflow` owns per-session choices, proposal, consent, receipt and a monotonic view
+version. Browser data-channel updates and HTTP reconciliation share that version, so a late
+poll cannot resurrect an invalidated proposal. A speech epoch blocks confirmation immediately
+when the user starts speaking. New non-confirmation utterances invalidate prior proposals.
+
+`BookingStore` handles parameterized SQL, transactional confirmation, proposal ownership,
+five-minute expiry, current fees/coverage, future start times, and unique slot/proposal constraints.
+Database work runs in worker threads with connection, statement and lock timeouts. Once explicit
+consent is accepted, cancellation of its response does not cancel the accepted transaction;
+the application finishes reading its receipt. Broader distributed recovery remains Phase 4.
+
+The launcher manages a separate PostgreSQL cluster at `runtime/postgres`, bound to loopback
+port 55432 with a generated SCRAM password. Seeding uses stable natural keys to preserve bookings.
+Tests create and drop their own unique schemas without truncating application tables. The app
+uses a fixed local demo customer, not a production authentication system. No real PII is collected.
+See [Phase 3](phase3.md) for workflow semantics, API contracts, test results and limitations.
 
 ## Business workflow
 
-Collect details -> check options -> offer a slot -> confirm a versioned proposal -> execute ->
-verify completion. Corrections invalidate prior proposals. Uncertain writes are reconciled by
-operation ID before retrying. Customer identity comes from the authenticated session.
+Implemented demo: collect appliance/area -> check options -> offer a slot -> confirm a versioned
+proposal -> commit -> read receipt. Corrections invalidate prior proposals. Retries of an acknowledged
+confirmation return the same receipt. After an uncertain failure, check saved bookings; durable
+operation-ID reconciliation and authenticated customer identity are later phases.
 
 ## Future data model
 
-Customers, services, slots, bookings, proposals, operations, sessions, turns, events, tool calls,
-policy documents/chunks, handoffs, and evaluation runs. Audio retention is opt-in.
+Implemented: services, slots, proposals and bookings. Future: authenticated customers, operations,
+persisted sessions/turns/events/tool calls, policy documents/chunks, handoffs and evaluation runs.
+Audio retention remains opt-in.
 
 ## Verification
 

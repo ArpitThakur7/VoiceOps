@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { VoiceConnection, type VoiceEvent } from "./voice";
 import { emptySession, reduceSession } from "./session";
+import { BookingPanel } from "./BookingPanel";
 
 type Status = {
   ready: boolean;
   llm_ready: boolean;
+  database_ready: boolean;
   busy: boolean;
   missing_assets: string[];
   models: Record<string, string>;
@@ -127,7 +129,7 @@ export function App() {
     const current = new VoiceConnection((event) => {
       if (connection.current !== current) return;
       setSession((previous) => reduceSession(previous, event));
-      if (event.event !== "response_delta")
+      if (event.event !== "response_delta" && event.event !== "booking_sync")
         setEvents((previous) => [...previous, event].slice(-30));
       switch (event.event) {
         case "ready":
@@ -156,6 +158,7 @@ export function App() {
           void stop();
           break;
         case "error":
+        case "booking_error":
           setError(event.message ?? "The pipeline reported an error.");
           break;
       }
@@ -199,7 +202,7 @@ export function App() {
             className="connection-indicator"
             data-ready={Boolean(status?.ready)}
           />
-          {status?.ready ? "Local models ready" : "Waiting for local models"}
+          {status?.ready ? "Local workspace ready" : "Waiting for local services"}
           <p>Audio is processed on this computer.</p>
         </div>
       </aside>
@@ -293,6 +296,7 @@ export function App() {
                   ? "Start the backend with start.ps1."
                   : status.missing_assets.length
                     ? "Model files are downloading or missing. Run setup.ps1."
+                    : !status.database_ready ? "Waiting for the local database. Restart with start.ps1."
                     : "Waiting for the local language model to start."}
                 <button onClick={() => void refresh()}>Check again</button>
               </div>
@@ -342,6 +346,8 @@ export function App() {
             </div>
           </section>
         </div>
+        <BookingPanel booking={session.booking} appliance={session.appliance} connection={connection.current}
+          active={active && phase !== "connecting"} speechPending={session.speechPending} />
         <section className="model-strip" aria-label="Local pipeline">
           <div>
             <span>SPEECH TO TEXT</span>
@@ -352,7 +358,7 @@ export function App() {
           <div>
             <span>LANGUAGE MODEL</span>
             <strong>{models.llm}</strong>
-            <small>GPU · streamed responses</small>
+            <small>GPU · validated tool selection</small>
           </div>
           <b>›</b>
           <div>
@@ -378,7 +384,7 @@ export function App() {
               events.map((event, i) => (
                 <p key={i}>
                   <time>{((event.elapsed_ms ?? 0) / 1000).toFixed(1)}s</time>
-                  {event.event.replaceAll("_", " ")}
+                  {event.event.replaceAll("_", " ")}{event.name ? ` · ${event.name}` : ""}{event.outcome ? ` · ${event.outcome}` : ""}
                 </p>
               ))
             ) : (
@@ -387,7 +393,7 @@ export function App() {
           </div>
         </details>
         <footer>
-          VoiceOps <span>Interruptible conversations · Phase 2</span>
+          VoiceOps <span>Voice to confirmed action · Phase 3</span>
         </footer>
       </main>
     </div>

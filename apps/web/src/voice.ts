@@ -1,3 +1,32 @@
+export type Slot = {
+  slot_id: string;
+  starts_at: string;
+  service: string;
+  appliance: string;
+  fee_paise: number;
+  currency: string;
+  duration_minutes: number;
+  policy: string;
+};
+export type Proposal = Slot & {
+  proposal_id: string;
+  revision: number;
+  expires_at: string;
+  area: string;
+};
+export type Receipt = Slot & {
+  booking_id: string;
+  proposal_id: string;
+  confirmed_at: string;
+  area: string;
+};
+export type BookingState = {
+  version: number;
+  area: string;
+  slots: Slot[];
+  proposal: Proposal | null;
+  receipt: Receipt | null;
+};
 export type VoiceEvent = {
   type: string;
   event: string;
@@ -12,6 +41,8 @@ export type VoiceEvent = {
   appliance?: string | null;
   name?: string;
   value_ms?: number;
+  booking?: BookingState;
+  outcome?: string;
 };
 
 export class VoiceConnection {
@@ -23,6 +54,7 @@ export class VoiceConnection {
   private interrupted = new Set<number>();
   private latestResponse?: number;
   private lastSequence = 0;
+  private bookingPoll?: number;
   private onPageHide = () => {
     void this.close();
   };
@@ -135,6 +167,8 @@ export class VoiceConnection {
       return;
     }
     await peer.setRemoteDescription({ sdp: answer.sdp, type: answer.type });
+    if (this.closed) return;
+    this.bookingPoll = window.setInterval(() => void this.syncBooking().catch(() => {}), 4000);
     if (peer.connectionState !== "connected" && !this.closed) {
       await new Promise<void>((resolve, reject) => {
         const cleanup = () => {
@@ -173,8 +207,29 @@ export class VoiceConnection {
     await this.audio.play();
   }
 
+  async syncBooking() {
+    if (this.closed || !this.sessionId) return;
+    const response = await fetch(`/api/sessions/${this.sessionId}/booking`, { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return;
+    const booking = await response.json();
+    if (!this.closed) this.onEvent({ type: "voiceops", event: "booking_sync", booking });
+  }
+
+  async bookingAction(action: "tools" | "confirm", body: unknown) {
+    if (this.closed || !this.sessionId) throw new Error("Start a conversation first.");
+    const response = await fetch(`/api/sessions/${this.sessionId}/${action}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(15_000),
+    });
+    const result = await response.json();
+    await this.syncBooking();
+    if (!response.ok) throw new Error(result.detail ?? "The booking action failed.");
+    return result;
+  }
+
   async close() {
     this.closed = true;
+    window.clearInterval(this.bookingPoll);
     window.removeEventListener("pagehide", this.onPageHide);
     this.stream?.getTracks().forEach((track) => track.stop());
     if (this.peer) this.peer.onconnectionstatechange = null;

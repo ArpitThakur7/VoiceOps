@@ -96,3 +96,48 @@ reach confirmation through the tool endpoint. Stale requests return 409, ended/w
 The app remains a loopback-only, single-user demo, with origin and host checks. Session capability
 IDs isolate active conversation actions; they are not a replacement for authenticated users in a
 hosted product. Local demo history is intentionally visible to whoever can access this local app.
+
+## Browser workflow
+
+The booking panel shows appliance/area controls, policy lookup, four available slots, full proposal
+details, expiry, and an explicit **Confirm demo booking** button. Changing a visible selection
+disables confirmation of the old proposal until new availability is checked. Speech also disables
+screen actions while the turn is pending. The agent can perform the same review steps by voice.
+
+Receipts remain visible under **Saved demo bookings**, including after a page reload or new
+conversation. Data-channel snapshots have a monotonic version; periodic HTTP reads repair a lost
+update without restoring stale state. Failed requests expose a visible error and a history refresh.
+After a lost write acknowledgment, check saved bookings before preparing a replacement. Full
+durable operation reconciliation remains Phase 4; this phase does not claim exactly-once delivery
+across arbitrary process/network failures.
+
+## Verified results (2026-12-03)
+
+- 43 Python regression tests and 5 browser reducer tests pass. The production TypeScript/Vite
+  build and Python dependency consistency check pass.
+- One full synthetic voice workflow passed: dishwasher availability, proposal, spoken correction
+  to oven, rejection of the stale proposal, oven availability, proposal, ambiguous "yes" rejection,
+  fresh proposal, exact voice confirmation, duplicate confirmation, and reconnect with saved history.
+- Its eight measured input-end to decoded-audio replies were **6335, 6202, 4332, 5603, 6613, 3573,
+  5513, and 4787 ms**. Tool turns are slower than short conversational answers; this is not a
+  production latency benchmark. Local automated tests ran during part of this development trial.
+- A real-model interruption regression (one trial plus reconnect) also passed. Old decoded audio
+  stopped within **674 ms**; corrected/follow-up replies took **4314 and 3443 ms**. This small
+  regression run does not replace Phase 2's historical three-trial report.
+- Browser inspection verified the narrow layout, current controls, persisted oven receipt with
+  date/area/fee/reference, and no browser console errors. API tests cover the screen confirmation flow.
+- A real physical microphone conversation, browser microphone permissions/playback, acoustic echo,
+  multilingual inputs, diverse accents, and production concurrency have **not** been verified.
+
+Reproduce while the app is running and no other conversation is active:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts\evaluate_booking.py
+.\.venv\Scripts\python.exe scripts\evaluate_conversation.py --repeats 1
+```
+
+The booking evaluation intentionally saves one demo booking per successful run. It writes its
+report and synthetic fixtures to ignored `runtime/booking-evaluation/`. Do not treat it as a cleanup
+command or run it against real customer data. The final verified run created an oven demo visit
+for 4 December 2026 at 10:00 IST, which is visible in local history.

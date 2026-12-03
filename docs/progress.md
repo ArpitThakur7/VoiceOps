@@ -119,3 +119,19 @@
   cancellation after accepted consent, duplicate acknowledgments and unsupported model claims.
 - Live-model testing caught Qwen describing a proposal without a tool call. Explicit booking
   commands now require the appropriate tool, and missing tool execution fails visibly without a write.
+
+## Section 10 — Phase 3 review interface and end-to-end verification (2026-12-03)
+
+- Added the booking panel: appliance/area controls, service policy, four available slots, full
+  proposal review, explicit confirmation, expiry feedback, and persistent receipt/history display.
+- Added versioned HTTP reconciliation alongside data-channel events, plus client regression tests
+  preventing stale snapshots or old response completions from re-enabling confirmation.
+- All 43 Python checks and 5 client checks pass; the production build and dependency check pass.
+- The real-model eight-turn booking scenario passed, including correction, ambiguous-consent
+  rejection, exact confirmation, duplicate receipt and persistence after reconnecting.
+- Real-model interruption/correction/reconnect regression passed; old decoded audio stopped
+  within 674 ms in the single new trial. Measurements and limits are recorded in docs/phase3.md.
+- Browser inspection verified the narrow layout and saved demo receipt, with no console errors.
+  Physical microphone/browser playback remains a manual check; no real appointments were created.
+- Phase 3 is implemented. Next: Phase 4 durable operation recovery, timeout reconciliation and
+  rescheduling. Baseline idempotency and slot uniqueness already protect this local booking flow.

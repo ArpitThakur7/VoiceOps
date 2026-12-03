@@ -1,4 +1,4 @@
-import type { VoiceEvent } from "./voice";
+import type { VoiceEvent, BookingState } from "./voice";
 
 export type Message = {
   id: string;
@@ -16,6 +16,8 @@ export type SessionView = {
   interruptions: number;
   appliance: string | null;
   metrics: Record<string, number>;
+  booking: BookingState;
+  speechPending: boolean;
 };
 
 export function emptySession(): SessionView {
@@ -28,6 +30,8 @@ export function emptySession(): SessionView {
     interruptions: 0,
     appliance: null,
     metrics: {},
+    booking: { version: -1, area: "central", slots: [], proposal: null, receipt: null },
+    speechPending: false,
   };
 }
 
@@ -35,10 +39,19 @@ export function reduceSession(
   previous: SessionView,
   event: VoiceEvent,
 ): SessionView {
+  if (event.event === "booking_sync") {
+    return event.booking && event.booking.version > previous.booking.version
+      ? { ...previous, booking: event.booking } : previous;
+  }
   if (!event.sequence || event.sequence <= previous.sequence) return previous;
   const state = { ...previous, sequence: event.sequence };
   const id = `r${event.response_id}`;
   switch (event.event) {
+    case "booking_state":
+      return event.booking && event.booking.version > state.booking.version
+        ? { ...state, booking: event.booking } : state;
+    case "user_started":
+      return { ...state, speechPending: true };
     case "conversation_state":
       return {
         ...state,
@@ -98,6 +111,8 @@ export function reduceSession(
     case "response_finished":
       return {
         ...state,
+        speechPending: event.response_id === state.responseId && !state.interrupted.includes(event.response_id!)
+          ? false : state.speechPending,
         messages: state.messages.map((message) =>
           message.id === id && message.status !== "interrupted"
             ? { ...message, status: "generated" }
