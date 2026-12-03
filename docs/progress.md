@@ -78,3 +78,19 @@
   confirmed the Phase 2 interface, single-session busy state, activity disclosure, and no console errors.
 - Physical microphone, browser audio output, acoustic echo, and diverse accents still require manual
   testing. Server audio validation uses a synthetic aiortc peer, not a physical audio device.
+
+## Section 7 — repeatable audio evaluation and Phase 2 handoff (2026-12-03)
+
+- Added the three-trial evaluation command and explicit measurement boundaries. It checks short
+  speech bursts, sentence pauses, real mid-response interruption, corrected follow-up memory,
+  stale text rejection, transcription error rate, session cleanup, and reconnect during generation.
+- The final implementation passed all three trials and reconnect. Maximum old-audio stop time:
+  644 ms. Six reply measurements: median 3654 ms and p95 4178 ms. Nine repeated fixture utterances:
+  mean per-utterance word error rate 0.0. These are small synthetic development measurements.
+- The one-turn smoke command also passes; greeting audio is now excluded from response latency.
+- Added the Phase 2 architecture, usage instructions, evaluation report, and remaining manual checks.
+- Final automatic checks: 19 Python tests, 3 browser reducer tests, production build, dependency
+  consistency, and real-model audio evaluation pass. Model assets and synthetic recordings remain
+  local and ignored by Git. No new paid dependency or hosted service was introduced.
+- Phase 2 implementation is ready. The next implementation phase is database-backed service lookup,
+  availability, and confirmed booking. Human microphone/speaker and acoustic echo checks are pending.

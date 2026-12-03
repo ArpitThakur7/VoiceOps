@@ -1,7 +1,8 @@
 # VoiceOps
 
-A local voice agent for service operations. Phase one connects a browser microphone to
-speech recognition, a local language model, and synthesized speech over WebRTC.
+A local voice agent for service operations. The implemented speech loop connects a browser
+microphone to recognition, a local language model, and synthesized speech over WebRTC.
+Phase two adds interruptions, correction state, stale-response protection, and audio evaluation.
 
 ## Stack
 
@@ -12,7 +13,7 @@ speech recognition, a local language model, and synthesized speech over WebRTC.
 - Kokoro ONNX speech synthesis on CPU
 - Silero voice activity detection
 
-The first phase supports one active English conversation. Later phases add booking tools,
+The app supports one active English conversation. Later phases add booking tools,
 transaction recovery, policy retrieval, session replay, and evaluation. Dependencies and model
 assets run locally. Initial setup needs internet access to download them.
 
@@ -77,7 +78,26 @@ reply and received audio, rejects a second concurrent session, and verifies sess
 Synthetic input, received audio and a JSON report are written to ignored `runtime/checks/`.
 It does not test your physical microphone, browser audio permissions, or acoustic echo.
 
-## Phase-one boundaries
+For Phase 2's repeated interruption, correction, and reconnect evaluation:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_conversation.py --repeats 3
+```
+
+Run `npm test` inside `apps/web` for the client event-handling checks. Detailed methodology,
+current measurements, and limitations are in [the Phase 2 report](docs/phase2-evaluation.md).
+
+## Interrupt and correct the agent
+
+While the agent is speaking, say something like: **"Sorry, I meant my dishwasher, not my
+washing machine."** The old speech is cancelled, the interrupted reply is labelled in the
+transcript, and the next answer uses the correction. The appliance shown above the transcript
+is a rule-based interpretation of explicit English mentions; correct it if needed.
+
+The activity panel shows turn and interruption counts plus server timing events. A new session
+starts with empty conversation state. No paid service or additional model is needed for Phase 2.
+
+## Current boundaries
 
 - One English conversation at a time, at most 10 minutes; idle sessions expire after 90 seconds.
 - Buffered utterance transcription, streamed model text, and chunked speech output.
@@ -86,11 +106,15 @@ It does not test your physical microphone, browser audio permissions, or acousti
   Default pipeline logging excludes verbose prompt/transcript logs. Synthetic checks save fixtures.
 - App and model servers listen on loopback only, on ports 8080 and 8081. Remote deployment,
   authentication for multiple users, production load, and booking tools are later work.
-- Interruption behavior needs dedicated testing and tuning in phase two.
+- Voice start requires about 180 ms of detected speech. The turn policy waits for both a quiet
+  interval and finalized Whisper transcription, with a 10-second watchdog for stalled turns.
+- Appliance state covers a small English vocabulary, aliases, simple preceding negation, and
+  ambiguity. It is not general language understanding, verified customer data, or a booking system.
 
-Two local synthetic trials returned first-response audio about 3.2–3.3 seconds after the input
-ended. These are individual development measurements, not a latency distribution or production
-benchmark. Human microphone/browser playback verification is still pending.
+The final Phase 2 development run stopped old decoded audio within 644 ms of the interrupting
+input starting. Six corrected/follow-up replies had a median input-end to decoded-audio time
+of 3.654 seconds. These small synthetic measurements are not production benchmarks or evidence
+of a speedup over Phase 1's different test inputs. Human microphone/playback verification is pending.
 
 ## Troubleshooting and development
 

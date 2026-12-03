@@ -95,7 +95,7 @@ async def main():
         if name == "error":
             greeting_done.set()
             reply_done.set()
-        if name == "response_started":
+        if name == "response_started" and event.get("turn_id", 0) > 0:
             reply_started_at = time.monotonic()
         if name == "bot_stopped":
             if microphone.speak.is_set() and reply_started_at:
@@ -136,6 +136,7 @@ async def main():
             assert "washing" in transcript.lower() and "leaking" in transcript.lower(), transcript
             assert len(reply.strip()) > 10, reply
             assert response_audio_at is not None, "No audible response received"
+            assert response_audio_at > microphone.finished_at, "Response audio timing included the greeting"
             assert not [e for e in events if e["event"] == "error"], events
             report = {"checked_at": datetime.now(timezone.utc).isoformat(),
                       "input": PHRASE, "transcript": transcript, "response": reply,
