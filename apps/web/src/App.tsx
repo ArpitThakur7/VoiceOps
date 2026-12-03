@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { VoiceConnection, type VoiceEvent } from "./voice";
+import { emptySession, reduceSession } from "./session";
 
 type Status = {
   ready: boolean;
@@ -8,7 +9,6 @@ type Status = {
   missing_assets: string[];
   models: Record<string, string>;
 };
-type Message = { id: number; role: "user" | "assistant"; text: string };
 const modelNames = {
   stt: "Whisper small.en",
   llm: "Qwen3 4B · Q4_K_M",
@@ -66,15 +66,14 @@ export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [phase, setPhase] = useState("idle");
   const [error, setError] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [session, setSession] = useState(emptySession);
+  const messages = session.messages;
   const [events, setEvents] = useState<VoiceEvent[]>([]);
   const [muted, setMuted] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [blockedAudio, setBlockedAudio] = useState(false);
   const connection = useRef<VoiceConnection | null>(null);
-  const responseId = useRef(0);
-  const sequence = useRef(0);
   const endOfMessages = useRef<HTMLDivElement>(null);
   const active = phase !== "idle";
 
@@ -120,13 +119,14 @@ export function App() {
   async function start() {
     if (connection.current) return;
     setError("");
-    setMessages([]);
+    setSession(emptySession());
     setEvents([]);
     setSeconds(0);
     setPhase("connecting");
     setBlockedAudio(false);
     const current = new VoiceConnection((event) => {
       if (connection.current !== current) return;
+      setSession((previous) => reduceSession(previous, event));
       if (event.event !== "response_delta")
         setEvents((previous) => [...previous, event].slice(-30));
       switch (event.event) {
@@ -145,31 +145,9 @@ export function App() {
         case "bot_stopped":
           setPhase("listening");
           break;
-        case "transcript":
-          setMessages((previous) => [
-            ...previous,
-            { id: ++sequence.current, role: "user", text: event.text ?? "" },
-          ]);
+        case "response_interrupted":
+          setPhase("listening");
           break;
-        case "response_started":
-          responseId.current = ++sequence.current;
-          break;
-        case "response_delta": {
-          const id = responseId.current;
-          setMessages((previous) =>
-            previous.some((message) => message.id === id)
-              ? previous.map((message) =>
-                  message.id === id
-                    ? { ...message, text: message.text + event.text }
-                    : message,
-                )
-              : [
-                  ...previous,
-                  { id, role: "assistant", text: event.text ?? "" },
-                ],
-          );
-          break;
-        }
         case "playback_blocked":
           setBlockedAudio(true);
           break;
@@ -252,7 +230,7 @@ export function App() {
               <p>
                 Tell me about an appliance problem.
                 <br />
-                We’ll work through the details together.
+                You can interrupt or correct me as we talk.
               </p>
               <Waveform stream={stream} active={active && !muted} />
             </div>
@@ -326,7 +304,7 @@ export function App() {
           >
             <div className="panel-top">
               <span>CONVERSATION</span>
-              <span className="subtle">English</span>
+              <span className="subtle">English{session.appliance ? ` · ${session.appliance}` : ""}</span>
             </div>
             <div className="messages" aria-live="polite">
               {messages.length ? (
@@ -336,6 +314,11 @@ export function App() {
                       {message.role === "user" ? "YOU" : "VOICEOPS"}
                     </div>
                     <p>{message.text}</p>
+                    {message.status === "interrupted" && (
+                      <small className="interrupted-label">
+                        Interrupted · remaining speech cancelled
+                      </small>
+                    )}
                   </div>
                 ))
               ) : (
@@ -355,7 +338,7 @@ export function App() {
               <div ref={endOfMessages} />
             </div>
             <div className="transcript-footer">
-              Session transcript stays in this browser tab.
+              Generated text · interrupted replies may not have fully played.
             </div>
           </section>
         </div>
@@ -383,6 +366,14 @@ export function App() {
             Pipeline activity <span>{events.length} recent events</span>
           </summary>
           <div>
+            <p>
+              Turns: {session.revision} · Interruptions: {session.interruptions}
+            </p>
+            {Object.entries(session.metrics).map(([name, value]) => (
+              <p key={name}>
+                {name.replaceAll("_", " ")}: {value} ms
+              </p>
+            ))}
             {events.length ? (
               events.map((event, i) => (
                 <p key={i}>
@@ -396,7 +387,7 @@ export function App() {
           </div>
         </details>
         <footer>
-          VoiceOps <span>Local speech loop · Phase 1</span>
+          VoiceOps <span>Interruptible conversations · Phase 2</span>
         </footer>
       </main>
     </div>

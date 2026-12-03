@@ -534,3 +534,10 @@ footer {
     font-size: 32px;
   }
 }
+/* An interrupted transcript is generated text, not a playout receipt. */
+.interrupted-label {
+  display: block;
+  color: #d8bd82;
+  font-size: 0.72rem;
+  margin-top: 10px;
+}

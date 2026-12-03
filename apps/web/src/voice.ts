@@ -4,6 +4,14 @@ export type VoiceEvent = {
   text?: string;
   message?: string;
   elapsed_ms?: number;
+  sequence?: number;
+  turn_id?: number;
+  response_id?: number;
+  revision?: number;
+  interruptions?: number;
+  appliance?: string | null;
+  name?: string;
+  value_ms?: number;
 };
 
 export class VoiceConnection {
@@ -12,6 +20,12 @@ export class VoiceConnection {
   private sessionId?: string;
   private closed = false;
   private audio = new Audio();
+  private interrupted = new Set<number>();
+  private latestResponse?: number;
+  private lastSequence = 0;
+  private onPageHide = () => {
+    void this.close();
+  };
 
   constructor(
     private onEvent: (event: VoiceEvent) => void,
@@ -21,6 +35,7 @@ export class VoiceConnection {
   }
 
   async connect() {
+    window.addEventListener("pagehide", this.onPageHide);
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
@@ -40,20 +55,19 @@ export class VoiceConnection {
       .forEach((track) => peer.addTrack(track, this.stream!));
     peer.ontrack = (event) => {
       this.audio.srcObject = event.streams[0] ?? new MediaStream([event.track]);
-      void this.audio
-        .play()
-        .catch(() =>
-          this.onEvent({
-            type: "voiceops",
-            event: "playback_blocked",
-            message: "Click Enable audio to hear the agent.",
-          }),
-        );
+      void this.audio.play().catch(() =>
+        this.onEvent({
+          type: "voiceops",
+          event: "playback_blocked",
+          message: "Click Enable audio to hear the agent.",
+        }),
+      );
     };
     peer.onconnectionstatechange = () => {
       if (
         peer.connectionState === "failed" ||
-        peer.connectionState === "disconnected"
+        peer.connectionState === "disconnected" ||
+        peer.connectionState === "closed"
       ) {
         this.onEvent({
           type: "voiceops",
@@ -66,7 +80,24 @@ export class VoiceConnection {
     channel.onmessage = (event) => {
       try {
         const value = JSON.parse(event.data);
-        if (value.type === "voiceops") this.onEvent(value);
+        if (this.closed || value.type !== "voiceops") return;
+        if (typeof value.sequence === "number") {
+          if (value.sequence <= this.lastSequence) return;
+          this.lastSequence = value.sequence;
+        }
+        if (value.event === "response_started")
+          this.latestResponse = value.response_id;
+        if (value.event === "response_interrupted") {
+          this.interrupted.add(value.response_id);
+          this.audio.muted = true;
+        }
+        if (
+          value.event === "bot_started" &&
+          value.response_id === this.latestResponse &&
+          !this.interrupted.has(value.response_id)
+        )
+          this.audio.muted = false;
+        this.onEvent(value);
       } catch {
         /* Ignore transport messages. */
       }
@@ -104,6 +135,35 @@ export class VoiceConnection {
       return;
     }
     await peer.setRemoteDescription({ sdp: answer.sdp, type: answer.type });
+    if (peer.connectionState !== "connected" && !this.closed) {
+      await new Promise<void>((resolve, reject) => {
+        const cleanup = () => {
+          window.clearTimeout(timer);
+          peer.removeEventListener("connectionstatechange", check);
+        };
+        const check = () => {
+          if (this.closed || peer.connectionState === "connected") {
+            cleanup();
+            resolve();
+          } else if (["failed", "closed"].includes(peer.connectionState)) {
+            cleanup();
+            reject(
+              new Error("The voice connection ended before it was ready."),
+            );
+          }
+        };
+        const timer = window.setTimeout(() => {
+          cleanup();
+          reject(
+            new Error(
+              "Voice connection timed out. End the session and try again.",
+            ),
+          );
+        }, 15_000);
+        peer.addEventListener("connectionstatechange", check);
+        check();
+      });
+    }
   }
 
   mute(muted: boolean) {
@@ -115,6 +175,7 @@ export class VoiceConnection {
 
   async close() {
     this.closed = true;
+    window.removeEventListener("pagehide", this.onPageHide);
     this.stream?.getTracks().forEach((track) => track.stop());
     if (this.peer) this.peer.onconnectionstatechange = null;
     this.peer?.close();
@@ -126,6 +187,7 @@ export class VoiceConnection {
       await fetch(`/api/sessions/${sessionId}`, {
         method: "DELETE",
         keepalive: true,
+        signal: AbortSignal.timeout(5000),
       }).catch(() => {});
     }
   }

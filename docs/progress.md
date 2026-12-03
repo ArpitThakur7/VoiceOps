@@ -65,3 +65,16 @@
   stale queued audio, correction/negation, admission, origin checks, and evaluation metrics.
 - Real-model interruption, correction, follow-up memory, and reconnect tests pass on the implementation;
   the final repeated evaluation and browser checkpoint are recorded in the following sections.
+
+## Section 6 — interruption-aware browser client (2026-12-03)
+
+- Added a typed session reducer that rejects duplicate/out-of-order events and stale response deltas.
+- Interrupted replies retain their generated text with an explicit interrupted label. The UI states
+  that generated text is not proof of full playback, and displays the currently mentioned appliance.
+- Browser playback mutes on an interruption and resumes for the next valid response. Added a
+  connection timeout, bounded teardown request, and microphone/session cleanup on page exit.
+- Added turn/interrupt counts and measured server timing events to the expandable activity panel.
+- Three client regression checks and the production TypeScript/Vite build pass. Browser inspection
+  confirmed the Phase 2 interface, single-session busy state, activity disclosure, and no console errors.
+- Physical microphone, browser audio output, acoustic echo, and diverse accents still require manual
+  testing. Server audio validation uses a synthetic aiortc peer, not a physical audio device.
