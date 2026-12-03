@@ -127,7 +127,7 @@ server timings from the decoded-audio measurements in [the evaluation report](ph
 2. Implemented: tuned interruptions, stale-response cancellation, and structured conversation state.
 3. Implemented: PostgreSQL-backed demo service coverage, policy lookup, availability, and confirmed booking.
 4. Implemented durable operation recovery, timeout reconciliation, cancellation and atomic rescheduling.
-5. Persisted event timelines, replay, and operator handoff.
+5. Implemented persisted event timelines, read-only replay and local operator handoff.
 6. Repeatable speech and workflow evaluations with held-out scenarios.
 
 ### Phase two acceptance checks
@@ -219,10 +219,11 @@ operation receipt records what happened to that particular request. See the [Pha
 
 ## Future data model
 
-The current schema stores services, slots, proposals, bookings and confirmation operations.
-Future work includes authenticated customers, persisted sessions and turns, tool events,
-policy documents, handoffs and evaluation runs.
-Audio retention remains opt-in.
+The current schema stores services, slots, proposals, bookings, confirmation operations,
+conversation events, operator handoffs and their text messages. The replay reads a snapshot
+by session ID. A handoff pauses the voice workflow and transfers the caller to a durable local
+text conversation. See the [Phase 5 guide](phase5.md). Future work includes held-out evaluation
+runs and authenticated identities. VoiceOps does not retain microphone audio.
 
 ## Verification
 

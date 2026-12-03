@@ -57,3 +57,20 @@ def phase_five(conn):
         CREATE INDEX conversations_recent ON conversations(started_at DESC);
         INSERT INTO schema_migrations(version) VALUES (5);
     """)
+
+
+def operator_handoffs(conn):
+    if conn.execute("SELECT 1 FROM schema_migrations WHERE version=6").fetchone():
+        return
+    conn.execute("""
+        CREATE TABLE handoffs (
+            session_id text PRIMARY KEY REFERENCES conversations(id), context jsonb NOT NULL,
+            state text NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting','claimed','resolved')),
+            requested_at timestamptz NOT NULL DEFAULT now(), claimed_at timestamptz, resolved_at timestamptz);
+        CREATE TABLE handoff_messages (
+            position bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            session_id text NOT NULL REFERENCES handoffs(session_id), request_id uuid NOT NULL,
+            sender text NOT NULL CHECK (sender IN ('caller','operator')), body text NOT NULL,
+            sent_at timestamptz NOT NULL DEFAULT clock_timestamp(), UNIQUE(session_id,request_id));
+        INSERT INTO schema_migrations(version) VALUES (6);
+    """)

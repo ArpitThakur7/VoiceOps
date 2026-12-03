@@ -8,6 +8,7 @@ import psycopg
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from voiceops.bookings import BookingError, BookingStore, LOCAL_ZONE
+from voiceops.handoffs import HandoffStore, wants_operator
 
 
 class Lookup(BaseModel):
@@ -74,26 +75,74 @@ class BookingWorkflow:
         self.selected_booking = None
         self.mode = "book"
         self.operation = None
+        self.handoff = None
+        self.last_request = ""
+        self.handoffs = HandoffStore(self.store.connect)
 
     def emit(self, event, **payload):
         self.dialogue.emit(event, **payload)
 
     def current(self, response_id):
+        if self.dialogue.paused:
+            raise BookingError("agent_paused", "The agent is paused. Continue in the operator conversation.")
         if self.closed or not self.dialogue.accepts(response_id):
             raise BookingError("stale_turn", "That request was interrupted. Please choose again.")
 
     def snapshot(self):
         return {"version": self.version, "slots": self.slots, "area": self.area, "proposal": self.pending,
                 "receipt": self.receipt, "saved": self.saved, "selected_booking": self.selected_booking,
-                "mode": self.mode, "operation": self.operation}
+                "mode": self.mode, "operation": self.operation, "handoff": self.handoff,
+                "agent_paused": self.dialogue.paused}
+
+    async def request_handoff(self, source, reason="", response_id=None):
+        async with self.lock:
+            if self.closed:
+                raise BookingError("closed_session", "The voice session has ended.")
+            if self.handoff:
+                return self.handoff
+            if source == "voice":
+                self.current(response_id)
+            question = reason or self.last_request
+            if not reason and self.pending:
+                question = f"Ask whether the caller still wants to {self.pending['kind']} the visit. The proposal was unconfirmed."
+            context = {
+                "request": self.last_request or self.dialogue.latest_user_text or "Operator requested on screen",
+                "question": question or "Ask the caller what they need help with.",
+                "proposal": self.pending, "booking": self.selected_booking or self.receipt,
+                "operation": self.operation, "source": source,
+            }
+            self.dialogue.paused = True
+            self.dialogue.interrupt(reason="operator_handoff")
+            self.emit("agent_paused")
+            # The same session ID reconciles a lost response. Invalidate unconfirmed
+            # proposals in the transaction which opens the operator conversation.
+            task = asyncio.create_task(database_call(self.handoffs.request, self.session_id, context))
+            try:
+                try:
+                    await asyncio.shield(task)
+                except asyncio.CancelledError:
+                    await task
+            except BookingError:
+                self.emit("booking_error", message="Operator handoff could not be verified. Retry the same handoff on screen.")
+                raise
+            self.handoff = self.session_id
+            self.pending = None
+            self.emit("handoff_requested", message="Continue in the operator conversation.", source=source,
+                      session_id=self.session_id)
+            self.publish()
+            return self.handoff
 
     def publish(self):
         self.version += 1
         self.emit("booking_state", booking=self.snapshot())
 
     async def begin_turn(self, text, response_id):
+        if wants_operator(text):
+            await self.request_handoff("voice", response_id=response_id)
+            return None
         async with self.lock:
             self.current(response_id)
+            self.last_request = text
             phrase = normalise(text).removeprefix("yes ")
             confirmations = {"confirm booking": "book", "confirm cancellation": "cancel", "confirm reschedule": "reschedule"}
             if phrase in confirmations:
@@ -273,6 +322,8 @@ class BookingWorkflow:
 
     async def confirm_from_screen(self, proposal_id, revision):
         async with self.lock:
+            if self.dialogue.paused:
+                raise BookingError("agent_paused", "Continue in the operator conversation.")
             if self.closed:
                 raise BookingError("closed_session", "Start a new session to continue.")
             if self.receipt and self.receipt["proposal_id"] == proposal_id:

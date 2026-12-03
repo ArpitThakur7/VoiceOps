@@ -188,3 +188,18 @@
 - Replay loads a snapshot through GET requests. Navigating events happens in the browser.
   An HTTP regression check reads a confirmed booking twice and verifies that the operation
   and booking receipt stay identical.
+
+## Section 16 — local operator takeover (2026-12-04)
+
+- Added spoken and on-screen transfer, a persistent operator inbox and two-way text messages.
+  The agent pauses, outstanding proposals close, and the operator receives the caller's request,
+  follow-up and booking state. An operator can claim and resolve the conversation.
+- The real-model WebRTC check transferred a call by voice, rejected confirmation of its draft,
+  exchanged two messages after disconnect, and resolved the case. Duplicate sends produced one
+  copy each. Replaying the timeline preserved the operation ledger.
+- After restarting the app, a Chromium check reopened the saved timeline and human messages,
+  stepped and played through events, then exercised screen handoff, caller reload, two-tab
+  messaging and resolution. The narrow viewport fit and the browser reported no page errors.
+- All 72 backend tests and 8 client tests passed, along with the production build and dependency
+  check. Physical microphone and speaker validation remains manual. The next roadmap section is
+  Phase 6, held-out speech and workflow evaluations.

@@ -147,6 +147,7 @@ class Peer:
             raise
 
     async def close(self):
+        OUTPUT.mkdir(parents=True, exist_ok=True)
         (OUTPUT / "last-session-events.json").write_text(json.dumps(self.events, indent=2), encoding="utf-8")
         try:
             if self.session_id:

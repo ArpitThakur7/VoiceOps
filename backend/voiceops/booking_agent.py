@@ -48,6 +48,8 @@ class BookingLLM(OwnedLLM):
         response_id = _response_scope.get()
         try:
             direct = await self.workflow.begin_turn(self.dialogue.latest_user_text, response_id)
+            if self.dialogue.paused:
+                return
             if direct:
                 await self.push_frame(LLMTextFrame(direct))
                 return

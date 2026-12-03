@@ -38,6 +38,8 @@ export type Operation = {
   accepted_at?: string;
 };
 export type BookingState = {
+  handoff?: string | null;
+  agent_paused?: boolean;
   version: number;
   area: string;
   slots: Slot[];
@@ -49,6 +51,7 @@ export type BookingState = {
   operation: Operation | null;
 };
 export type VoiceEvent = {
+  session_id?: string;
   type: string;
   event: string;
   text?: string;
@@ -71,6 +74,7 @@ export class VoiceConnection {
   private stream?: MediaStream;
   private sessionId?: string;
   private closed = false;
+  private paused = false;
   private audio = new Audio();
   private interrupted = new Set<number>();
   private latestResponse?: number;
@@ -147,6 +151,7 @@ export class VoiceConnection {
         if (
           value.event === "bot_started" &&
           value.response_id === this.latestResponse &&
+          !this.paused &&
           !this.interrupted.has(value.response_id)
         )
           this.audio.muted = false;
@@ -222,7 +227,12 @@ export class VoiceConnection {
   }
 
   mute(muted: boolean) {
-    this.stream?.getAudioTracks().forEach((track) => (track.enabled = !muted));
+    this.stream?.getAudioTracks().forEach((track) => (track.enabled = !muted && !this.paused));
+  }
+  pauseForOperator() {
+    this.paused = true;
+    this.audio.muted = true;
+    this.mute(true);
   }
   async enableAudio() {
     await this.audio.play();
@@ -236,7 +246,7 @@ export class VoiceConnection {
     if (!this.closed) this.onEvent({ type: "voiceops", event: "booking_sync", booking });
   }
 
-  async bookingAction(action: "tools" | "confirm" | "changes", body: unknown) {
+  async bookingAction(action: "tools" | "confirm" | "changes" | "handoff", body: unknown) {
     if (this.closed || !this.sessionId) throw new Error("Start a conversation first.");
     if (action === "confirm") trackOperation((body as { proposal_id: string }).proposal_id);
     let response: Response;

@@ -3,6 +3,7 @@ import { VoiceConnection, type VoiceEvent } from "./voice";
 import { emptySession, reduceSession } from "./session";
 import { BookingPanel } from "./BookingPanel";
 import { ReplayPanel } from "./ReplayPanel";
+import { HandoffRoom, OperatorQueue } from "./OperatorPanel";
 
 type Status = {
   ready: boolean;
@@ -73,6 +74,15 @@ export function App() {
   const messages = session.messages;
   const [events, setEvents] = useState<VoiceEvent[]>([]);
   const [muted, setMuted] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [handoffQuestion, setHandoffQuestion] = useState("");
+  const [callerTicket, setCallerTicket] = useState(() => {
+    try { return localStorage.getItem("voiceops-caller-handoff") || ""; } catch { return ""; }
+  });
+  function rememberTicket(id: string) {
+    setCallerTicket(id);
+    try { localStorage.setItem("voiceops-caller-handoff", id); } catch { /* Current tab still has the ID. */ }
+  }
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [blockedAudio, setBlockedAudio] = useState(false);
@@ -116,6 +126,7 @@ export function App() {
     setStream(null);
     setPhase("idle");
     setMuted(false);
+    setPaused(false);
     void refresh();
   }
 
@@ -124,11 +135,18 @@ export function App() {
     setError("");
     setSession(emptySession());
     setEvents([]);
+    setHandoffQuestion("");
     setSeconds(0);
     setPhase("connecting");
     setBlockedAudio(false);
     const current = new VoiceConnection((event) => {
       if (connection.current !== current) return;
+      if (event.event === "agent_paused" || event.event === "handoff_requested" || event.booking?.agent_paused) {
+        current.pauseForOperator();
+        setPaused(true);
+      }
+      if (event.event === "handoff_requested" && event.session_id) rememberTicket(event.session_id);
+      else if (event.booking?.handoff) rememberTicket(event.booking.handoff);
       setSession((previous) => reduceSession(previous, event));
       if (event.event !== "response_delta" && event.event !== "booking_sync")
         setEvents((previous) => [...previous, event].slice(-30));
@@ -230,11 +248,9 @@ export function App() {
               >
                 <span>vo</span>
               </div>
-              <h2>{heading}</h2>
+              <h2>{paused ? "Voice agent paused." : heading}</h2>
               <p>
-                Tell me about an appliance problem.
-                <br />
-                You can interrupt or correct me as we talk.
+                {paused ? "Continue by text in Your operator conversation." : "Tell me about an appliance problem. You can interrupt or correct me as we talk."}
               </p>
               <Waveform stream={stream} active={active && !muted} />
             </div>
@@ -263,6 +279,7 @@ export function App() {
                 <>
                   <button
                     className="secondary"
+                    disabled={paused}
                     onClick={() => {
                       connection.current?.mute(!muted);
                       setMuted(!muted);
@@ -286,8 +303,18 @@ export function App() {
                 </button>
               )}
             </div>
+            {active && phase !== "connecting" && !session.booking?.handoff && <div className="handoff-request">
+              <label>Question for the operator (optional)<input className="operator-input" value={handoffQuestion}
+                maxLength={1000} onChange={e => setHandoffQuestion(e.target.value)} /></label>
+              <button className="secondary"
+              onClick={async () => {
+                try {
+                  const result = await connection.current?.bookingAction("handoff", { question: handoffQuestion });
+                  if (result) rememberTicket(result.session_id);
+                } catch (failure) { setError(failure instanceof Error ? failure.message : "Handoff failed."); }
+              }}>Request an operator</button></div>}
             <p className="control-note">
-              {active
+              {paused ? "You can end the voice session and continue messaging." : active
                 ? "Use headphones for the clearest conversation."
                 : "Microphone audio stays on-device. Transcripts and actions are saved locally."}
             </p>
@@ -348,7 +375,10 @@ export function App() {
           </section>
         </div>
         <BookingPanel booking={session.booking} appliance={session.appliance} connection={connection.current}
-          active={active && phase !== "connecting"} speechPending={session.speechPending} />
+          active={active && !paused && phase !== "connecting"} speechPending={session.speechPending} />
+        {callerTicket && <section className="booking-panel"><h2>Your operator conversation</h2>
+          <HandoffRoom key={callerTicket} id={callerTicket} role="caller" /></section>}
+        <OperatorQueue />
         <ReplayPanel />
         <section className="model-strip" aria-label="Local pipeline">
           <div>
@@ -395,7 +425,7 @@ export function App() {
           </div>
         </details>
         <footer>
-          VoiceOps <span>Recoverable booking changes · Phase 4</span>
+          VoiceOps <span>Conversation replay and operator handoff · Phase 5</span>
         </footer>
       </main>
     </div>

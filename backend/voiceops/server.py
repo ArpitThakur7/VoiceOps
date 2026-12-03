@@ -21,6 +21,7 @@ from voiceops.workflow import BookingWorkflow, database_call
 from voiceops.dialogue import Dialogue
 from voiceops.recovery import RecoveryWorker
 from voiceops.timeline import TimelineStore, TimelineRecorder
+from voiceops.handoffs import HandoffStore
 
 logger = logging.getLogger(__name__)
 # Pipecat's debug logs include transcripts and prompts; keep them off by default.
@@ -47,6 +48,16 @@ class BookingChange(BaseModel):
     booking_id: uuid.UUID
     booking_revision: int = Field(ge=1, strict=True)
     intent: Literal["cancel", "reschedule"]
+
+
+class HandoffRequest(BaseModel):
+    question: str = Field(default="", max_length=1000)
+
+
+class HandoffMessage(BaseModel):
+    request_id: uuid.UUID
+    sender: Literal["caller", "operator"]
+    body: str = Field(min_length=1, max_length=2000, pattern=r"\S")
 
 
 class SessionManager:
@@ -90,6 +101,7 @@ class SessionManager:
 
 manager = SessionManager()
 timeline = TimelineStore()
+handoffs = HandoffStore()
 
 
 async def llm_ready():
@@ -217,6 +229,39 @@ async def replay(session_id: str):
 @app.get("/api/bookings")
 async def bookings():
     return {"bookings": await database_call(BookingStore().recent), "demo": True}
+
+
+@app.post("/api/sessions/{session_id}/handoff")
+async def request_operator(session_id: str, body: HandoffRequest):
+    ticket = await session_workflow(session_id).request_handoff("screen", body.question.strip())
+    return {"session_id": ticket}
+
+
+@app.get("/api/handoffs")
+async def operator_queue():
+    return {"handoffs": await database_call(handoffs.queue)}
+
+
+@app.get("/api/handoffs/{session_id}")
+async def read_handoff(session_id: str):
+    ticket = await database_call(handoffs.read, session_id)
+    if ticket is None:
+        raise HTTPException(404, "Operator conversation not found.")
+    return ticket
+
+
+@app.post("/api/handoffs/{session_id}/messages")
+async def handoff_message(session_id: str, body: HandoffMessage):
+    if not await database_call(handoffs.update, session_id, "message", body.sender, body.body.strip(), body.request_id):
+        raise HTTPException(404, "Operator conversation not found.")
+    return {"saved": True}
+
+
+@app.post("/api/handoffs/{session_id}/{action}")
+async def change_handoff_state(session_id: str, action: Literal["claim", "resolve"]):
+    if not await database_call(handoffs.update, session_id, action):
+        raise HTTPException(404, "Operator conversation not found.")
+    return {"saved": True}
 
 
 @app.get("/api/operations")

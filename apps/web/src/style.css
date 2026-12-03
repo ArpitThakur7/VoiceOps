@@ -588,6 +588,12 @@ footer {
 .replay-entry small { color: #adbfad; }
 .replay-entry h3 { margin: 10px 0; }
 .replay-entry p { line-height: 1.5; }
+.replay > label { display: block; margin: 16px 0 8px; }
+.operator-input { display: block; resize: vertical; min-height: 70px; margin-top: 8px; }
+.handoff-request { margin-top: 16px; font-size: 12px; }
+.handoff-request input { min-height: 0; margin-bottom: 8px; }
+.handoff-messages p { border-left: 2px solid #52634f; padding: 8px 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.handoff-messages strong { display: block; color: #b6d19c; }
 .operation-heading button, .operation-row button { padding: 8px 12px; font-size: 11px; white-space: nowrap; }
 .operation-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px solid #2d3c30; padding: 14px 0; font-size: 12px; }
 .operation-row > div { min-width: 0; }

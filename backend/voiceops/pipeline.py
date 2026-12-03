@@ -53,6 +53,8 @@ class ContextWindow(FrameProcessor):
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame):
+            if self.dialogue.paused:
+                return
             context = frame.context
             context.set_messages(bounded_messages(context.get_messages()))
             latest = next((message for message in reversed(context.get_messages())

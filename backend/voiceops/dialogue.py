@@ -25,6 +25,7 @@ class Dialogue:
         self.response_counter = 0
         self.response: Response | None = None
         self.latest_user_text = ""
+        self.paused = False
         self.appliance = None
         self.user_speaking = False
         self.speech_epoch = 0
@@ -57,9 +58,9 @@ class Dialogue:
         return self.response.id
 
     def accepts(self, response_id):
-        return bool(self.response and self.response.id == response_id and not self.response.interrupted)
+        return bool(not self.paused and self.response and self.response.id == response_id and not self.response.interrupted)
 
-    def interrupt(self):
+    def interrupt(self, reason="user_speech"):
         response = self.response
         if not response or response.interrupted:
             return
@@ -71,7 +72,7 @@ class Dialogue:
         self.interrupted_at = self.clock()
         self.interruptions += 1
         self.emit("response_interrupted", response_id=response.id,
-                  reason="user_speech", generated_text=response.text)
+                  reason=reason, generated_text=response.text)
         self.snapshot()
 
     def token(self, response_id, text):

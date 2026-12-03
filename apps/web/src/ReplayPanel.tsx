@@ -103,6 +103,8 @@ export function ReplayPanel() {
         {entry.detail.receipt && <p>Booking {entry.detail.receipt.booking_id} · revision {entry.detail.receipt.booking_revision} · {entry.detail.receipt.status}</p>}
         {(entry.detail.operation_id || entry.detail.proposal_id) && <small>Reference {entry.detail.operation_id ?? entry.detail.proposal_id}</small>}
       </article>}
+      {recording?.id === selected && !recording.ended_at &&
+        <p className="booking-hint">No end marker recorded. Refresh history to check for more events.</p>}
       {recording?.id === selected && !entries.length && <p className="booking-hint">No events saved for this conversation yet.</p>}
       {entries.length > 0 && <div className="booking-actions">
         <button className="secondary" disabled={cursor <= 0} onClick={() => step(cursor - 1)}>Previous event</button>

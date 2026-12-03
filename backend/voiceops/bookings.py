@@ -6,7 +6,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from voiceops.database import connect
-from voiceops.migrations import phase_four, phase_five
+from voiceops.migrations import phase_four, phase_five, operator_handoffs
 
 DEMO_CUSTOMER = "local-demo"
 LOCAL_ZONE = ZoneInfo("Asia/Kolkata")
@@ -71,6 +71,7 @@ class BookingStore:
                 conn.execute("UPDATE services SET policy=%s WHERE policy LIKE %s",
                              (POLICY, "%Cancellation and rescheduling are not available in this phase.%"))
             phase_five(conn)
+            operator_handoffs(conn)
             for appliance in APPLIANCES:
                 conn.execute("""INSERT INTO services VALUES (%s,%s,%s,49900,'INR',60,%s,%s)
                                 ON CONFLICT (id) DO NOTHING""",
