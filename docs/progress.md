@@ -94,3 +94,15 @@
   local and ignored by Git. No new paid dependency or hosted service was introduced.
 - Phase 2 implementation is ready. The next implementation phase is database-backed service lookup,
   availability, and confirmed booking. Human microphone/speaker and acoustic echo checks are pending.
+
+## Section 8 — Phase 3 PostgreSQL booking foundation (2026-12-03)
+
+- Added an isolated SCRAM-authenticated PostgreSQL 18 cluster on loopback port 55432 using
+  the already installed PostgreSQL 18.4 binaries. System database services remain unchanged.
+- Added six demo service policies, coverage checks, seven-day availability, expiring proposals,
+  and persistent booking receipts. Parameters, transactions, and unique constraints protect writes.
+- Confirmation retries return the original receipt; concurrent claims cannot double-book a slot.
+- Ten real PostgreSQL tests pass in isolated schemas, covering rejected confirmations and persistence.
+- Setup and launch manage the project database. Fixed Windows daemon handle inheritance that could
+  otherwise keep a database startup command waiting after PostgreSQL was ready.
+- The next section connects these operations to the voice agent and browser confirmation flow.

@@ -11,6 +11,9 @@ import urllib.error
 import urllib.request
 import webbrowser
 
+from voiceops.bookings import BookingStore
+from voiceops.database import start_database, stop_database
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -40,6 +43,7 @@ def main():
     log_dir = ROOT / "runtime/logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     processes = []
+    database_started = False
     child_env = os.environ.copy()
     child_env["HF_HUB_OFFLINE"] = "1"
     child_env["TRANSFORMERS_OFFLINE"] = "1"
@@ -48,6 +52,9 @@ def main():
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
     with (log_dir / "llama.log").open("w", encoding="utf-8") as llama_log, (log_dir / "backend.log").open("w", encoding="utf-8") as backend_log:
         try:
+            print("Starting the local demo database...", flush=True)
+            database_started = start_database()
+            BookingStore().initialize()
             llm = subprocess.Popen([
                 str(binaries[0]), "-m", str(model), "--host", "127.0.0.1", "--port", "8081",
                 "--alias", "voiceops", "-ngl", "99", "-c", "4096", "--parallel", "1",
@@ -79,6 +86,8 @@ def main():
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.wait()
+            if database_started:
+                stop_database()
 
 
 if __name__ == "__main__":

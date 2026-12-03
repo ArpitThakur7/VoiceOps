@@ -13,6 +13,8 @@ if (Test-Path -LiteralPath 'requirements.lock') {
     & $pythonPath -m pip install -e '.[dev]'
 }
 if ($LASTEXITCODE -ne 0) { throw 'Python package installation failed.' }
+& $pythonPath scripts\setup_database.py
+if ($LASTEXITCODE -ne 0) { throw 'Database setup failed. See docs/phase3.md for PostgreSQL installation.' }
 & $pythonPath scripts\setup_models.py
 if ($LASTEXITCODE -ne 0) { throw 'Model setup failed. Run setup again to retry.' }
 Push-Location apps\web
