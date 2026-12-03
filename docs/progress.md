@@ -170,3 +170,13 @@
   and the Python dependency check. Browser inspection covered saved visits and completed actions.
 - Phase 4 is complete for the local demo. Physical microphone input and speaker playback
   still require a manual check.
+
+## Section 14 — persisted conversation events (2026-12-04)
+
+- Added a PostgreSQL session archive with ordered caller transcripts, completed or interrupted
+  generated replies, tool outcomes, confirmation sources and operation receipts.
+- Writes run off the speech loop. Duplicate batch delivery is idempotent and normal shutdown
+  drains pending events. A hard process exit can lose events still in memory. The booking ledger
+  remains authoritative for accepted confirmations.
+- Tested archive isolation, retry deduplication, event order and reopening through a fresh store.
+  The browser discloses local transcript storage before requesting the microphone.

@@ -20,6 +20,7 @@ from voiceops.bookings import BookingError, BookingStore
 from voiceops.workflow import BookingWorkflow, database_call
 from voiceops.dialogue import Dialogue
 from voiceops.recovery import RecoveryWorker
+from voiceops.timeline import TimelineStore, TimelineRecorder
 
 logger = logging.getLogger(__name__)
 # Pipecat's debug logs include transcripts and prompts; keep them off by default.
@@ -54,6 +55,7 @@ class SessionManager:
         self.connection = None
         self.task = None
         self.workflow = None
+        self.recorder = None
         self.lock = asyncio.Lock()
 
     async def reserve(self):
@@ -76,6 +78,12 @@ class SessionManager:
             if self.workflow:
                 with suppress(BookingError):
                     await self.workflow.close()
+            if self.recorder:
+                try:
+                    self.workflow.dialogue.emit("session_ended")
+                    await self.recorder.close()
+                finally:
+                    self.recorder = None
             self.session_id = self.connection = self.task = None
             self.workflow = None
 
@@ -151,9 +159,14 @@ async def offer(body: Offer):
         speech_services = await asyncio.to_thread(load_speech_services)
         connection = SmallWebRTCConnection(ice_servers=[])
         manager.connection = connection
-        dialogue = Dialogue(connection.send_app_message)
+        archive = TimelineStore()
+        await database_call(archive.start, session_id)
+        recorder = TimelineRecorder(archive, session_id, connection.send_app_message)
+        dialogue = Dialogue(recorder.send)
         manager.workflow = BookingWorkflow(session_id, dialogue)
+        manager.recorder = recorder
         workflow = manager.workflow
+        dialogue.emit("session_started")
         await connection.initialize(sdp=body.sdp, type=body.type)
 
         async def run():
@@ -163,7 +176,7 @@ async def offer(body: Offer):
                 raise
             except Exception:
                 logger.exception("Voice session failed")
-                connection.send_app_message({"type": "voiceops", "event": "error", "message": "The speech pipeline stopped. Check the server log and reconnect."})
+                dialogue.emit("error", message="The speech pipeline stopped. Check the server log and reconnect.")
             finally:
                 connection.send_app_message({"type": "voiceops", "event": "connection_lost",
                                              "message": "Session ended. Start a new conversation to continue."})

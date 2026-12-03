@@ -167,7 +167,8 @@ starts with empty conversation state. No paid service or additional model is nee
 - Buffered utterance transcription, a bounded model/tool decision, and chunked speech output.
 - The pipeline keeps up to 10 recent messages and 7,000 characters. The booking agent sends up
   to six recent messages (3,600 characters total) alongside the system instruction and current booking details.
-- Conversation text is held in memory; normal operation does not record audio or save transcripts.
+- VoiceOps saves caller transcripts, generated responses, interruptions, tool outcomes and
+  confirmation receipts in the local PostgreSQL database. Microphone audio is processed in memory.
   Default pipeline logging excludes verbose prompt/transcript logs. Synthetic checks save fixtures.
 - Demo service data, proposals, bookings and confirmation operations persist in the local PostgreSQL cluster.
   This is a single local demo identity, without real customer details or multi-user authentication.

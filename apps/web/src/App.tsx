@@ -288,7 +288,7 @@ export function App() {
             <p className="control-note">
               {active
                 ? "Use headphones for the clearest conversation."
-                : "Your browser will ask for microphone access."}
+                : "Microphone audio stays on-device. Transcripts and actions are saved locally."}
             </p>
             {!status?.ready && (
               <div className="setup-note">

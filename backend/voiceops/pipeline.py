@@ -160,8 +160,10 @@ async def run_voice_session(connection, speech_services, dialogue=None, workflow
         observer.emit("ready")
         workflow.publish()
         response_id = dialogue.begin_response()
+        greeting_text = "Hi, I'm VoiceOps. Tell me about your appliance problem."
+        dialogue.token(response_id, greeting_text)
         dialogue.finish_generation(response_id)
-        greeting = TTSSpeakFrame("Hi, I'm VoiceOps. Tell me about your appliance problem.")
+        greeting = TTSSpeakFrame(greeting_text)
         greeting.metadata[RESPONSE_ID] = response_id
         await worker.queue_frame(greeting)
 

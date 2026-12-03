@@ -131,7 +131,7 @@ class BookingWorkflow:
             self.current(response_id)
             if from_screen and (self.dialogue.user_speaking or not self.dialogue.response.generation_finished):
                 raise BookingError("turn_in_progress", "Wait for the current turn to finish before choosing on screen.")
-            self.emit("tool_started", name=name)
+            self.emit("tool_started", name=name, source="screen" if from_screen else "voice")
             try:
                 if name == "list_bookings":
                     NoArguments.model_validate(arguments)
@@ -209,7 +209,7 @@ class BookingWorkflow:
                 else:
                     raise BookingError("unknown_tool", "That action is unavailable. No booking was made.")
                 self.publish()
-                self.emit("tool_finished", name=name, outcome="success")
+                self.emit("tool_finished", name=name, outcome="success", message=text)
                 return text, result
             except ValidationError as error:
                 self.emit("tool_finished", name=name, outcome="invalid_arguments")
@@ -267,6 +267,7 @@ class BookingWorkflow:
             if self.dialogue.user_speaking or not response.generation_finished:
                 raise BookingError("turn_in_progress", "Wait for the current turn before choosing a booking.")
             text, _ = await self._select_saved(booking_id, revision, intent, response.id)
+            self.emit("tool_finished", name="select_booking", source="screen", outcome="success", message=text)
             self.publish()
             return {"message": text, **self.snapshot()}
 
@@ -283,7 +284,7 @@ class BookingWorkflow:
             return await self._confirm(proposal_id, revision, source="screen")
 
     async def _confirm(self, proposal_id, revision, source="screen"):
-        self.emit("tool_started", name="confirm_booking")
+        self.emit("tool_started", name="confirm_booking", source=source, proposal_id=proposal_id)
         # Once explicit consent is accepted, complete the bounded local transaction even
         # if its HTTP request or speech response is cancelled. Read the saved receipt.
         kind = self.pending["kind"] if self.pending else "book"
@@ -336,6 +337,8 @@ class BookingWorkflow:
             raise
 
     async def _show_operation(self, operation):
+        self.emit("operation_status", operation_id=operation["id"], status=operation["status"],
+                  action=operation.get("kind"), receipt=operation.get("result"))
         self.operation = operation
         if operation["status"] == "succeeded":
             # The immutable result proves what this operation did; the visible

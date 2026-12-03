@@ -41,3 +41,19 @@ def phase_four(conn):
         CREATE INDEX operations_pending ON operations(next_attempt_at) WHERE status='pending';
     """)
     return True
+
+
+def phase_five(conn):
+    if conn.execute("SELECT 1 FROM schema_migrations WHERE version=5").fetchone():
+        return
+    conn.execute("""
+        CREATE TABLE conversations (
+            id text PRIMARY KEY, started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+            ended_at timestamptz);
+        CREATE TABLE conversation_events (
+            session_id text NOT NULL REFERENCES conversations(id),
+            sequence integer NOT NULL, turn_id integer NOT NULL, elapsed_ms integer NOT NULL,
+            event text NOT NULL, detail jsonb NOT NULL, PRIMARY KEY(session_id, sequence));
+        CREATE INDEX conversations_recent ON conversations(started_at DESC);
+        INSERT INTO schema_migrations(version) VALUES (5);
+    """)

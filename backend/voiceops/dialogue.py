@@ -87,7 +87,7 @@ class Dialogue:
     def finish_generation(self, response_id):
         if self.accepts(response_id):
             self.response.generation_finished = True
-            self.emit("response_finished", response_id=response_id)
+            self.emit("response_finished", response_id=response_id, text=self.response.text)
 
     def output_audio(self, response_id):
         if self.accepts(response_id) and self.response.first_audio_at is None:
