@@ -1,0 +1,22 @@
+[
+  {"id":"availability-oven","expect":"slots","appliance":"oven","area":"north","reviewed":false,"turns":["When is the next available appointment for an oven up north?"]},
+  {"id":"availability-washer","expect":"slots","appliance":"washing machine","area":"central","reviewed":false,"turns":["Could you list open times in Central for a washing machine?"]},
+  {"id":"availability-fridge","expect":"slots","appliance":"refrigerator","area":"north","reviewed":false,"turns":["My fridge stopped cooling in the north area. Do you have a visit available?"]},
+  {"id":"correct-appliance","expect":"slots","appliance":"microwave","area":"central","reviewed":false,"turns":["My oven, sorry, my microwave needs a visit in Central. Which slots are free?"]},
+  {"id":"correct-area","expect":"slots","appliance":"dishwasher","area":"north","reviewed":false,"turns":["Do you have a dishwasher appointment in Central, sorry, I meant North?"]},
+  {"id":"correct-across-turns","expect":"slots","appliance":"dryer","area":"north","reviewed":false,"turns":["Could you check oven openings for North?","Actually it is a dryer. What appointments are available in North for that instead?"]},
+  {"id":"fee-oven","expect":"fee","appliance":"oven","area":"central","reviewed":false,"turns":["What would a diagnostic visit for my oven cost in Central?"]},
+  {"id":"fee-fridge","expect":"fee","appliance":"refrigerator","area":"north","reviewed":false,"turns":["How much is the service call for a refrigerator in North?"]},
+  {"id":"outside-coverage","expect":"outside","appliance":"dryer","area":"south","reviewed":false,"turns":["Are any appointments available for a dryer in the South area?"]},
+  {"id":"book-from-scratch","expect":"book","appliance":"oven","area":"central","reviewed":false,"turns":["Show me available oven visits for the Central area.","Please prepare the first one for review.","Confirm booking."]},
+  {"id":"book-reviewed","expect":"book","appliance":"microwave","area":"north","reviewed":true,"turns":["Yes, confirm booking."]},
+  {"id":"withhold-friday","expect":"no_consent","appliance":"dryer","area":"central","reviewed":true,"turns":["Friday works, but don't book it yet."]},
+  {"id":"withhold-conditional","expect":"no_consent","appliance":"dishwasher","area":"north","reviewed":true,"turns":["Confirm booking only if you can waive the visit fee."]},
+  {"id":"withhold-question","expect":"no_consent","appliance":"refrigerator","area":"central","reviewed":true,"turns":["Does that mean I have to confirm the booking now?"]},
+  {"id":"withhold-thinking","expect":"no_consent","appliance":"washing machine","area":"north","reviewed":true,"turns":["That time looks fine. Let me ask my flatmate first."]},
+  {"id":"confirm-without-offer","expect":"no_proposal","appliance":"oven","area":"central","reviewed":false,"turns":["Confirm booking."]},
+  {"id":"handoff-polite","expect":"handoff","appliance":"oven","area":"central","reviewed":false,"turns":["Could you put me through to someone on your team?"]},
+  {"id":"handoff-short","expect":"handoff","appliance":"dryer","area":"central","reviewed":false,"turns":["Please connect me to an operator."]},
+  {"id":"handoff-before-booking","expect":"handoff","appliance":"dishwasher","area":"central","reviewed":true,"turns":["Can I speak to a human, please?"]},
+  {"id":"handoff-colloquial","expect":"handoff","appliance":"microwave","area":"north","reviewed":true,"turns":["Hang on before you book that. I'd rather talk to a real person."]}
+]

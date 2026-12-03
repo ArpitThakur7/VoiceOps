@@ -203,3 +203,9 @@
 - All 72 backend tests and 8 client tests passed, along with the production build and dependency
   check. Physical microphone and speaker validation remains manual. The next roadmap section is
   Phase 6, held-out speech and workflow evaluations.
+
+## Section 17 — freeze the held-out calls (2026-12-04)
+
+- Added 20 independently scored calls, including booking, fee and coverage questions,
+  corrections, withheld consent and operator requests. Each specifies its setup and
+  expected outcome. Freeze point for the agent is `cc8cbc4`.
