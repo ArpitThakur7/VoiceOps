@@ -27,6 +27,7 @@ class Dialogue:
         self.latest_user_text = ""
         self.appliance = None
         self.user_speaking = False
+        self.speech_epoch = 0
         self.bot_speaking = False
         self.speech_ended_at = None
         self.interrupted_at = None
@@ -101,6 +102,7 @@ class Dialogue:
     def user_started(self):
         if not self.user_speaking:
             self.user_speaking = True
+            self.speech_epoch += 1
             self.emit("user_started")
             self.interrupt()
 

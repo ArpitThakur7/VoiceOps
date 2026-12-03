@@ -29,6 +29,7 @@ from voiceops.config import KOKORO_PATH, VOICES_PATH, WHISPER_PATH, LLM_URL, LLM
 from voiceops.dialogue import Dialogue
 from voiceops.response_guards import OwnedLLM, OwnedKokoro, OutputGuard, RESPONSE_ID
 from voiceops.turn_policy import FinalizedSpeechTimeout
+from voiceops.booking_agent import BookingLLM
 
 
 def bounded_messages(messages: list[dict]) -> list[dict]:
@@ -124,9 +125,13 @@ def load_speech_services():
     return stt, tts
 
 
-async def run_voice_session(connection, speech_services):
+async def run_voice_session(connection, speech_services, dialogue=None, workflow=None):
     stt, tts = speech_services
-    dialogue = Dialogue(connection.send_app_message)
+    dialogue = dialogue or Dialogue(connection.send_app_message)
+    if workflow is None:
+        from voiceops.workflow import BookingWorkflow
+        import uuid
+        workflow = BookingWorkflow(uuid.uuid4().hex, dialogue)
     tts.dialogue = dialogue
     transport = SmallWebRTCTransport(connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True))
     context = LLMContext([{"role": "system", "content": SYSTEM_PROMPT}])
@@ -135,7 +140,7 @@ async def run_voice_session(connection, speech_services):
         user_turn_strategies=UserTurnStrategies(stop=[FinalizedSpeechTimeout(user_speech_timeout=0.65)]),
         user_turn_stop_timeout=10.0,
     ))
-    llm = OwnedLLM(dialogue,
+    llm = BookingLLM(dialogue, workflow,
         api_key=LLM_API_KEY, base_url=LLM_URL,
         settings=OpenAILLMService.Settings(model="voiceops", temperature=0.2, max_completion_tokens=120,
                                           extra={"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}),
@@ -153,6 +158,7 @@ async def run_voice_session(connection, speech_services):
     @transport.event_handler("on_client_connected")
     async def connected(transport, client):
         observer.emit("ready")
+        workflow.publish()
         response_id = dialogue.begin_response()
         dialogue.finish_generation(response_id)
         greeting = TTSSpeakFrame("Hi, I'm VoiceOps. Tell me about your appliance problem.")

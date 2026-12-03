@@ -121,7 +121,7 @@ class BookingStore:
             if proposal["state"] != "pending" or not proposal["fresh"]:
                 raise BookingError("stale_proposal", "This proposal expired or was replaced. Review a new one.")
             slot = conn.execute("""SELECT s.starts_at > now() AS future, v.fee_paise, v.coverage
-                FROM slots s JOIN services v ON v.id=s.service_id WHERE s.id=%s FOR UPDATE OF s""",
+                FROM slots s JOIN services v ON v.id=s.service_id WHERE s.id=%s FOR UPDATE OF s, v""",
                 (proposal["slot_id"],)).fetchone()
             if not slot["future"] or slot["fee_paise"] != proposal["fee_paise"] or proposal["area"] not in slot["coverage"]:
                 raise BookingError("changed_terms", "The slot or service terms changed. Review a new proposal.")
@@ -134,7 +134,7 @@ class BookingStore:
             return self._receipt(conn, proposal_id)
 
     def _receipt(self, conn, proposal_id):
-        row = conn.execute(f"""SELECT b.id AS booking_id, b.proposal_id, b.confirmed_at, p.area, {DETAILS}
+        row = conn.execute(f"""SELECT b.id AS booking_id, b.proposal_id, b.confirmed_at, p.area, {DETAILS}, p.fee_paise
             FROM bookings b JOIN proposals p ON p.id=b.proposal_id JOIN slots s ON s.id=b.slot_id
             JOIN services v ON v.id=s.service_id WHERE b.proposal_id=%s""", (proposal_id,)).fetchone()
         return public(row) if row else None

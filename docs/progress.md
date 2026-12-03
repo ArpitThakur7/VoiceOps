@@ -106,3 +106,16 @@
 - Setup and launch manage the project database. Fixed Windows daemon handle inheritance that could
   otherwise keep a database startup command waiting after PostgreSQL was ready.
 - The next section connects these operations to the voice agent and browser confirmation flow.
+
+## Section 9 — Phase 3 voice tools and explicit confirmation (2026-12-03)
+
+- Added validated service/policy, availability and proposal tools using the installed local Qwen model.
+- The model cannot invoke booking writes. The application accepts a standalone explicit voice
+  confirmation or a matching on-screen proposal ID/revision, then reads the committed receipt.
+- New utterances invalidate old proposals; speech immediately blocks stale screen confirmation.
+  Correcting the appliance clears previous slots. Interrupted lookup results cannot repopulate them.
+- Added local API endpoints, database readiness, tool events and versioned booking snapshots.
+- Regression checks cover ambiguous/negated consent, wrong sessions, corrected speech, late tools,
+  cancellation after accepted consent, duplicate acknowledgments and unsupported model claims.
+- Live-model testing caught Qwen describing a proposal without a tool call. Explicit booking
+  commands now require the appropriate tool, and missing tool execution fails visibly without a write.

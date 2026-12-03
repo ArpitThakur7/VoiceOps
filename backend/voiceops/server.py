@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager, suppress
 import logging
 import sys
 import uuid
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
@@ -14,6 +15,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from loguru import logger as pipeline_logger
 
 from voiceops.config import LLM_URL, WEB_DIST, missing_assets
+from voiceops import database
+from voiceops.bookings import BookingError, BookingStore
+from voiceops.workflow import BookingWorkflow, database_call
+from voiceops.dialogue import Dialogue
 
 logger = logging.getLogger(__name__)
 # Pipecat's debug logs include transcripts and prompts; keep them off by default.
@@ -26,11 +31,22 @@ class Offer(BaseModel):
     type: str = Field(pattern="^offer$")
 
 
+class ToolRequest(BaseModel):
+    name: Literal["lookup_service", "check_availability", "prepare_booking"]
+    arguments: dict
+
+
+class Confirmation(BaseModel):
+    proposal_id: uuid.UUID
+    revision: int = Field(ge=0, strict=True)
+
+
 class SessionManager:
     def __init__(self):
         self.session_id = None
         self.connection = None
         self.task = None
+        self.workflow = None
         self.lock = asyncio.Lock()
 
     async def reserve(self):
@@ -50,7 +66,11 @@ class SessionManager:
                 self.task.cancel()
                 with suppress(asyncio.CancelledError):
                     await self.task
+            if self.workflow:
+                with suppress(BookingError):
+                    await self.workflow.close()
             self.session_id = self.connection = self.task = None
+            self.workflow = None
 
 
 manager = SessionManager()
@@ -75,6 +95,18 @@ app = FastAPI(title="VoiceOps", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
 
+@app.exception_handler(BookingError)
+async def booking_error(request, error):
+    return JSONResponse({"detail": str(error), "code": error.code},
+                        status_code=503 if error.code == "database_unavailable" else 409)
+
+
+def session_workflow(session_id):
+    if session_id != manager.session_id or not manager.workflow or manager.workflow.closed:
+        raise HTTPException(404, "This session has ended. Start a new conversation.")
+    return manager.workflow
+
+
 @app.middleware("http")
 async def local_origin_only(request: Request, call_next):
     origin = request.headers.get("origin")
@@ -87,14 +119,16 @@ async def local_origin_only(request: Request, call_next):
 async def status():
     missing = missing_assets()
     ready = await llm_ready()
-    return {"ready": not missing and ready, "missing_assets": missing, "llm_ready": ready,
+    db_ready = await asyncio.to_thread(database.healthy)
+    return {"ready": not missing and ready and db_ready, "missing_assets": missing, "llm_ready": ready,
+            "database_ready": db_ready,
             "busy": manager.session_id is not None,
             "models": {"stt": "Whisper small.en", "llm": "Qwen3 4B · Q4_K_M", "tts": "Kokoro 82M · af_heart"}}
 
 
 @app.post("/api/offer")
 async def offer(body: Offer):
-    if missing_assets() or not await llm_ready():
+    if missing_assets() or not await llm_ready() or not await asyncio.to_thread(database.healthy):
         raise HTTPException(503, "Local models are unavailable. Run setup.ps1 and start.ps1.")
     session_id = await manager.reserve()
     try:
@@ -103,11 +137,14 @@ async def offer(body: Offer):
         speech_services = await asyncio.to_thread(load_speech_services)
         connection = SmallWebRTCConnection(ice_servers=[])
         manager.connection = connection
+        dialogue = Dialogue(connection.send_app_message)
+        manager.workflow = BookingWorkflow(session_id, dialogue)
+        workflow = manager.workflow
         await connection.initialize(sdp=body.sdp, type=body.type)
 
         async def run():
             try:
-                await run_voice_session(connection, speech_services)
+                await run_voice_session(connection, speech_services, dialogue, workflow)
             except asyncio.CancelledError:
                 raise
             except Exception:
@@ -130,6 +167,35 @@ async def offer(body: Offer):
 async def stop(session_id: str):
     await manager.stop(session_id)
     return {"stopped": True}
+
+
+@app.get("/api/services")
+async def services():
+    return {"services": await database_call(BookingStore().services)}
+
+
+@app.get("/api/bookings")
+async def bookings():
+    return {"bookings": await database_call(BookingStore().recent), "demo": True}
+
+
+@app.get("/api/sessions/{session_id}/booking")
+async def booking_state(session_id: str):
+    return session_workflow(session_id).snapshot()
+
+
+@app.post("/api/sessions/{session_id}/tools")
+async def screen_tool(session_id: str, body: ToolRequest):
+    workflow = session_workflow(session_id)
+    response = workflow.dialogue.response
+    text, result = await workflow.execute(body.name, body.arguments, response.id if response else None, from_screen=True)
+    return {"message": text, **result, **workflow.snapshot()}
+
+
+@app.post("/api/sessions/{session_id}/confirm")
+async def confirm_booking(session_id: str, body: Confirmation):
+    receipt = await session_workflow(session_id).confirm_from_screen(str(body.proposal_id), body.revision)
+    return {"receipt": receipt}
 
 
 if WEB_DIST.is_dir():
