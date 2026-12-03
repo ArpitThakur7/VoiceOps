@@ -135,3 +135,14 @@
   Physical microphone/browser playback remains a manual check; no real appointments were created.
 - Phase 3 is implemented. Next: Phase 4 durable operation recovery, timeout reconciliation and
   rescheduling. Baseline idempotency and slot uniqueness already protect this local booking flow.
+
+## Section 11 — Phase 4 durable operations and atomic changes (2026-12-03)
+
+- Added a transactional versioned migration preserving Phase 3 bookings and original retry receipts.
+- Explicit confirmations can now be durably accepted before execution. The operation ledger and
+  business mutation commit together; duplicate workers return the same terminal result.
+- Added cancellation with retained history and atomic rescheduling of the same booking ID.
+  Active-only slot uniqueness and booking revisions reject conflicting changes.
+- Database checks cover accepted work after expiry/session end, unconfirmed work exclusion,
+  injected connection loss, competing operations, replacement conflicts and migration preservation.
+- Next section connects durable recovery and change proposals to the application and voice interface.

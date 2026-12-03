@@ -18,7 +18,7 @@ def postgres():
 
 
 @pytest.fixture
-def store(postgres):
+def empty_store(postgres):
     # Tests never truncate or reuse the app's tables.
     schema = "test_" + uuid4().hex
     options = connection_options()
@@ -27,7 +27,12 @@ def store(postgres):
     def connection():
         return psycopg.connect(**{**options, "options": options["options"] + f" -c search_path={schema}"}, row_factory=dict_row)
     result = BookingStore(connection)
-    result.initialize()
     yield result
     with psycopg.connect(**options) as conn:
         conn.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
+
+@pytest.fixture
+def store(empty_store):
+    empty_store.initialize()
+    return empty_store
