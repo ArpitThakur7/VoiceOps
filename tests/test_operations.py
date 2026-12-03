@@ -124,18 +124,16 @@ def test_concurrent_duplicate_workers_apply_one_operation_once(store):
     assert len(store.recent()) == 1
 
 
-def test_concurrent_cancel_and_reschedule_cannot_overwrite_each_other(store):
+def test_pending_change_blocks_a_second_consent_and_stale_change_cannot_overwrite(store):
     _, receipt = create(store)
     cancel = change(store, receipt, "cancel", "cancel-session")
     reschedule = change(store, receipt, "reschedule", "reschedule-session")
     store.accept("cancel-session", cancel["proposal_id"], 2)
+    with pytest.raises(BookingError, match="earlier confirmation"):
+        store.accept("reschedule-session", reschedule["proposal_id"], 2)
+    first = store.execute_operation(cancel["proposal_id"])
     store.accept("reschedule-session", reschedule["proposal_id"], 2)
-    barrier = Barrier(2)
-    def execute(proposal):
-        barrier.wait()
-        return store.execute_operation(proposal["proposal_id"])
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(execute, [cancel, reschedule]))
+    results = [first, store.execute_operation(reschedule["proposal_id"])]
     assert sorted(result["status"] for result in results) == ["failed", "succeeded"]
     failed = next(result for result in results if result["status"] == "failed")
     assert failed["error_code"] == "booking_changed"

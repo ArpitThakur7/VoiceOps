@@ -9,6 +9,13 @@ from voiceops.bookings import BookingStore
 from voiceops.database import connection_options, start_database, stop_database
 
 
+@pytest.fixture(autouse=True)
+def disable_application_recovery_in_tests(monkeypatch):
+    # HTTP unit tests must never replay real application's pending confirmations.
+    from voiceops.server import app
+    monkeypatch.setattr(app.state, "recovery_enabled", False, raising=False)
+
+
 @pytest.fixture(scope="session")
 def postgres():
     started = start_database()

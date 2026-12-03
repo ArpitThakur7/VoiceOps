@@ -178,6 +178,7 @@ class BookingStore:
         if source not in {"screen", "voice"}:
             raise BookingError("invalid_consent", "A screen or voice confirmation is required.")
         with self.connect() as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(current_schema() || %s))", (":consent:" + DEMO_CUSTOMER,))
             proposal = conn.execute("SELECT *, expires_at > now() AS fresh FROM proposals WHERE id=%s AND session_id=%s FOR UPDATE",
                                     (proposal_id, session_id)).fetchone()
             if not proposal or proposal["revision"] != revision:
@@ -185,6 +186,8 @@ class BookingStore:
             existing = conn.execute("SELECT * FROM operations WHERE id=%s AND customer_id=%s", (proposal_id, DEMO_CUSTOMER)).fetchone()
             if existing:
                 return self._operation_view(existing)
+            if conn.execute("SELECT 1 FROM operations WHERE customer_id=%s AND status='pending' LIMIT 1", (DEMO_CUSTOMER,)).fetchone():
+                raise BookingError("operation_pending", "An earlier confirmation is still being recovered. Check operation status before making another change.")
             if proposal["state"] != "pending" or not proposal["fresh"]:
                 raise BookingError("stale_proposal", "This proposal expired or was replaced. Review a new one.")
             operation = conn.execute("""INSERT INTO operations

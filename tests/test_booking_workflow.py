@@ -82,7 +82,7 @@ async def test_speech_blocks_old_screen_confirmation_before_transcription(workfl
 @pytest.mark.asyncio
 async def test_cancelled_confirmation_finishes_accepted_transaction(workflow, monkeypatch):
     pending = await draft(workflow)
-    original = workflow.store.confirm
+    original = workflow.store.execute_operation
     entered, release = asyncio.Event(), asyncio.Event()
     from voiceops import workflow as module
     original_call = module.database_call
@@ -216,9 +216,8 @@ async def test_database_failure_never_emits_a_success_receipt(workflow, monkeypa
     pending = await draft(workflow)
     def unavailable(*args):
         raise psycopg.OperationalError("connection lost")
-    monkeypatch.setattr(workflow.store, "confirm", unavailable)
-    with pytest.raises(BookingError, match="Check saved bookings") as error:
-        await workflow.confirm_from_screen(pending["proposal_id"], pending["revision"])
-    assert error.value.code == "database_unavailable"
+    monkeypatch.setattr(workflow.store, "execute_operation", unavailable)
+    assert await workflow.confirm_from_screen(pending["proposal_id"], pending["revision"]) is None
+    assert workflow.operation["status"] == "pending"
     assert workflow.receipt is None
     assert workflow.store.recent() == []

@@ -19,6 +19,7 @@ from voiceops import database
 from voiceops.bookings import BookingError, BookingStore
 from voiceops.workflow import BookingWorkflow, database_call
 from voiceops.dialogue import Dialogue
+from voiceops.recovery import RecoveryWorker
 
 logger = logging.getLogger(__name__)
 # Pipecat's debug logs include transcripts and prompts; keep them off by default.
@@ -32,13 +33,19 @@ class Offer(BaseModel):
 
 
 class ToolRequest(BaseModel):
-    name: Literal["lookup_service", "check_availability", "prepare_booking"]
+    name: Literal["lookup_service", "check_availability", "prepare_booking", "list_bookings", "select_booking"]
     arguments: dict
 
 
 class Confirmation(BaseModel):
     proposal_id: uuid.UUID
     revision: int = Field(ge=0, strict=True)
+
+
+class BookingChange(BaseModel):
+    booking_id: uuid.UUID
+    booking_revision: int = Field(ge=1, strict=True)
+    intent: Literal["cancel", "reschedule"]
 
 
 class SessionManager:
@@ -87,8 +94,15 @@ async def llm_ready():
 
 @asynccontextmanager
 async def lifespan(app):
-    yield
-    await manager.stop(manager.session_id)
+    recovery = asyncio.create_task(RecoveryWorker().run()) if getattr(app.state, "recovery_enabled", True) else None
+    try:
+        yield
+    finally:
+        await manager.stop(manager.session_id)
+        if recovery:
+            recovery.cancel()
+            with suppress(asyncio.CancelledError):
+                await recovery
 
 
 app = FastAPI(title="VoiceOps", lifespan=lifespan)
@@ -179,9 +193,32 @@ async def bookings():
     return {"bookings": await database_call(BookingStore().recent), "demo": True}
 
 
+@app.get("/api/operations")
+async def operations():
+    return {"operations": await database_call(BookingStore().operations)}
+
+
+@app.get("/api/operations/{operation_id}")
+async def operation_status(operation_id: uuid.UUID):
+    operation = await database_call(BookingStore().operation, operation_id)
+    if not operation:
+        raise HTTPException(404, "No accepted confirmation is recorded for this ID. No recovery action was started.")
+    return {"operation": operation}
+
+
+@app.post("/api/operations/{operation_id}/retry")
+async def retry_operation(operation_id: uuid.UUID):
+    store = BookingStore()
+    if not await database_call(store.operation, operation_id):
+        raise HTTPException(404, "Only an already accepted confirmation can be recovered.")
+    # No proposal or consent can be created by this endpoint.
+    operation = await database_call(store.execute_operation, operation_id)
+    return {"operation": operation}
+
+
 @app.get("/api/sessions/{session_id}/booking")
 async def booking_state(session_id: str):
-    return session_workflow(session_id).snapshot()
+    return await session_workflow(session_id).reconcile()
 
 
 @app.post("/api/sessions/{session_id}/tools")
@@ -194,8 +231,14 @@ async def screen_tool(session_id: str, body: ToolRequest):
 
 @app.post("/api/sessions/{session_id}/confirm")
 async def confirm_booking(session_id: str, body: Confirmation):
-    receipt = await session_workflow(session_id).confirm_from_screen(str(body.proposal_id), body.revision)
-    return {"receipt": receipt}
+    workflow = session_workflow(session_id)
+    receipt = await workflow.confirm_from_screen(str(body.proposal_id), body.revision)
+    return JSONResponse({"receipt": receipt, "operation": workflow.operation}, status_code=200 if receipt else 202)
+
+
+@app.post("/api/sessions/{session_id}/changes")
+async def select_change(session_id: str, body: BookingChange):
+    return await session_workflow(session_id).select_from_screen(str(body.booking_id), body.booking_revision, body.intent)
 
 
 if WEB_DIST.is_dir():

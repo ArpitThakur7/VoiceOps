@@ -146,3 +146,15 @@
 - Database checks cover accepted work after expiry/session end, unconfirmed work exclusion,
   injected connection loss, competing operations, replacement conflicts and migration preservation.
 - Next section connects durable recovery and change proposals to the application and voice interface.
+
+## Section 12 — voice consent and operation recovery (2026-12-03)
+
+- Added voice and HTTP workflows to list appointments, review a cancellation, or choose a new
+  slot for the same booking. Checking availability again preserves the selected appointment.
+- Each proposed action has its own confirmation phrase. Qualifiers and numbers prevent a
+  phrase from authorizing a change. The database records whether consent came from voice or screen.
+- The app resumes accepted operations on startup and checks again every five seconds. Callers
+  can check an operation after disconnecting and recover it using the same ID. The API reports
+  an unknown outcome separately from a request whose acceptance was recorded.
+- The process-crash evaluation passed all five cases, including a lost response after commit.
+  Tests cover changed terms, concurrent confirmations, database outages and consent wording.

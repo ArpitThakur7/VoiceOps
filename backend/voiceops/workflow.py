@@ -21,8 +21,20 @@ class Selection(BaseModel):
     slot_number: int = Field(ge=1, le=4, strict=True)
 
 
+class NoArguments(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class SavedSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    booking_number: int = Field(ge=1, le=10, strict=True)
+    intent: Literal["cancel", "reschedule"]
+
+
 def normalise(text):
-    return " ".join(re.sub(r"[^a-z ]", " ", text.lower()).split())
+    # Ignore common transcription punctuation, while retaining qualifiers such
+    # as a booking number or a condition spoken in another language.
+    return " ".join(re.sub(r"[.,!?'’…]", " ", text.casefold()).split())
 
 
 def slot_label(slot):
@@ -31,6 +43,10 @@ def slot_label(slot):
 
 
 def receipt_text(receipt):
+    if receipt["status"] == "cancelled":
+        return f"Your demo {receipt['appliance']} visit has been cancelled. Its record remains in saved bookings, and no payment was taken."
+    if receipt["action"] == "reschedule":
+        return f"Your demo {receipt['appliance']} visit has been rescheduled to {slot_label(receipt)}. The booking reference stays the same."
     return (f"Your demo {receipt['appliance']} visit is confirmed for {slot_label(receipt)}. "
             "The saved booking reference is on screen. No payment was taken.")
 
@@ -54,6 +70,10 @@ class BookingWorkflow:
         self.receipt = None
         self.closed = False
         self.version = 0
+        self.saved = []
+        self.selected_booking = None
+        self.mode = "book"
+        self.operation = None
 
     def emit(self, event, **payload):
         self.dialogue.emit(event, **payload)
@@ -63,7 +83,9 @@ class BookingWorkflow:
             raise BookingError("stale_turn", "That request was interrupted. Please choose again.")
 
     def snapshot(self):
-        return {"version": self.version, "slots": self.slots, "area": self.area, "proposal": self.pending, "receipt": self.receipt}
+        return {"version": self.version, "slots": self.slots, "area": self.area, "proposal": self.pending,
+                "receipt": self.receipt, "saved": self.saved, "selected_booking": self.selected_booking,
+                "mode": self.mode, "operation": self.operation}
 
     def publish(self):
         self.version += 1
@@ -72,10 +94,17 @@ class BookingWorkflow:
     async def begin_turn(self, text, response_id):
         async with self.lock:
             self.current(response_id)
-            if normalise(text) in {"confirm booking", "yes confirm booking"}:
+            phrase = normalise(text).removeprefix("yes ")
+            confirmations = {"confirm booking": "book", "confirm cancellation": "cancel", "confirm reschedule": "reschedule"}
+            if phrase in confirmations:
                 if self.pending and self.dialogue.turn_id == self.pending["revision"] + 1:
-                    result = await self._confirm(self.pending["proposal_id"], self.pending["revision"])
-                    return receipt_text(result)
+                    if self.pending["kind"] != confirmations[phrase]:
+                        self.pending = None
+                        await database_call(self.store.invalidate, self.session_id)
+                        self.publish()
+                        return "That confirmation does not match the proposed action. Prepare the change again and use its confirmation phrase."
+                    result = await self._confirm(self.pending["proposal_id"], self.pending["revision"], source="voice")
+                    return receipt_text(result) if result else "Your confirmation is being recovered. Check operation status on screen; do not create a replacement request."
                 if self.receipt and not self.pending:
                     return "Your earlier demo booking is already saved. Its reference is on screen."
                 return "There is no current proposal to confirm. Check availability and choose a slot first."
@@ -83,11 +112,18 @@ class BookingWorkflow:
                 self.pending = None
                 self.publish()  # Immediately remove the confirmation capability from the UI.
                 await database_call(self.store.invalidate, self.session_id)
+            if normalise(text) in {"cancel proposal", "discard proposal", "do not book", "don t book"}:
+                self.slots = []
+                self.selected_booking = None
+                self.mode = "book"
+                self.publish()
+                return "The proposal has been discarded. Your saved bookings are unchanged."
             if self.slots and self.slots[0]["appliance"] != self.dialogue.appliance:
                 self.slots = []
+                if self.mode != "reschedule":
+                    self.selected_booking = None
+                    self.mode = "book"
                 self.publish()
-            if normalise(text) in {"cancel proposal", "discard proposal", "do not book", "don't book"}:
-                return "The proposal has been discarded. No booking was made by that proposal."
         return None
 
     async def execute(self, name, arguments, response_id, *, from_screen=False):
@@ -97,8 +133,30 @@ class BookingWorkflow:
                 raise BookingError("turn_in_progress", "Wait for the current turn to finish before choosing on screen.")
             self.emit("tool_started", name=name)
             try:
-                if name in {"lookup_service", "check_availability"}:
+                if name == "list_bookings":
+                    NoArguments.model_validate(arguments)
+                    saved = await database_call(self.store.recent)
+                    self.current(response_id)
+                    self.saved = saved
+                    text = ("Your saved visits are on screen. " + "; ".join(
+                        f"booking {i+1}, {b['appliance']}, {b['status']}, {slot_label(b)}" for i, b in enumerate(saved[:3]))
+                        + ". Say reschedule booking one or cancel booking one to review a change.") if saved else "You have no saved demo bookings."
+                    result = {"saved": saved}
+                elif name == "select_booking":
+                    args = SavedSelection.model_validate(arguments)
+                    if args.booking_number > len(self.saved):
+                        raise BookingError("unknown_booking", "Ask to list saved bookings before selecting one.")
+                    selected = self.saved[args.booking_number - 1]
+                    text, result = await self._select_saved(selected["booking_id"], selected["booking_revision"], args.intent, response_id)
+                elif name in {"lookup_service", "check_availability"}:
                     args = Lookup.model_validate(arguments)
+                    rescheduling = self.mode == "reschedule" and self.selected_booking is not None
+                    if rescheduling:
+                        if "area" not in args.model_fields_set:
+                            args.area = self.selected_booking["area"]
+                        if (args.appliance != self.selected_booking["appliance"]
+                                or args.area != self.selected_booking["area"]):
+                            raise BookingError("change_context", "Rescheduling keeps the same appliance and area. Say discard proposal to start a separate booking.")
                     if from_screen:
                         self.dialogue.appliance = args.appliance
                         self.dialogue.snapshot()
@@ -109,7 +167,11 @@ class BookingWorkflow:
                         self.pending = None
                         self.publish()
                         await database_call(self.store.invalidate, self.session_id)
-                    self.slots = []
+                    if not rescheduling:
+                        self.selected_booking = None
+                        self.mode = "book"
+                    if not rescheduling or name == "check_availability":
+                        self.slots = []
                     self.area = args.area
                     self.publish()
                     service = await database_call(self.store.lookup, args.appliance, args.area)
@@ -123,7 +185,7 @@ class BookingWorkflow:
                         self.current(response_id)
                         self.slots = slots
                         text = (f"The first available {args.appliance} visit is {slot_label(slots[0])}, "
-                                "for 499 rupees. Choose a slot on screen or say prepare the first slot.") if slots else "There are no available demo slots in the next seven days."
+                                f"for {slots[0]['fee_paise'] // 100} rupees. Choose a slot on screen or say prepare the first slot.") if slots else "There are no available demo slots in the next seven days."
                         result = {"slots": slots, "area": args.area}
                 elif name == "prepare_booking":
                     args = Selection.model_validate(arguments)
@@ -132,15 +194,17 @@ class BookingWorkflow:
                     slot = self.slots[args.slot_number - 1]
                     if self.dialogue.appliance and slot["appliance"] != self.dialogue.appliance:
                         raise BookingError("appliance_mismatch", "The appliance changed. Check availability again.")
-                    draft = await database_call(self.store.propose, self.session_id, self.dialogue.turn_id, slot["slot_id"], self.area)
+                    if self.mode == "reschedule" and self.selected_booking:
+                        draft = await database_call(self.store.propose_change, self.session_id, self.dialogue.turn_id,
+                            "reschedule", self.selected_booking["booking_id"], self.selected_booking["booking_revision"], slot["slot_id"])
+                    else:
+                        draft = await database_call(self.store.propose, self.session_id, self.dialogue.turn_id, slot["slot_id"], self.area)
                     # If a cancelled DB thread finishes late its draft remains unconfirmable:
                     # only the current in-memory capability can reach the confirmation endpoint.
                     self.current(response_id)
                     self.pending = draft
                     self.proposal_epoch = self.dialogue.speech_epoch
-                    text = (f"Review the demo {draft['appliance']} visit on {slot_label(draft)}, "
-                            f"in {draft['area']}, for {draft['fee_paise'] // 100} rupees. "
-                            "Say confirm booking or press Confirm demo booking to save it.")
+                    text = self.proposal_text(draft)
                     result = {"proposal": draft}
                 else:
                     raise BookingError("unknown_tool", "That action is unavailable. No booking was made.")
@@ -154,6 +218,58 @@ class BookingWorkflow:
                 self.emit("tool_finished", name=name, outcome=error.code)
                 raise
 
+    @staticmethod
+    def proposal_text(draft):
+        if draft["kind"] == "cancel":
+            return (f"Review cancellation of your demo {draft['appliance']} visit on {slot_label(draft)}. "
+                    "It remains active until you say confirm cancellation or press the matching button.")
+        if draft["kind"] == "reschedule":
+            return (f"Review moving your demo {draft['appliance']} visit to {slot_label(draft)}, for {draft['fee_paise'] // 100} rupees. "
+                    "Your original visit is kept unless this succeeds. Say confirm reschedule to proceed.")
+        return (f"Review the demo {draft['appliance']} visit on {slot_label(draft)}, "
+                f"in {draft['area']}, for {draft['fee_paise'] // 100} rupees. "
+                "Say confirm booking or press Confirm demo booking to save it.")
+
+    async def _select_saved(self, booking_id, revision, intent, response_id):
+        selected = await database_call(self.store.booking, booking_id)
+        self.current(response_id)
+        if selected["booking_revision"] != revision or selected["status"] != "active":
+            raise BookingError("booking_changed", "The booking changed. Refresh saved bookings and select it again.")
+        if datetime.fromisoformat(selected["starts_at"]).timestamp() <= datetime.now().timestamp():
+            raise BookingError("visit_started", "Only future demo visits can be changed.")
+        self.pending = None
+        self.slots = []
+        self.selected_booking = selected
+        self.mode, self.area = intent, selected["area"]
+        self.dialogue.appliance = selected["appliance"]
+        self.dialogue.snapshot()
+        self.publish()
+        await database_call(self.store.invalidate, self.session_id)
+        if intent == "cancel":
+            draft = await database_call(self.store.propose_change, self.session_id, self.dialogue.turn_id,
+                                       "cancel", booking_id, revision)
+            self.current(response_id)
+            self.pending = draft
+            self.proposal_epoch = self.dialogue.speech_epoch
+            text = self.proposal_text(draft)
+        else:
+            slots = await database_call(self.store.available, selected["appliance"], selected["area"])
+            self.current(response_id)
+            self.slots = slots
+            text = (f"Your original {selected['appliance']} visit stays on {slot_label(selected)}. "
+                    "Choose a replacement on screen or say prepare the first slot.") if slots else "No replacement slots are available. Your original booking is unchanged."
+        return text, self.snapshot()
+
+    async def select_from_screen(self, booking_id, revision, intent):
+        async with self.lock:
+            response = self.dialogue.response
+            self.current(response.id if response else None)
+            if self.dialogue.user_speaking or not response.generation_finished:
+                raise BookingError("turn_in_progress", "Wait for the current turn before choosing a booking.")
+            text, _ = await self._select_saved(booking_id, revision, intent, response.id)
+            self.publish()
+            return {"message": text, **self.snapshot()}
+
     async def confirm_from_screen(self, proposal_id, revision):
         async with self.lock:
             if self.closed:
@@ -164,13 +280,43 @@ class BookingWorkflow:
                     or self.pending["revision"] != revision or self.dialogue.turn_id != revision
                     or self.dialogue.user_speaking or self.proposal_epoch != self.dialogue.speech_epoch):
                 raise BookingError("stale_proposal", "The conversation changed. Review a new proposal before confirming.")
-            return await self._confirm(proposal_id, revision)
+            return await self._confirm(proposal_id, revision, source="screen")
 
-    async def _confirm(self, proposal_id, revision):
+    async def _confirm(self, proposal_id, revision, source="screen"):
         self.emit("tool_started", name="confirm_booking")
         # Once explicit consent is accepted, complete the bounded local transaction even
         # if its HTTP request or speech response is cancelled. Read the saved receipt.
-        task = asyncio.create_task(database_call(self.store.confirm, self.session_id, proposal_id, revision))
+        kind = self.pending["kind"] if self.pending else "book"
+        async def execute():
+            accepted = None
+            try:
+                accepted = await database_call(self.store.accept, self.session_id, proposal_id, revision, source)
+                operation = accepted
+                self.operation = operation
+                self.pending = None
+                self.publish()
+                if operation["status"] == "pending":
+                    operation = await database_call(self.store.execute_operation, proposal_id)
+            except BookingError as error:
+                if error.code != "database_unavailable":
+                    raise
+                try:
+                    operation = await database_call(self.store.operation, proposal_id)
+                except BookingError:
+                    if accepted is None:
+                        self.operation = {"id": proposal_id, "kind": kind, "status": "unknown", "result": None}
+                        self.publish()
+                        raise BookingError("database_unavailable", "I could not verify whether your confirmation was accepted. Check operation status before trying again.") from error
+                    operation = accepted  # Consent committed before execution lost its connection.
+                if not operation:
+                    self.operation = {"id": proposal_id, "kind": kind, "status": "not_recorded", "result": None}
+                    self.publish()
+                    raise BookingError("database_unavailable", "No accepted request is visible yet. Check operation status, then retry this same proposal if needed.") from error
+            await self._show_operation(operation)
+            if operation["status"] == "failed":
+                raise BookingError(operation["error_code"], operation["error_message"])
+            return self.receipt if operation["status"] == "succeeded" else None
+        task = asyncio.create_task(execute())
         cancelled = False
         try:
             try:
@@ -178,19 +324,48 @@ class BookingWorkflow:
             except asyncio.CancelledError:
                 cancelled = True
                 receipt = await task
-            self.receipt = receipt
-            self.pending = None
-            self.slots = []
-            self.publish()
-            self.emit("tool_finished", name="confirm_booking", outcome="success")
+            self.emit("tool_finished", name="confirm_booking", outcome="success" if receipt else "pending_recovery")
             if cancelled:
                 raise asyncio.CancelledError
             return receipt
         except BookingError as error:
-            self.pending = None
+            if error.code != "database_unavailable":
+                self.pending = None
             self.publish()
             self.emit("tool_finished", name="confirm_booking", outcome=error.code)
             raise
+
+    async def _show_operation(self, operation):
+        self.operation = operation
+        if operation["status"] == "succeeded":
+            # The immutable result proves what this operation did; the visible
+            # receipt shows the booking's current revision after any later changes.
+            self.receipt = operation["result"]
+            try:
+                self.receipt = await database_call(self.store.booking, operation["result"]["booking_id"])
+                self.saved = await database_call(self.store.recent)
+            except BookingError:
+                pass  # The committed operation result already proves success.
+            self.pending = None
+            self.slots = []
+            self.selected_booking = None
+            self.mode = "book"
+        elif operation["status"] == "failed":
+            self.pending = None
+        self.publish()
+
+    async def reconcile(self):
+        async with self.lock:
+            if self.operation and self.operation["status"] in {"pending", "unknown", "not_recorded"}:
+                operation = await database_call(self.store.operation, self.operation["id"])
+                if operation:
+                    await self._show_operation(operation)
+                elif self.operation["status"] == "unknown":
+                    self.operation = {**self.operation, "status": "not_recorded"}
+                    if self.pending and self.pending["revision"] != self.dialogue.turn_id:
+                        self.pending = None
+                    self.publish()
+            return self.snapshot()
 
     async def close(self):
         self.closed = True

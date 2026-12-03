@@ -64,7 +64,7 @@ def test_concurrent_confirmations_cannot_double_book_a_slot(store):
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(attempt, range(2)))
     assert sum(isinstance(r, dict) for r in results) == 1
-    assert "slot_taken" in results
+    assert any(result in ("slot_taken", "operation_pending") for result in results if isinstance(result, str))
     assert len(store.recent()) == 1
 
 
