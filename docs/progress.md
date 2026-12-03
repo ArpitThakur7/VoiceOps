@@ -209,3 +209,9 @@
 - Added 20 independently scored calls, including booking, fee and coverage questions,
   corrections, withheld consent and operator requests. Each specifies its setup and
   expected outcome. Freeze point for the agent is `cc8cbc4`.
+
+## Section 18 — local evaluation runner (2026-12-04)
+
+- Added synthetic WebRTC calls, per-session database verification, decoded-audio timing,
+  per-case replay files and a checkpointed report. Tested the write authorization checks
+  and latency denominators, including silent operator transfers.
