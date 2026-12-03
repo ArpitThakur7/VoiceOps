@@ -50,3 +50,18 @@
   hear the response, then end the conversation and confirm the browser microphone indicator clears.
 - Next implementation section: phase-two interruption handling and evaluation; booking actions are
   deliberately outside this first implementation.
+
+## Section 5 — Phase 2 turn handling and response ownership (2026-12-03)
+
+- Added per-session turn revisions, response IDs, ordered events, interruption state, and timing events.
+- Bound streamed LLM output and TTS synthesis to their original response; cancelled or stale text and
+  audio are rejected before playback. Pipecat cancels its generation tasks and queued output.
+- Fixed premature replies between sentences: local Whisper must finalize its last queued segment
+  before the turn ends. The pause policy uses 180 ms voice-start detection, 200 ms voice-stop
+  detection, a 650 ms quiet interval, and the aggregator's 10-second watchdog.
+- Added explicit appliance state with aliases, simple negation and ambiguity handling. New sessions
+  clear it; corrections update it before model generation. This is a limited English demo parser.
+- Nineteen Python regression checks pass, including delayed transcription, late generation callbacks,
+  stale queued audio, correction/negation, admission, origin checks, and evaluation metrics.
+- Real-model interruption, correction, follow-up memory, and reconnect tests pass on the implementation;
+  the final repeated evaluation and browser checkpoint are recorded in the following sections.

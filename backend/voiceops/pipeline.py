@@ -1,15 +1,14 @@
 """Pipecat speech pipeline and browser event bridge."""
 import asyncio
 from collections import deque
-import time
 
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import (
     BotStartedSpeakingFrame, BotStoppedSpeakingFrame, ErrorFrame,
     LLMContextFrame, LLMFullResponseStartFrame, LLMFullResponseEndFrame,
-    LLMTextFrame, TranscriptionFrame, UserStartedSpeakingFrame,
-    UserStoppedSpeakingFrame, TTSSpeakFrame,
+    LLMTextFrame, UserStartedSpeakingFrame,
+    UserStoppedSpeakingFrame, TTSSpeakFrame, InterruptionFrame, VADUserStoppedSpeakingFrame,
 )
 from pipecat.observers.base_observer import BaseObserver
 from pipecat.pipeline.pipeline import Pipeline
@@ -24,10 +23,12 @@ from pipecat.services.whisper.stt import WhisperSTTService
 from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
-from pipecat.turns.user_stop.speech_timeout_user_turn_stop_strategy import SpeechTimeoutUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 
 from voiceops.config import KOKORO_PATH, VOICES_PATH, WHISPER_PATH, LLM_URL, LLM_API_KEY, SYSTEM_PROMPT
+from voiceops.dialogue import Dialogue
+from voiceops.response_guards import OwnedLLM, OwnedKokoro, OutputGuard, RESPONSE_ID
+from voiceops.turn_policy import FinalizedSpeechTimeout
 
 
 def bounded_messages(messages: list[dict]) -> list[dict]:
@@ -44,28 +45,39 @@ def bounded_messages(messages: list[dict]) -> list[dict]:
 
 
 class ContextWindow(FrameProcessor):
+    def __init__(self, dialogue):
+        super().__init__()
+        self.dialogue = dialogue
+
     async def process_frame(self, frame, direction):
         await super().process_frame(frame, direction)
         if isinstance(frame, LLMContextFrame):
             context = frame.context
             context.set_messages(bounded_messages(context.get_messages()))
+            latest = next((message for message in reversed(context.get_messages())
+                           if message.get("role") == "user"), None)
+            if latest:
+                frame.metadata[RESPONSE_ID] = self.dialogue.begin_response(str(latest["content"]))
+                # Only a validated enum enters the system instruction. Raw customer
+                # utterances remain user messages, never instructions from the app.
+                fact = self.dialogue.appliance or "unknown; ask a short clarification if needed"
+                messages = context.get_messages()
+                messages[0] = {"role": "system", "content": SYSTEM_PROMPT +
+                               f" Current appliance from customer statements: {fact}. "
+                               "Use the current appliance when asked which one we are discussing."}
         await self.push_frame(frame, direction)
 
 
 class BrowserEvents(BaseObserver):
     """Send unique speech events over the existing WebRTC data channel."""
-    def __init__(self, connection):
+    def __init__(self, connection, dialogue=None):
         super().__init__()
         self.connection = connection
         self.seen = deque(maxlen=512)
-        self.speaking = {"user": False, "bot": False}
-        self.started = time.monotonic()
+        self.dialogue = dialogue or Dialogue(connection.send_app_message)
 
     def emit(self, event: str, **payload):
-        self.connection.send_app_message({
-            "type": "voiceops", "event": event,
-            "elapsed_ms": round((time.monotonic() - self.started) * 1000), **payload,
-        })
+        self.dialogue.emit(event, **payload)
 
     async def on_push_frame(self, data):
         frame = data.frame
@@ -74,25 +86,30 @@ class BrowserEvents(BaseObserver):
             BotStartedSpeakingFrame: "bot_started", BotStoppedSpeakingFrame: "bot_stopped",
             LLMFullResponseStartFrame: "response_started", LLMFullResponseEndFrame: "response_finished",
         }
-        relevant = isinstance(frame, (TranscriptionFrame, LLMTextFrame, ErrorFrame)) or type(frame) in events
-        if not relevant or frame.id in self.seen:
+        relevant = isinstance(frame, (LLMTextFrame, ErrorFrame, InterruptionFrame, VADUserStoppedSpeakingFrame)) or type(frame) in events
+        frame_key = min(frame.id, frame.broadcast_sibling_id or frame.id)
+        if not relevant or frame_key in self.seen:
             return
-        self.seen.append(frame.id)
-        if isinstance(frame, TranscriptionFrame):
-            self.emit("transcript", text=frame.text, role="user")
-        elif isinstance(frame, LLMTextFrame):
-            self.emit("response_delta", text=frame.text)
+        self.seen.append(frame_key)
+        response_id = frame.metadata.get(RESPONSE_ID)
+        if isinstance(frame, LLMTextFrame):
+            self.dialogue.token(response_id, frame.text)
         elif isinstance(frame, ErrorFrame):
             self.emit("error", message=frame.error)
-        else:
-            event = events[type(frame)]
-            if event in {"user_started", "user_stopped", "bot_started", "bot_stopped"}:
-                speaker, action = event.split("_")
-                speaking = action == "started"
-                if self.speaking[speaker] == speaking:
-                    return
-                self.speaking[speaker] = speaking
-            self.emit(event)
+        elif isinstance(frame, UserStartedSpeakingFrame):
+            self.dialogue.user_started()
+        elif isinstance(frame, UserStoppedSpeakingFrame):
+            self.dialogue.user_stopped()
+        elif isinstance(frame, InterruptionFrame):
+            self.dialogue.interrupt()
+        elif isinstance(frame, VADUserStoppedSpeakingFrame):
+            self.dialogue.speech_ended_at = self.dialogue.clock()
+        elif isinstance(frame, BotStartedSpeakingFrame):
+            self.dialogue.bot_changed(True)
+        elif isinstance(frame, BotStoppedSpeakingFrame):
+            self.dialogue.bot_changed(False)
+        elif isinstance(frame, LLMFullResponseEndFrame):
+            self.dialogue.finish_generation(response_id)
 
 
 def load_speech_services():
@@ -100,7 +117,7 @@ def load_speech_services():
         device="cpu", compute_type="int8",
         settings=WhisperSTTService.Settings(model=str(WHISPER_PATH), language=Language.EN),
     )
-    tts = KokoroTTSService(
+    tts = OwnedKokoro(
         model_path=str(KOKORO_PATH), voices_path=str(VOICES_PATH),
         settings=KokoroTTSService.Settings(voice="af_heart", language=Language.EN),
     )
@@ -109,20 +126,23 @@ def load_speech_services():
 
 async def run_voice_session(connection, speech_services):
     stt, tts = speech_services
+    dialogue = Dialogue(connection.send_app_message)
+    tts.dialogue = dialogue
     transport = SmallWebRTCTransport(connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True))
     context = LLMContext([{"role": "system", "content": SYSTEM_PROMPT}])
     aggregators = LLMContextAggregatorPair(context, user_params=LLMUserAggregatorParams(
-        vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.4)),
-        user_turn_strategies=UserTurnStrategies(stop=[SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=0.6)]),
+        vad_analyzer=SileroVADAnalyzer(params=VADParams(start_secs=0.18, stop_secs=0.2)),
+        user_turn_strategies=UserTurnStrategies(stop=[FinalizedSpeechTimeout(user_speech_timeout=0.65)]),
+        user_turn_stop_timeout=10.0,
     ))
-    llm = OpenAILLMService(
+    llm = OwnedLLM(dialogue,
         api_key=LLM_API_KEY, base_url=LLM_URL,
-        settings=OpenAILLMService.Settings(model="voiceops", temperature=0.5, max_completion_tokens=160,
+        settings=OpenAILLMService.Settings(model="voiceops", temperature=0.2, max_completion_tokens=120,
                                           extra={"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}),
     )
-    observer = BrowserEvents(connection)
+    observer = BrowserEvents(connection, dialogue)
     worker = PipelineWorker(
-        Pipeline([transport.input(), stt, aggregators.user(), ContextWindow(), llm, tts,
+        Pipeline([transport.input(), stt, aggregators.user(), ContextWindow(dialogue), llm, tts, OutputGuard(dialogue),
                   transport.output(), aggregators.assistant()]),
         params=PipelineParams(audio_in_sample_rate=16000, audio_out_sample_rate=24000, enable_metrics=True),
         observers=[observer],
@@ -133,7 +153,11 @@ async def run_voice_session(connection, speech_services):
     @transport.event_handler("on_client_connected")
     async def connected(transport, client):
         observer.emit("ready")
-        await worker.queue_frame(TTSSpeakFrame("Hi, I'm VoiceOps. Tell me about your appliance problem."))
+        response_id = dialogue.begin_response()
+        dialogue.finish_generation(response_id)
+        greeting = TTSSpeakFrame("Hi, I'm VoiceOps. Tell me about your appliance problem.")
+        greeting.metadata[RESPONSE_ID] = response_id
+        await worker.queue_frame(greeting)
 
     @transport.event_handler("on_client_disconnected")
     async def disconnected(transport, client):

@@ -1,0 +1,189 @@
+import asyncio
+
+import pytest
+from pipecat.frames.frames import LLMContextFrame, LLMTextFrame, TTSAudioRawFrame
+from pipecat.processors.aggregators.llm_context import LLMContext
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.services.kokoro.tts import KokoroTTSService
+from pipecat.services.openai.llm import OpenAILLMService
+
+from voiceops.dialogue import Dialogue
+from voiceops.response_guards import OwnedKokoro, OwnedLLM, OutputGuard, RESPONSE_ID
+from voiceops.turn_policy import FinalizedSpeechTimeout
+from pipecat.frames.frames import TranscriptionFrame
+from voiceops.evaluation import word_error_rate
+from voiceops.facts import update_appliance
+
+
+def test_interruption_invalidates_old_response_and_preserves_correction():
+    events = []
+    dialogue = Dialogue(events.append)
+    first = dialogue.begin_response("My washing machine leaks.")
+    dialogue.token(first, "Let us check the washing machine.")
+    dialogue.user_started()
+    dialogue.interrupt()  # The paired pipeline signal must be idempotent.
+    second = dialogue.begin_response("Correction: it is a dishwasher.")
+    dialogue.token(first, "This late text must be ignored.")
+    dialogue.finish_generation(first)
+    dialogue.token(second, "Understood, your dishwasher.")
+    assert dialogue.turn_id == 2
+    assert dialogue.latest_user_text == "Correction: it is a dishwasher."
+    assert dialogue.appliance == "dishwasher"
+    assert dialogue.interruptions == 1
+    assert dialogue.response.text == "Understood, your dishwasher."
+    assert not dialogue.response.generation_finished
+    assert [e["event"] for e in events].count("response_interrupted") == 1
+    assert [e["sequence"] for e in events] == list(range(1, len(events) + 1))
+
+
+def test_silent_completed_response_invalidated_without_false_interruption_metric():
+    dialogue = Dialogue(lambda event: None)
+    old = dialogue.begin_response("Hello")
+    dialogue.output_audio(old)
+    dialogue.finish_generation(old)
+    dialogue.user_started()
+    assert not dialogue.accepts(old)
+    assert dialogue.interruptions == 0
+
+
+@pytest.mark.asyncio
+async def test_cancelled_llm_callback_cannot_acquire_new_response_identity(monkeypatch):
+    dialogue = Dialogue(lambda event: None)
+    old = dialogue.begin_response("Old request")
+    service = OwnedLLM(dialogue, api_key="local")
+    ready, release = asyncio.Event(), asyncio.Event()
+    pushed = []
+
+    async def delayed_provider(self, frame, direction):
+        ready.set()
+        await release.wait()
+        await self.push_frame(LLMTextFrame("stale"))
+
+    async def capture(self, frame, direction):
+        pushed.append(frame)
+
+    monkeypatch.setattr(OpenAILLMService, "process_frame", delayed_provider)
+    monkeypatch.setattr(OpenAILLMService, "push_frame", capture)
+    frame = LLMContextFrame(LLMContext([]))
+    frame.metadata[RESPONSE_ID] = old
+    task = asyncio.create_task(service.process_frame(frame, FrameDirection.DOWNSTREAM))
+    await ready.wait()
+    dialogue.interrupt()
+    dialogue.begin_response("Correction")
+    release.set()
+    await task
+    assert pushed == []
+    await service._client.close()
+
+
+@pytest.mark.asyncio
+async def test_late_tts_result_is_discarded_and_generator_closed(monkeypatch):
+    dialogue = Dialogue(lambda event: None)
+    old = dialogue.begin_response("Old request")
+    service = object.__new__(OwnedKokoro)  # No model is needed to exercise stream ownership.
+    service.dialogue = dialogue
+    ready, release = asyncio.Event(), asyncio.Event()
+    closed = []
+
+    async def delayed_audio(self, text, context_id):
+        try:
+            ready.set()
+            await release.wait()
+            yield TTSAudioRawFrame(b"\x01\x00" * 240, 24000, 1)
+        finally:
+            closed.append(True)
+
+    monkeypatch.setattr(KokoroTTSService, "run_tts", delayed_audio)
+
+    collected = []
+
+    async def process(self, frame, direction):
+        collected.extend([item async for item in self.run_tts(frame.text, "old-context")])
+
+    monkeypatch.setattr(KokoroTTSService, "process_frame", process)
+    frame = LLMTextFrame("old text")
+    frame.metadata[RESPONSE_ID] = old
+
+    task = asyncio.create_task(service.process_frame(frame, FrameDirection.DOWNSTREAM))
+    await ready.wait()
+    dialogue.interrupt()
+    dialogue.begin_response("New request")
+    release.set()
+    await task
+    assert collected == []
+    assert closed == [True]
+
+
+@pytest.mark.asyncio
+async def test_queued_audio_is_rechecked_at_transport_boundary(monkeypatch):
+    dialogue = Dialogue(lambda event: None)
+    old = dialogue.begin_response("Old request")
+    frame = TTSAudioRawFrame(b"\x01\x00" * 240, 24000, 1)
+    frame.metadata[RESPONSE_ID] = old
+    guard = OutputGuard(dialogue)
+    pushed = []
+
+    async def no_op(*args):
+        pass
+
+    async def capture(frame, direction):
+        pushed.append(frame)
+
+    monkeypatch.setattr(FrameProcessor, "process_frame", no_op)
+    monkeypatch.setattr(guard, "push_frame", capture)
+    dialogue.interrupt()
+    dialogue.begin_response("New request")
+    await guard.process_frame(frame, FrameDirection.DOWNSTREAM)
+    assert pushed == []
+
+
+def test_new_session_has_no_prior_conversation_or_response_ownership():
+    first = Dialogue(lambda event: None)
+    first.begin_response("Private old conversation")
+    second = Dialogue(lambda event: None)
+    assert second.latest_user_text == ""
+    assert second.response is None
+    assert second.turn_id == 0
+    assert second.appliance is None
+
+
+@pytest.mark.asyncio
+async def test_whisper_queue_must_finalize_before_answering_after_a_pause():
+    strategy = FinalizedSpeechTimeout(user_speech_timeout=0.65)
+    ended = []
+
+    @strategy.event_handler("on_user_turn_stopped")
+    async def stopped(*args):
+        ended.append(True)
+
+    # Reproduce a slow CPU transcription: both timer budgets have expired,
+    # but the first sentence is followed by another segment still in the queue.
+    strategy._user_speech_wait_done = True
+    strategy._stt_wait_done = True
+    strategy._vad_user_speaking = False
+    strategy._vad_stopped = True
+    await strategy.process_frame(TranscriptionFrame("My washing machine leaks.", "user", "now", finalized=False))
+    assert ended == []
+    await strategy.process_frame(TranscriptionFrame("Please help me.", "user", "now", finalized=True))
+    assert ended == [True]
+
+
+def test_reported_word_error_rate_counts_edits_and_normalizes_punctuation():
+    assert word_error_rate("My dishwasher leaks.", "my dishwasher leaks") == 0
+    assert word_error_rate("my dishwasher leaks", "my washer leaks") == pytest.approx(1 / 3)
+    assert word_error_rate("my dishwasher leaks", "dishwasher really leaks") == pytest.approx(2 / 3)
+    assert word_error_rate("hello", "") == 1
+    with pytest.raises(ValueError):
+        word_error_rate("", "hello")
+
+
+@pytest.mark.parametrize("previous,text,expected", [
+    (None, "My oven is broken.", "oven"),
+    ("washing machine", "Sorry, my dishwasher, not my washing machine.", "dishwasher"),
+    ("oven", "It is not an oven.", None),
+    ("oven", "It is either the oven or the dryer.", None),
+    ("dishwasher", "What appliance did I mention?", "dishwasher"),
+    (None, "The fridge is warm.", "refrigerator"),
+])
+def test_appliance_corrections_negation_and_ambiguity(previous, text, expected):
+    assert update_appliance(previous, text) == expected

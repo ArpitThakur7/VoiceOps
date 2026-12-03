@@ -1,0 +1,121 @@
+"""Per-session turn ownership and observable interruption state (no persistence)."""
+from dataclasses import dataclass
+import time
+from voiceops.facts import update_appliance
+
+
+@dataclass
+class Response:
+    id: int
+    turn_id: int
+    interrupted: bool = False
+    generation_finished: bool = False
+    text: str = ""
+    first_token_at: float | None = None
+    first_audio_at: float | None = None
+
+
+class Dialogue:
+    def __init__(self, send, clock=time.monotonic):
+        self.send = send
+        self.clock = clock
+        self.started = clock()
+        self.sequence = 0
+        self.turn_id = 0
+        self.response_counter = 0
+        self.response: Response | None = None
+        self.latest_user_text = ""
+        self.appliance = None
+        self.user_speaking = False
+        self.bot_speaking = False
+        self.speech_ended_at = None
+        self.interrupted_at = None
+        self.interruptions = 0
+
+    def emit(self, event, **payload):
+        self.sequence += 1
+        self.send({"type": "voiceops", "event": event, "sequence": self.sequence,
+                   "turn_id": self.turn_id,
+                   "elapsed_ms": round((self.clock() - self.started) * 1000), **payload})
+
+    def snapshot(self):
+        self.emit("conversation_state", revision=self.turn_id,
+                  latest_user_text=self.latest_user_text, appliance=self.appliance,
+                  interruptions=self.interruptions)
+
+    def begin_response(self, text=None):
+        if text is not None:
+            self.turn_id += 1
+            self.latest_user_text = text.strip()
+            self.appliance = update_appliance(self.appliance, self.latest_user_text)
+            self.emit("transcript", text=self.latest_user_text, role="user")
+            self.snapshot()
+        self.response_counter += 1
+        self.response = Response(self.response_counter, self.turn_id)
+        self.emit("response_started", response_id=self.response.id)
+        return self.response.id
+
+    def accepts(self, response_id):
+        return bool(self.response and self.response.id == response_id and not self.response.interrupted)
+
+    def interrupt(self):
+        response = self.response
+        if not response or response.interrupted:
+            return
+        # A completed, silent response needs no cancellation notification.
+        if response.generation_finished and not self.bot_speaking and response.first_audio_at is not None:
+            response.interrupted = True
+            return
+        response.interrupted = True
+        self.interrupted_at = self.clock()
+        self.interruptions += 1
+        self.emit("response_interrupted", response_id=response.id,
+                  reason="user_speech", generated_text=response.text)
+        self.snapshot()
+
+    def token(self, response_id, text):
+        if not self.accepts(response_id):
+            return
+        response = self.response
+        if response.first_token_at is None:
+            response.first_token_at = self.clock()
+            self.timing("vad_stop_to_first_token_ms", response.first_token_at)
+        response.text += text
+        self.emit("response_delta", response_id=response_id, text=text)
+
+    def finish_generation(self, response_id):
+        if self.accepts(response_id):
+            self.response.generation_finished = True
+            self.emit("response_finished", response_id=response_id)
+
+    def output_audio(self, response_id):
+        if self.accepts(response_id) and self.response.first_audio_at is None:
+            self.response.first_audio_at = self.clock()
+            self.timing("vad_stop_to_output_audio_ms", self.response.first_audio_at)
+
+    def timing(self, name, end):
+        if self.speech_ended_at is not None and self.turn_id:
+            self.emit("metric", name=name, value_ms=round((end - self.speech_ended_at) * 1000),
+                      response_id=self.response.id)
+
+    def user_started(self):
+        if not self.user_speaking:
+            self.user_speaking = True
+            self.emit("user_started")
+            self.interrupt()
+
+    def user_stopped(self):
+        if self.user_speaking:
+            self.user_speaking = False
+            self.emit("user_stopped")
+
+    def bot_changed(self, speaking):
+        if self.bot_speaking == speaking:
+            return
+        self.bot_speaking = speaking
+        self.emit("bot_started" if speaking else "bot_stopped",
+                  response_id=self.response.id if self.response else None)
+        if not speaking and self.interrupted_at is not None:
+            self.emit("metric", name="interruption_to_transport_stop_ms",
+                      value_ms=round((self.clock() - self.interrupted_at) * 1000))
+            self.interrupted_at = None
