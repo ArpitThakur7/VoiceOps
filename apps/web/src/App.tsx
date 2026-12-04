@@ -27,6 +27,7 @@ const modelNames = {
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [moving, setMoving] = useState(true);
+  const [visual, setVisual] = useState<"ribbon" | "orbit">("ribbon");
   const [turn, setTurn] = useState(emptyTurn);
   const field = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState("studio");
@@ -60,7 +61,8 @@ export function App() {
   const [seconds, setSeconds] = useState(0);
   const [blockedAudio, setBlockedAudio] = useState(false);
   const connection = useRef<VoiceConnection | null>(null);
-  const endOfMessages = useRef<HTMLDivElement>(null);
+  const transcriptList = useRef<HTMLDivElement>(null);
+  const [following, setFollowing] = useState(true);
   const active = phase !== "idle";
 
   async function refresh() {
@@ -83,9 +85,9 @@ export function App() {
     return () => clearInterval(timer);
   }, [active]);
   useEffect(() => {
-    const list = endOfMessages.current?.parentElement;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [messages]);
+    const list = transcriptList.current;
+    if (following && list) list.scrollTop = list.scrollHeight;
+  }, [messages, following]);
   useEffect(
     () => () => {
       void connection.current?.close();
@@ -108,6 +110,7 @@ export function App() {
     if (connection.current) return;
     setError("");
     setSession(emptySession());
+    setFollowing(true);
     setTurn(emptyTurn);
     setEvents([]);
     setHandoffQuestion("");
@@ -181,6 +184,7 @@ export function App() {
     speaking: "VoiceOps is speaking.",
   }[phase];
   const models = status?.models ?? modelNames;
+  const displayPhase = paused ? "paused" : muted && phase === "listening" ? "muted" : phase;
   return (
     <div className="shell" data-motion={moving ? "on" : "off"}>
       <div className="studio-sky" aria-hidden="true"><div className="horizon-light" />
@@ -202,14 +206,20 @@ export function App() {
           <section className="voice-panel" aria-label="Voice controls">
             <div className="panel-top"><span className="panel-name"><Icon name="wave"/> Session console</span>
               <time><Icon name="clock" size={14}/>{String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}</time></div>
-            <div className="signal-field" ref={field}>
-              <span className="mode-tag"><i/>{paused ? "PAUSED" : phase === "idle" ? "STANDBY" : phase.toUpperCase()}</span>
-              <VoiceVisual stream={muted || paused ? null : stream} phase={phase} moving={moving}/>
+            <div className="signal-field" ref={field} data-phase={displayPhase}>
+              <span className="mode-tag"><i/>{displayPhase === "idle" ? "STANDBY" : displayPhase.toUpperCase()}</span>
+              <VoiceVisual stream={muted || paused ? null : stream} phase={displayPhase} moving={moving} visual={visual}/>
+              <div className="visual-picker" role="group" aria-label="Waveform style">
+                {(["ribbon", "orbit"] as const).map(style => <button type="button" key={style}
+                  aria-pressed={visual === style} onClick={() => setVisual(style)}>
+                  {style === "ribbon" ? "Ribbon" : "Orbit"}
+                </button>)}
+              </div>
               <button type="button" className="motion-toggle" aria-label={moving ? "Pause animation" : "Resume animation"}
                 title={moving ? "Pause animation" : "Resume animation"} onClick={() => setMoving(!moving)}>
                 <Icon name={moving ? "pause" : "play"} size={13}/></button>
             </div>
-            <div className="console-body"><h2>{paused ? "Voice agent paused." : !active && status?.busy ? "Another call is active." : heading}</h2>
+            <div className="console-body"><h2>{paused ? "Voice agent paused." : displayPhase === "muted" ? "Microphone muted." : !active && status?.busy ? "Another call is active." : heading}</h2>
               <p>{paused ? "Continue by text in Your operator conversation." : "Talk to your appliance service agent."}</p>
               {active && <TurnProgress turn={turn} />}
             {error && (
@@ -297,10 +307,16 @@ export function App() {
               <span className="panel-name"><Icon name="chat"/> Live transcript</span>
               <span className="subtle">English{session.appliance ? ` · ${session.appliance}` : ""}</span>
             </div>
-            <div className="messages" aria-live="polite">
+            <div className="messages" aria-live="polite" ref={transcriptList} tabIndex={0}
+              role="region" aria-label="Transcript messages"
+              onScroll={event => {
+                const list = event.currentTarget;
+                setFollowing(list.scrollHeight - list.scrollTop - list.clientHeight < 24);
+              }}>
               {messages.length ? (
                 messages.map((message) => (
-                  <div key={message.id} className={"message " + message.role}>
+                  <div key={message.id} className={"message " + message.role}
+                    data-writing={active && !paused && message.status === "generating" && message.id === "r" + session.responseId}>
                     <div className="message-label">
                       {message.role === "user" ? "YOU" : "VOICEOPS"}
                     </div>
@@ -319,10 +335,14 @@ export function App() {
                   <p>Your transcript appears here once the session starts.</p>
                 </div>
               )}
-              <div ref={endOfMessages} />
             </div>
             <div className="transcript-footer">
-              <span className="mono">{messages.length} {messages.length === 1 ? "MESSAGE" : "MESSAGES"}</span><span>Generated transcript</span>
+              <span className="mono">{messages.length} {messages.length === 1 ? "MESSAGE" : "MESSAGES"}</span>
+              {following ? <span>Generated transcript</span> :
+                <button type="button" className="jump-to-latest" onClick={() => {
+                  transcriptList.current?.focus({ preventScroll: true });
+                  setFollowing(true);
+                }}>Jump to latest ↓</button>}
             </div>
           </section>
         </div>

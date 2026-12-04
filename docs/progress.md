@@ -261,3 +261,15 @@
   one-time entrance, navigation, hover, keyboard flip, carousel wrap, mobile layout and
   reduced motion. A simulated microphone call exercised mute and end-session effects.
   Injected data-channel events verified all four turn indicators.
+
+## Section 23 — orbit visualizer and live transcript feedback
+
+- Added a selectable microphone-reactive Orbit alongside the original Ribbon. Both
+  support keyboard selection, pause and static rendering under reduced motion.
+- Listening, thinking and speaking each have a distinct status animation. The console
+  shows when the microphone is muted, and a caret marks the reply currently streaming.
+- Scrolling back in the transcript holds the reader's position while new text arrives.
+  Jump to latest resumes automatic following and returns keyboard focus to the messages.
+- The production build and eight frontend tests passed. Chromium checks covered waveform
+  selection, pause, reduced motion at mobile width and a simulated microphone call.
+  Injected events exercised phase changes, reply interruption and transcript scrolling.

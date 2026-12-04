@@ -1,20 +1,49 @@
 import { useEffect, useRef } from "react";
 
-/** Cross-sections of a twisted ribbon. Microphone energy expands its envelope. */
-export function VoiceVisual({ stream, phase, moving }: {
-  stream: MediaStream | null; phase: string; moving: boolean;
+function drawOrbit(ctx: CanvasRenderingContext2D, width: number, height: number, time: number, energy: number) {
+  const radius = Math.min(width * .24, height * .51);
+  const tilt = .46 + .11 * Math.sin(time * .64);
+  const tube = .25 + Math.min(.16, energy * .24);
+  ctx.save();
+  ctx.translate(width / 2, height / 2);
+  ctx.rotate(-.16);
+  ctx.lineWidth = 1;
+  for (let ring = 0; ring < 80; ring++) {
+    const a = ring * Math.PI / 40 + time * .14;
+    const front = (Math.sin(a) + 1) / 2;
+    ctx.strokeStyle = front > .45 ? "#ffb69a" : "#da6677";
+    ctx.globalAlpha = .27 + front * .55;
+    ctx.beginPath();
+    for (let j = 0; j <= 40; j++) {
+      const b = j * Math.PI / 20;
+      const r = 1 + tube * Math.cos(b);
+      const x = radius * r * Math.cos(a) * 1.65;
+      const y = radius * (r * Math.sin(a) * tilt + tube * Math.sin(b));
+      if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function VoiceVisual({ stream, phase, moving, visual }: {
+  stream: MediaStream | null; phase: string; moving: boolean; visual: "ribbon" | "orbit";
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const microphone = useRef<AnalyserNode | null>(null);
+  useEffect(() => {
+    if (!stream) return;
+    const audio = new AudioContext();
+    const analyser = audio.createAnalyser();
+    analyser.fftSize = 256;
+    audio.createMediaStreamSource(stream).connect(analyser);
+    microphone.current = analyser;
+    return () => { microphone.current = null; void audio.close(); };
+  }, [stream]);
   useEffect(() => {
     const canvas = ref.current!;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const audio = stream ? new AudioContext() : null;
-    const analyser = audio?.createAnalyser();
-    if (audio && analyser && stream) {
-      analyser.fftSize = 256;
-      audio.createMediaStreamSource(stream).connect(analyser);
-    }
     const bins = new Uint8Array(128);
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     let width = 1, height = 1, frame = 0, last = 0, time = 0, visible = true;
@@ -22,9 +51,14 @@ export function VoiceVisual({ stream, phase, moving }: {
       if (!ctx) return;
       ctx.clearRect(0, 0, width, height);
       let energy = 0;
+      const analyser = microphone.current;
       if (analyser) {
         analyser.getByteFrequencyData(bins);
         energy = bins.reduce((n, v) => n + v, 0) / bins.length / 100;
+      }
+      if (visual === "orbit") {
+        drawOrbit(ctx, width, height, time, energy);
+        return;
       }
       const amp = Math.min(height * .36, width * .115) * (1 + Math.min(.18, energy * .2));
       const tint = ctx.createLinearGradient(0, 0, width, 0);
@@ -83,8 +117,7 @@ export function VoiceVisual({ stream, phase, moving }: {
       cancelAnimationFrame(frame); resize.disconnect(); observer.disconnect();
       motion.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
-      void audio?.close();
     };
-  }, [stream, phase, moving]);
+  }, [visual, phase, moving]);
   return <canvas ref={ref} className="signal-art" aria-hidden="true" />;
 }

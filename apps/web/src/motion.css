@@ -103,3 +103,48 @@
 }
 .shell[data-motion="off"] .model-drum,.shell[data-motion="off"] .model-flip { transition:none; }
 .shell[data-motion="off"] .stage-icon,.shell[data-motion="off"] .model-coil,.shell[data-motion="off"] .turn-progress i { animation:none; }
+
+.visual-picker {
+  position:absolute; top:8px; right:12px; display:flex; padding:2px;
+  border:1px solid #65728a; border-radius:18px; background:#152037;
+}
+.visual-picker button {
+  min-width:47px; min-height:24px; padding:2px 8px; border:0; border-radius:15px;
+  color:#d5dce5; background:transparent; font-size:11px;
+}
+.visual-picker button[aria-pressed="true"] { background:#f4decc; color:#242938; }
+.visual-picker button:focus-visible { outline:2px solid #ffac8f; outline-offset:2px; }
+@media(pointer:coarse) { .visual-picker button { min-height:40px; } }
+
+.signal-field .mode-tag { color:var(--phase-color,#edab99); }
+.signal-field .mode-tag i { background:currentColor; }
+.signal-field[data-phase="listening"] { --phase-color:#a1e3cf; }
+.signal-field[data-phase="thinking"] { --phase-color:#f8d796; }
+.signal-field[data-phase="speaking"] { --phase-color:#ffa589; }
+.signal-field:is([data-phase="muted"],[data-phase="paused"]) { --phase-color:#c4cad1; }
+.signal-field[data-phase="thinking"] .mode-tag i {
+  width:10px; height:10px; border:2px dotted currentColor; background:none;
+}
+.signal-field[data-phase="speaking"] .mode-tag i {
+  width:3px; height:10px; margin-inline:3px; border-radius:2px;
+  box-shadow:-4px 0 0 -0.5px currentColor,4px 0 0 -0.5px currentColor;
+}
+.message[data-writing="true"] p::after {
+  content:""; display:inline-block; width:2px; height:.95em; margin-left:3px;
+  background:#a04738; vertical-align:-.12em;
+}
+.transcript-footer { align-items:center; min-height:42px; }
+.transcript-footer .jump-to-latest {
+  padding:3px 9px; border:1px solid #bca99c; color:#663d30; background:#fff7e9;
+  border-radius:20px; font-size:12px;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .shell[data-motion="on"] [data-phase="listening"] .mode-tag i { animation:mic-listening 1.8s ease-out infinite; }
+  .shell[data-motion="on"] [data-phase="thinking"] .mode-tag i { animation:mic-thinking 3s linear infinite; }
+  .shell[data-motion="on"] [data-phase="speaking"] .mode-tag i { animation:mic-speaking .54s ease-in-out infinite alternate; }
+  .shell[data-motion="on"] .message[data-writing="true"] p::after { animation:writing-caret 1s ease-in-out infinite alternate; }
+  @keyframes mic-listening { from {box-shadow:0 0 0 0 #a1e3cf99;} 72%,to {box-shadow:0 0 0 7px #a1e3cf00;} }
+  @keyframes mic-thinking { to {transform:rotate(360deg);} }
+  @keyframes mic-speaking { from {transform:scaleY(.48);} to {transform:scaleY(1.12);} }
+  @keyframes writing-caret { to {opacity:.25;} }
+}
