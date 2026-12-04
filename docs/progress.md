@@ -246,3 +246,18 @@
   rises into place, and the console ribbon and workspace panels appear in sequence.
 - Verified the production build, eight client tests, desktop and mobile layout, and
   one-shot entry animations in Chromium. Reduced-motion mode opens directly on the final view.
+
+## Section 22 — interactive studio effects
+
+- The opening combines a short tunnel of light, a 3D entrance for the workspace and
+  a clipped waveform reveal. On desktop, a translucent lens follows the pointer across the title.
+- The inference pipeline now rotates through Whisper, Qwen and Kokoro. Select a stage
+  for a spring animation, then click the model card or press Enter to flip it for details.
+- Bookings unfolds as it enters view in browsers with scroll-driven CSS animations.
+  During a call, actual turn events illuminate Input, Transcript, Response and Audio.
+  Ending a call disperses pixels sampled from the waveform. Reduced motion keeps these
+  controls and status changes available without the animations.
+- The production build and eight frontend tests passed. Browser checks covered the
+  one-time entrance, navigation, hover, keyboard flip, carousel wrap, mobile layout and
+  reduced motion. A simulated microphone call exercised mute and end-session effects.
+  Injected data-channel events verified all four turn indicators.

@@ -7,6 +7,8 @@ import { HandoffRoom, OperatorQueue } from "./OperatorPanel";
 
 import { VoiceVisual } from "./VoiceVisual";
 import { Icon, Pipeline } from "./StudioGraphics";
+import { StudioHeading, TurnProgress, emptyTurn, observeTurn, disperseRibbon } from "./StudioMotion";
+import "./motion.css";
 
 type Status = {
   ready: boolean;
@@ -25,6 +27,8 @@ const modelNames = {
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [moving, setMoving] = useState(true);
+  const [turn, setTurn] = useState(emptyTurn);
+  const field = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState("studio");
   useEffect(() => {
     const sync = () => {
@@ -104,6 +108,7 @@ export function App() {
     if (connection.current) return;
     setError("");
     setSession(emptySession());
+    setTurn(emptyTurn);
     setEvents([]);
     setHandoffQuestion("");
     setSeconds(0);
@@ -111,6 +116,7 @@ export function App() {
     setBlockedAudio(false);
     const current = new VoiceConnection((event) => {
       if (connection.current !== current) return;
+      setTurn(previous => observeTurn(previous, event));
       if (event.event === "agent_paused" || event.event === "handoff_requested" || event.booking?.agent_paused) {
         current.pauseForOperator();
         setPaused(true);
@@ -176,8 +182,9 @@ export function App() {
   }[phase];
   const models = status?.models ?? modelNames;
   return (
-    <div className="shell">
-      <div className="studio-sky" aria-hidden="true"><div className="horizon-light" /></div>
+    <div className="shell" data-motion={moving ? "on" : "off"}>
+      <div className="studio-sky" aria-hidden="true"><div className="horizon-light" />
+        <div className="light-tunnel"><i/><i/><i/><i/><i/></div></div>
       <a className="skip" href="#studio">Skip to voice studio</a>
       <header className="topbar"><div className="topbar-inner">
         <a className="brand" href="#studio"><span className="brand-mark"><Icon name="wave" size={24}/></span>VoiceOps</a>
@@ -190,15 +197,12 @@ export function App() {
         <span className="system-status" data-ready={Boolean(status?.ready)}><i/>{status?.ready ? "System online" : status ? "Services starting" : "Awaiting services"}</span>
       </div></header>
       <main id="studio">
-        <div className="page-heading"><div><h1><span className="title-reveal">Voice studio<span className="title-period">.</span></span></h1>
-          <p>Run a local voice session and follow the conversation in real time.</p></div>
-          <span className="local-label"><Icon name="lock" size={14}/> On-device inference</span>
-        </div>
+        <StudioHeading />
         <div className="workspace">
           <section className="voice-panel" aria-label="Voice controls">
             <div className="panel-top"><span className="panel-name"><Icon name="wave"/> Session console</span>
               <time><Icon name="clock" size={14}/>{String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}</time></div>
-            <div className="signal-field">
+            <div className="signal-field" ref={field}>
               <span className="mode-tag"><i/>{paused ? "PAUSED" : phase === "idle" ? "STANDBY" : phase.toUpperCase()}</span>
               <VoiceVisual stream={muted || paused ? null : stream} phase={phase} moving={moving}/>
               <button type="button" className="motion-toggle" aria-label={moving ? "Pause animation" : "Resume animation"}
@@ -207,6 +211,7 @@ export function App() {
             </div>
             <div className="console-body"><h2>{paused ? "Voice agent paused." : !active && status?.busy ? "Another call is active." : heading}</h2>
               <p>{paused ? "Continue by text in Your operator conversation." : "Talk to your appliance service agent."}</p>
+              {active && <TurnProgress turn={turn} />}
             {error && (
               <div className="error" role="alert">
                 {error}
@@ -240,7 +245,7 @@ export function App() {
                   >
                     {muted ? "Unmute microphone" : "Mute microphone"}
                   </button>
-                  <button className="end-call" onClick={() => void stop()}>
+                  <button className="end-call" onClick={() => { if (moving) disperseRibbon(field.current); void stop(); }}>
                     End session
                   </button>
                 </>
