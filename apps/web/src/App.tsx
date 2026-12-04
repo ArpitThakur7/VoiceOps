@@ -177,6 +177,7 @@ export function App() {
   const models = status?.models ?? modelNames;
   return (
     <div className="shell">
+      <div className="studio-sky" aria-hidden="true"><div className="horizon-light" /></div>
       <a className="skip" href="#studio">Skip to voice studio</a>
       <header className="topbar"><div className="topbar-inner">
         <a className="brand" href="#studio"><span className="brand-mark"><Icon name="wave" size={24}/></span>VoiceOps</a>
@@ -189,7 +190,7 @@ export function App() {
         <span className="system-status" data-ready={Boolean(status?.ready)}><i/>{status?.ready ? "System online" : status ? "Services starting" : "Awaiting services"}</span>
       </div></header>
       <main id="studio">
-        <div className="page-heading"><div><h1>Voice studio<span>.</span></h1>
+        <div className="page-heading"><div><h1><span className="title-reveal">Voice studio<span className="title-period">.</span></span></h1>
           <p>Run a local voice session and follow the conversation in real time.</p></div>
           <span className="local-label"><Icon name="lock" size={14}/> On-device inference</span>
         </div>

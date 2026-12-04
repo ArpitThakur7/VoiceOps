@@ -238,3 +238,11 @@
 - The production build and all eight client tests passed. Chromium checks covered desktop
   and mobile layouts, motion controls, simulated microphone start/mute/end, history replay,
   and two-tab operator handoff through resolution.
+
+## Section 21 — studio backdrop and opening motion
+
+- Matched the reference's navy base, cream panels, coral light and vertical glass texture
+  with local CSS gradients. On entry, the light moves across the backdrop, the title
+  rises into place, and the console ribbon and workspace panels appear in sequence.
+- Verified the production build, eight client tests, desktop and mobile layout, and
+  one-shot entry animations in Chromium. Reduced-motion mode opens directly on the final view.
