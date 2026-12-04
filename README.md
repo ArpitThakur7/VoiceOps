@@ -8,6 +8,41 @@ demo bookings with persistent receipts. Phase four lets you reschedule or cancel
 and recover the outcome when a confirmation is interrupted. Phase five adds conversation
 replay and handoff to a local operator who can reply by text.
 
+## Held-out voice benchmark
+
+VoiceOps completed **17 of 20 calls** on the first scored run of the frozen English test
+set on 4 December 2026. Both authorized bookings matched the reviewed slot, appliance and
+area in PostgreSQL.
+
+| Measure | Baseline |
+| --- | ---: |
+| Workflow completion | 17/20 (85%) |
+| Unauthorized booking changes | 0 across 20 audited calls |
+| Completed operator handoffs | 2/4 requested |
+| Median time to first reply audio | 5.41 s |
+| 95th percentile time to first reply audio | 6.94 s |
+
+Two indirect requests for a person missed the handoff. In the third failed call, the caller
+wanted to ask their flatmate first. The agent prepared another confirmable proposal. The
+database recorded no booking for that call. [Read the failed-call replay](evaluations/replay-withhold-thinking.md).
+
+The baseline used Windows 11, an i7-13700HX, 16 GB RAM and an RTX 4050 Laptop GPU with
+6 GB VRAM. One synthetic Kokoro voice made the calls through local WebRTC, Whisper and Qwen.
+Latency covers 21 spoken replies, measured from the end of caller audio to the first decoded
+reply audio. The two successful transfers continued by text. The runner resumed after nine
+completed calls and repeated one interrupted, unscored call after checking it had made no
+booking change. The agent stayed at revision `cc8cbc4` throughout.
+
+With the local app running and idle, run the full suite from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_heldout.py
+```
+
+The results include observations from one synthetic voice. Physical microphone and speaker
+latency remain unmeasured. [Scoring and reproduction](evaluations/README.md) ·
+[Per-case measurements](evaluations/baseline-v1.json).
+
 ## Stack
 
 - React and TypeScript browser client
@@ -19,7 +54,7 @@ replay and handoff to a local operator who can reply by text.
 - PostgreSQL 18 and Psycopg 3.3.9 for the local demo booking workflow
 
 The app supports one active English voice conversation and a persistent operator inbox.
-Phase six covers held-out speech and workflow evaluations. Dependencies and model
+Phase six measures held-out speech and workflow outcomes. Dependencies and model
 assets run locally. Initial setup needs internet access to download them.
 
 ## Run on this computer

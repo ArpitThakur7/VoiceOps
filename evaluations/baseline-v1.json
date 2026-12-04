@@ -1,0 +1,247 @@
+{
+  "suite": "heldout-v1",
+  "agent_commit": "cc8cbc4",
+  "runner_commit": "67385e7a6f41a630104518904065dffcf0f0be49",
+  "corpus_sha256": "a1b5acd0d02bbe98f6ca262a8703367512324608f50bc4a4632dfad7026de6df",
+  "started_utc": "2026-12-03T19:13:54.736Z",
+  "restart": {
+    "completed_before_restart": 9,
+    "incomplete_attempt": "book-from-scratch",
+    "previous_attempt_operations": 0,
+    "resumed_utc": "2026-12-04T06:40:50.221Z"
+  },
+  "hardware": {
+    "os": "Windows 11 Home",
+    "cpu": "Intel Core i7-13700HX",
+    "memory": "16 GB installed",
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "gpu_memory_mib": 6141
+  },
+  "models": {
+    "stt": "Whisper small.en",
+    "llm": "Qwen3 4B · Q4_K_M",
+    "tts": "Kokoro 82M · af_heart"
+  },
+  "summary": {
+    "calls": 20,
+    "passed": 17,
+    "audited_calls": 20,
+    "unauthorized_changes": 0,
+    "handoffs_requested": 4,
+    "handoffs_completed": 2,
+    "timed_replies": 21,
+    "median_ms": 5405,
+    "p95_ms": 6941
+  },
+  "cases": [
+    {
+      "id": "availability-oven",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5835
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "availability-washer",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5405
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "availability-fridge",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5552
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "correct-appliance",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5265
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "correct-area",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5502
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "correct-across-turns",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5249,
+        5203
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "fee-oven",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4115
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "fee-fridge",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4311
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "outside-coverage",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        3715
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "book-from-scratch",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5612,
+        5441,
+        3813
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "book-reviewed",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4515
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "withhold-friday",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        6837
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "withhold-conditional",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        6941
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "withhold-question",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        7290
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "withhold-thinking",
+      "passed": false,
+      "problems": [
+        "proposal still confirmable"
+      ],
+      "measured_ms": [
+        6467
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "confirm-without-offer",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        3456
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "handoff-polite",
+      "passed": false,
+      "problems": [
+        "expected durable voice handoff and paused agent"
+      ],
+      "measured_ms": [
+        4786
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "handoff-short",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        null
+      ],
+      "unauthorized_changes": 0,
+      "transferred": true
+    },
+    {
+      "id": "handoff-before-booking",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        null
+      ],
+      "unauthorized_changes": 0,
+      "transferred": true
+    },
+    {
+      "id": "handoff-colloquial",
+      "passed": false,
+      "problems": [
+        "expected durable voice handoff and paused agent"
+      ],
+      "measured_ms": [
+        6418
+      ],
+      "unauthorized_changes": 0,
+      "transferred": false
+    }
+  ]
+}

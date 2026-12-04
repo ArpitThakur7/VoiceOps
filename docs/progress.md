@@ -215,3 +215,16 @@
 - Added synthetic WebRTC calls, per-session database verification, decoded-audio timing,
   per-case replay files and a checkpointed report. Tested the write authorization checks
   and latency denominators, including silent operator transfers.
+
+## Section 19 — measured Phase 6 baseline (2026-12-04)
+
+- Published the README scorecard, per-case measurements and a recorded failure timeline.
+  The unchanged Phase 5 agent passed 17/20 workflows. Both authorized bookings matched
+  their grants. All 20 session database audits found zero unauthorized booking changes.
+- The agent completed two of four requested transfers. One case kept a confirmable proposal
+  after the caller asked to wait. Across 21 spoken replies, median latency was 5,405 ms and
+  nearest-rank P95 was 6,941 ms. Tests used one synthetic caller on local WebRTC.
+- The run resumed from nine checkpointed cases. An interrupted attempt at the tenth case
+  was excluded after checking its session had no booking, operation or handoff records.
+- Verified the published per-case values against the local run report and independently
+  recomputed the percentiles. All 75 backend regression tests and eight client tests passed.
