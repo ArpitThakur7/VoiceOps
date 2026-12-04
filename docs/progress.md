@@ -273,3 +273,11 @@
 - The production build and eight frontend tests passed. Chromium checks covered waveform
   selection, pause, reduced motion at mobile width and a simulated microphone call.
   Injected events exercised phase changes, reply interruption and transcript scrolling.
+
+## Section 24 — deferred consent and indirect transfers
+
+- Recognize polite and indirect transfer requests before the booking model runs. A
+  request to wait clears the active proposal and bypasses slot selection. Ambiguous
+  agreement to a displayed slot prompts a clarification.
+- The handoff and booking workflow suites passed all 21 tests, including negative
+  transfer wording, the flatmate replay, fresh paraphrases and stale confirmation.

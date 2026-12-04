@@ -53,6 +53,19 @@ async def test_ambiguous_negated_or_changed_confirmation_never_writes(workflow, 
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["That time looks fine. Let me ask my flatmate first.",
+                                  "Hold off while I check my calendar.", "Maybe", "Confirm only if it is free"])
+async def test_deferred_consent_bypasses_tool_selection(workflow, text):
+    proposal = await draft(workflow)
+    rid = workflow.dialogue.begin_response(text)
+    assert await workflow.begin_turn(text, rid)
+    assert workflow.pending is None
+    with pytest.raises(BookingError):
+        await workflow.confirm_from_screen(proposal["proposal_id"], proposal["revision"])
+    assert workflow.store.recent() == []
+
+
+@pytest.mark.asyncio
 async def test_exact_spoken_confirmation_and_screen_retry_are_idempotent(workflow):
     pending = await draft(workflow)
     workflow.dialogue.user_started()

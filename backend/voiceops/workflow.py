@@ -167,6 +167,13 @@ class BookingWorkflow:
                 self.mode = "book"
                 self.publish()
                 return "The proposal has been discarded. Your saved bookings are unchanged."
+            if re.search(r"\b(?:hold off|not yet|not ready|hang on|hold on|let me (?:think|ask|check)|"
+                         r"(?:need|want) to (?:think|ask|check) (?:first|with|my)|"
+                         r"(?:don t|do not) (?:book|confirm|reserve)|wait (?:before|until|for now))\b", phrase):
+                return "I'll wait. You can choose a slot again when you're ready."
+            if self.slots and (phrase in {"yes", "okay", "ok", "maybe", "wait", "that time looks fine"}
+                               or re.search(r"\bconfirm\b.*\b(?:if|unless)\b", phrase)):
+                return "Would you like to review a slot or leave it for later?"
             if self.slots and self.slots[0]["appliance"] != self.dialogue.appliance:
                 self.slots = []
                 if self.mode != "reschedule":

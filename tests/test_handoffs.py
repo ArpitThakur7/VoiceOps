@@ -16,6 +16,11 @@ def test_request_wording():
     assert wants_operator("Please connect me to an operator!")
     assert not wants_operator("I do not want to speak to a person.")
     assert not wants_operator("The operator repaired my dryer.")
+    assert wants_operator("Could you put me through to someone on your team?")
+    assert wants_operator("Hang on before you book that. I'd rather talk to a real person.")
+    assert wants_operator("Could I speak with a live representative?")
+    assert not wants_operator("Please don't connect me to an operator.")
+    assert not wants_operator("What happens if I talk to a human?")
 
 
 @pytest.mark.asyncio

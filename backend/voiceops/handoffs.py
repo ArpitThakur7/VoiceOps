@@ -7,13 +7,19 @@ from voiceops.bookings import BookingError
 from voiceops.database import connect
 
 
+PERSON = r"(?:(?:an? |the |your )?(?:real |live |human )?(?:human|person|agent|operator|representative)|someone (?:on|from) your team)"
+TRANSFER = re.compile(
+    r"(?:(?:could|can|would) you |(?:can|could|may) i |i (?:would like to|d like to|want to|need to|would rather|d rather) )?"
+    r"(?:please )?(?:(?:connect|transfer) me (?:to|with)|put me through to|(?:speak|talk) (?:to|with)) " + PERSON
+)
+
+
 def wants_operator(text):
-    phrase = " ".join(re.sub(r"[^\w\s]", " ", text.casefold()).split()).removeprefix("please ")
-    return phrase.removesuffix(" please") in {
-        "i want to speak to a person", "i want to talk to a person", "i want to speak to a human",
-        "can i speak to a person", "can i speak to a human", "talk to a human", "speak to a person",
-        "connect me to an operator", "transfer me to a human", "operator",
-    }
+    for clause in re.split(r"[.!?;,]|\bbut\b", text.casefold()):
+        phrase = " ".join(re.sub(r"[^\w\s]", " ", clause).split()).removeprefix("please ").removesuffix(" please")
+        if phrase == "operator" or TRANSFER.fullmatch(phrase):
+            return True
+    return False
 
 
 class HandoffStore:
