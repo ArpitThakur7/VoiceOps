@@ -5,6 +5,9 @@ import { BookingPanel } from "./BookingPanel";
 import { ReplayPanel } from "./ReplayPanel";
 import { HandoffRoom, OperatorQueue } from "./OperatorPanel";
 
+import { VoiceVisual } from "./VoiceVisual";
+import { Icon, Pipeline } from "./StudioGraphics";
+
 type Status = {
   ready: boolean;
   llm_ready: boolean;
@@ -19,55 +22,21 @@ const modelNames = {
   tts: "Kokoro 82M · af_heart",
 };
 
-function Waveform({
-  stream,
-  active,
-}: {
-  stream: MediaStream | null;
-  active: boolean;
-}) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const element = canvas.current!;
-    const context = element.getContext("2d")!;
-    const audioContext = stream ? new AudioContext() : null;
-    const analyser = audioContext?.createAnalyser();
-    if (analyser && audioContext && stream) {
-      analyser.fftSize = 128;
-      audioContext.createMediaStreamSource(stream).connect(analyser);
-    }
-    const values = new Uint8Array(64);
-    let animation = 0;
-    function draw() {
-      context.clearRect(0, 0, 480, 140);
-      analyser?.getByteFrequencyData(values);
-      for (let i = 0; i < 48; i++) {
-        const height = active && analyser ? Math.max(5, values[i] / 2) : 4;
-        context.fillStyle = active ? "#c9f36b" : "#52605a";
-        context.beginPath();
-        context.roundRect(i * 10 + 2, (140 - height) / 2, 4, height, 2);
-        context.fill();
-      }
-      animation = requestAnimationFrame(draw);
-    }
-    draw();
-    return () => {
-      cancelAnimationFrame(animation);
-      void audioContext?.close();
-    };
-  }, [stream, active]);
-  return (
-    <canvas
-      ref={canvas}
-      width={480}
-      height={140}
-      aria-label="Microphone audio level"
-    />
-  );
-}
-
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
+  const [moving, setMoving] = useState(true);
+  const [section, setSection] = useState("studio");
+  useEffect(() => {
+    const sync = () => {
+      const id = window.location.hash.slice(1) || "studio";
+      setSection(id);
+      const target = document.getElementById(id);
+      if (target instanceof HTMLDetailsElement) target.open = true;
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
   const [phase, setPhase] = useState("idle");
   const [error, setError] = useState("");
   const [session, setSession] = useState(emptySession);
@@ -110,7 +79,8 @@ export function App() {
     return () => clearInterval(timer);
   }, [active]);
   useEffect(() => {
-    endOfMessages.current?.scrollIntoView({ block: "nearest" });
+    const list = endOfMessages.current?.parentElement;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [messages]);
   useEffect(
     () => () => {
@@ -207,53 +177,35 @@ export function App() {
   const models = status?.models ?? modelNames;
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <a className="brand" href="/" aria-label="VoiceOps home">
-          <span className="brand-mark">v</span>VoiceOps
-          <span className="brand-period">.</span>
-        </a>
-        <div className="workspace-label">LOCAL WORKSPACE</div>
-        <div className="nav-current">
-          Voice session <span>●</span>
+      <a className="skip" href="#studio">Skip to voice studio</a>
+      <header className="topbar"><div className="topbar-inner">
+        <a className="brand" href="#studio"><span className="brand-mark"><Icon name="wave" size={24}/></span>VoiceOps</a>
+        <nav aria-label="Workspace">
+          {([["studio","Studio","wave"],["bookings","Bookings","calendar"],["inbox","Operator inbox","inbox"],["replay","Replay","history"]] as const)
+            .map(([id,label,icon]) => <a key={id} href={"#"+id} aria-current={section === id ? "location" : undefined}
+              onClick={() => { const target = document.getElementById(id); if (target instanceof HTMLDetailsElement) target.open = true; }}>
+              <Icon name={icon} size={16}/>{label}</a>)}
+        </nav>
+        <span className="system-status" data-ready={Boolean(status?.ready)}><i/>{status?.ready ? "System online" : status ? "Services starting" : "Awaiting services"}</span>
+      </div></header>
+      <main id="studio">
+        <div className="page-heading"><div><h1>Voice studio<span>.</span></h1>
+          <p>Run a local voice session and follow the conversation in real time.</p></div>
+          <span className="local-label"><Icon name="lock" size={14}/> On-device inference</span>
         </div>
-        <div className="sidebar-bottom">
-          <span
-            className="connection-indicator"
-            data-ready={Boolean(status?.ready)}
-          />
-          {status?.ready ? "Local workspace ready" : "Waiting for local services"}
-          <p>Audio is processed on this computer.</p>
-        </div>
-      </aside>
-      <main>
-        <header>
-          <div>
-            <span className="eyebrow">VOICE PLAYGROUND</span>
-            <h1>Let’s talk.</h1>
-          </div>
-          <div className="local-pill">On-device inference</div>
-        </header>
         <div className="workspace">
           <section className="voice-panel" aria-label="Voice controls">
-            <div className="panel-top">
-              <span>LIVE SESSION</span>
-              <time>
-                {String(Math.floor(seconds / 60)).padStart(2, "0")}:
-                {String(seconds % 60).padStart(2, "0")}
-              </time>
+            <div className="panel-top"><span className="panel-name"><Icon name="wave"/> Session console</span>
+              <time><Icon name="clock" size={14}/>{String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}</time></div>
+            <div className="signal-field">
+              <span className="mode-tag"><i/>{paused ? "PAUSED" : phase === "idle" ? "STANDBY" : phase.toUpperCase()}</span>
+              <VoiceVisual stream={muted || paused ? null : stream} phase={phase} moving={moving}/>
+              <button type="button" className="motion-toggle" aria-label={moving ? "Pause animation" : "Resume animation"}
+                title={moving ? "Pause animation" : "Resume animation"} onClick={() => setMoving(!moving)}>
+                <Icon name={moving ? "pause" : "play"} size={13}/></button>
             </div>
-            <div className="voice-center">
-              <div
-                className={"orb " + (phase === "speaking" ? "speaking" : "")}
-              >
-                <span>vo</span>
-              </div>
-              <h2>{paused ? "Voice agent paused." : heading}</h2>
-              <p>
-                {paused ? "Continue by text in Your operator conversation." : "Tell me about an appliance problem. You can interrupt or correct me as we talk."}
-              </p>
-              <Waveform stream={stream} active={active && !muted} />
-            </div>
+            <div className="console-body"><h2>{paused ? "Voice agent paused." : !active && status?.busy ? "Another call is active." : heading}</h2>
+              <p>{paused ? "Continue by text in Your operator conversation." : "Talk to your appliance service agent."}</p>
             {error && (
               <div className="error" role="alert">
                 {error}
@@ -297,7 +249,7 @@ export function App() {
                   disabled={!status?.ready || status.busy}
                   onClick={() => void start()}
                 >
-                  {status?.busy
+                  <Icon name="mic" size={17}/>{status?.busy
                     ? "Another session is active"
                     : "Start conversation"}
                 </button>
@@ -329,13 +281,14 @@ export function App() {
                 <button onClick={() => void refresh()}>Check again</button>
               </div>
             )}
+            </div>
           </section>
           <section
             className="transcript-panel"
             aria-label="Conversation transcript"
           >
             <div className="panel-top">
-              <span>CONVERSATION</span>
+              <span className="panel-name"><Icon name="chat"/> Live transcript</span>
               <span className="subtle">English{session.appliance ? ` · ${session.appliance}` : ""}</span>
             </div>
             <div className="messages" aria-live="polite">
@@ -355,50 +308,25 @@ export function App() {
                 ))
               ) : (
                 <div className="empty">
-                  <div className="empty-lines">
-                    <i />
-                    <i />
-                    <i />
-                  </div>
-                  <h3>A little space for conversation.</h3>
-                  <p>
-                    Your words and the agent’s generated responses appear here
-                    as you talk.
-                  </p>
+                  <div className="transcript-art" aria-hidden="true"><i/><i/><i/></div>
+                  <h3>Waiting for a conversation</h3>
+                  <p>Your transcript appears here once the session starts.</p>
                 </div>
               )}
               <div ref={endOfMessages} />
             </div>
             <div className="transcript-footer">
-              Generated text · interrupted replies may not have fully played.
+              <span className="mono">{messages.length} {messages.length === 1 ? "MESSAGE" : "MESSAGES"}</span><span>Generated transcript</span>
             </div>
           </section>
         </div>
+        <Pipeline models={models} />
         <BookingPanel booking={session.booking} appliance={session.appliance} connection={connection.current}
           active={active && !paused && phase !== "connecting"} speechPending={session.speechPending} />
         {callerTicket && <section className="booking-panel"><h2>Your operator conversation</h2>
           <HandoffRoom key={callerTicket} id={callerTicket} role="caller" /></section>}
         <OperatorQueue />
         <ReplayPanel />
-        <section className="model-strip" aria-label="Local pipeline">
-          <div>
-            <span>SPEECH TO TEXT</span>
-            <strong>{models.stt}</strong>
-            <small>CPU · buffered transcription</small>
-          </div>
-          <b>›</b>
-          <div>
-            <span>LANGUAGE MODEL</span>
-            <strong>{models.llm}</strong>
-            <small>GPU · validated tool selection</small>
-          </div>
-          <b>›</b>
-          <div>
-            <span>TEXT TO SPEECH</span>
-            <strong>{models.tts}</strong>
-            <small>CPU · generated audio</small>
-          </div>
-        </section>
         <details className="activity">
           <summary>
             Pipeline activity <span>{events.length} recent events</span>
@@ -425,7 +353,7 @@ export function App() {
           </div>
         </details>
         <footer>
-          VoiceOps <span>Conversation replay and operator handoff · Phase 5</span>
+          VoiceOps <span>Local voice workspace</span>
         </footer>
       </main>
     </div>

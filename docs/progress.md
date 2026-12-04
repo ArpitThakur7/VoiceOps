@@ -228,3 +228,13 @@
   was excluded after checking its session had no booking, operation or handoff records.
 - Verified the published per-case values against the local run report and independently
   recomputed the percentiles. All 75 backend regression tests and eight client tests passed.
+
+## Section 20 — voice studio redesign (2026-12-04)
+
+- Redesigned the studio, transcript, booking controls, operator inbox and replay around a
+  warm light workspace and a dark session console. Added direct navigation to each workflow.
+- Built a local animated ribbon that responds to microphone energy. It pauses when offscreen
+  or hidden, offers a pause button, and stays static with reduced motion enabled.
+- The production build and all eight client tests passed. Chromium checks covered desktop
+  and mobile layouts, motion controls, simulated microphone start/mute/end, history replay,
+  and two-tab operator handoff through resolution.

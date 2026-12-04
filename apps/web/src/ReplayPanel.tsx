@@ -86,7 +86,7 @@ export function ReplayPanel() {
   function step(index: number) { setPlaying(false); setCursor(index); }
   const entry = entries[cursor];
   const [title, body] = entry ? description(entry) : [];
-  return <details className="booking-panel replay" onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details id="replay" className="booking-panel replay" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>Conversation replay</summary>
     {open && <>
       <div className="operation-heading">

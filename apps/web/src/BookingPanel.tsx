@@ -57,7 +57,7 @@ export function BookingPanel({ booking, appliance, connection, active, speechPen
   const changedSelection = !!proposal && (proposal.appliance !== selection || proposal.area !== area);
   const confirmLabel = proposal?.kind === "cancel" ? "Confirm cancellation" : proposal?.kind === "reschedule" ? "Confirm reschedule" : "Confirm demo booking";
   const confirmPhrase = proposal?.kind === "cancel" ? "Confirm cancellation" : proposal?.kind === "reschedule" ? "Confirm reschedule" : "Confirm booking";
-  return <section className="booking-panel" aria-label="Demo service booking">
+  return <section id="bookings" className="booking-panel" aria-label="Demo service booking">
     <div className="booking-heading"><h2>Manage demo appointments</h2></div>
     <p className="booking-intro">Local demo customer · No payment or technician dispatch. All appointment times are in India Standard Time.</p>
     <div className="booking-grid">

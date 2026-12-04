@@ -97,7 +97,7 @@ export function OperatorQueue() {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState("");
   const { data, error } = usePolling<{ handoffs: QueueItem[] }>(open ? "/api/handoffs" : "");
-  return <details className="booking-panel replay" onToggle={e => setOpen(e.currentTarget.open)}>
+  return <details id="inbox" className="booking-panel replay" onToggle={e => setOpen(e.currentTarget.open)}>
     <summary>Operator inbox</summary>
     {open && <>
       {error && <p role="alert" className="error">{error}</p>}
