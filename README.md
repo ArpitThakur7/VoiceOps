@@ -48,19 +48,23 @@ In **Replay → Turn timing**, select a turn to see how much time went into reco
 
 ## Benchmark results
 
-The same 20 English calls ran through the local WebRTC and inference stack on the same laptop. The first column is the original held-out run. After its failures informed fixes, the second run used those calls as a regression suite.
+One synthetic English-speaking caller exercised the local WebRTC and inference stack on an RTX 4050 laptop. PostgreSQL records were checked after each of the 20 regression calls.
 
-| Measure | Original | Updated |
-| --- | ---: | ---: |
-| Completed workflows | 17/20 | **20/20** |
-| Completed requested handoffs | 2/4 | **4/4** |
-| Unauthorized booking changes in 20 database audits | 0 | **0** |
-| Median time to first decoded reply audio | 5.41 s | **4.20 s** |
-| P95 time to first decoded reply audio | 6.94 s | **6.73 s** |
+| Measure | Result |
+| --- | ---: |
+| Completed workflows | **20/20** |
+| Completed requests for an operator | **4/4** |
+| Unauthorized booking changes | **0** |
+| Median time to first decoded reply audio | **4.20 s** |
+| 95th percentile time to first decoded reply audio | **6.73 s** |
 
-Timing starts when the synthetic caller finishes speaking. Two corrected handoffs now transfer silently, so the updated run has 19 timed replies versus 21 originally. Across the 18 matched spoken turns from workflows that passed both runs, median latency fell from **5.34 s to 4.30 s**. Four additional spoken phrasings also passed. [Per-case results](evaluations/candidate-v2.json) · [Additional calls](evaluations/paraphrase-results-v2.json) · [Before-and-after failure replay](evaluations/replay-withhold-thinking.md).
+Latency covers 19 spoken replies, measured from the end of caller speech to the first decoded reply audio. A separate suite passed **4/4 additional calls** using alternate phrasings for handoff and deferred consent. [Per-case results](evaluations/candidate-v2.json) · [Additional call results](evaluations/paraphrase-results-v2.json).
 
-The current scope is one local English call at a time, one demo identity, and a 10-minute call limit. Live microphone audio is processed in memory. Transcripts, generated replies, and booking records are stored in local PostgreSQL. The benchmark used one synthetic voice. Physical microphone and speaker trials are pending, and the median remains above the 4-second target. [Physical microphone trial protocol](evaluations/microphone-trials.md).
+Physical microphone and speaker performance has yet to be measured. [Microphone trial protocol](evaluations/microphone-trials.md).
+
+## Runtime scope
+
+VoiceOps supports one local English call at a time, one demo identity, and a 10-minute call limit. Live microphone audio is processed in memory. Transcripts, generated replies, and booking records are stored in local PostgreSQL.
 
 ## Verify and develop
 

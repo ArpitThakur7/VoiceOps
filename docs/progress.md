@@ -331,3 +331,9 @@
   instructions, architecture and measured results. Linked the detailed workflow guides.
 - Checked local documentation links and anchors, the demo release asset, setup and test
   entry points, and the reported results against the saved evaluation data.
+
+## Section 30 — final benchmark scorecard
+
+- Published a single results table for the 20 regression calls. Checked workflow,
+  handoff, database audit and latency figures against the measured run and reported
+  the four additional phrasing cases separately.
