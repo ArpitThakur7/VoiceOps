@@ -324,3 +324,10 @@
   durations and decoded the full file. Source audio and runtime recordings stay outside Git.
 - Chromium also sent a synthetic spoken request and reopened the same session's
   persisted audio receiver acknowledgment in Replay.
+
+## Section 29 — project README
+
+- Reorganized the introduction around the recorded call, studio screenshot, first-run
+  instructions, architecture and measured results. Linked the detailed workflow guides.
+- Checked local documentation links and anchors, the demo release asset, setup and test
+  entry points, and the reported results against the saved evaluation data.
