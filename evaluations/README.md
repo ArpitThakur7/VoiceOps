@@ -1,5 +1,24 @@
 # Held-out voice calls
 
+## Comparing the updated agent
+
+The local backend in the December 5 scored run corresponds to commit `755d407`.
+The runner started while the timing changes were still in the working tree atop
+`6ddbd29`. A subsequent article correction affects the spoken oven availability
+sentence. [Candidate result](candidate-v2.json) and [deferred-consent comparison](replay-withhold-thinking.md).
+
+Run the default suite with the app idle. Given its generated report, the comparison
+script verifies the corpus hash, complete case set and model configuration before
+reporting matched and overall latency. Run the four additional phrasings separately.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\evaluate_heldout.py
+.\.venv\Scripts\python.exe scripts\compare_voice_runs.py evaluations\baseline-v1.json runtime\heldout\<run-folder>\report.json
+.\.venv\Scripts\python.exe scripts\evaluate_heldout.py --corpus evaluations\paraphrases-v2.json
+```
+
+## Original frozen suite
+
 Freeze v1 against agent revision `cc8cbc4` before scoring or tuning. Each JSON entry is
 one fresh English call. Play every listed utterance in order. The two canonical confirmation
 phrases intentionally follow the product's consent contract. Keep this corpus outside prompts,

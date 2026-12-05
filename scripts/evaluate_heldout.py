@@ -1,5 +1,6 @@
 """Run the frozen v1 calls against a running, idle VoiceOps demo."""
 import asyncio
+import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -163,8 +164,8 @@ def summarize(rows):
             "p95_ms": latency[math.ceil(0.95 * len(latency)) - 1] if latency else None}
 
 
-async def main():
-    cases = json.loads(CORPUS.read_text(encoding="utf-8"))
+async def main(corpus=CORPUS):
+    cases = json.loads(corpus.read_text(encoding="utf-8"))
     async with httpx.AsyncClient() as client:
         response = await client.get("http://127.0.0.1:8080/api/status")
         response.raise_for_status()
@@ -176,7 +177,7 @@ async def main():
     folder = OUTPUT / now.strftime("%Y%m%dT%H%M%S%fZ")
     folder.mkdir(parents=True)
     report = {"started_utc": now.isoformat(), "models": status["models"], "planned_calls": len(cases),
-              "corpus_sha256": hashlib.sha256(CORPUS.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
+              "corpus_sha256": hashlib.sha256(corpus.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
               "checkout": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "cases": []}
     print(f"Writing {folder}", flush=True)
@@ -194,4 +195,6 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--corpus", type=Path, default=CORPUS)
+    asyncio.run(main(parser.parse_args().corpus))

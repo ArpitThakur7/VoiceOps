@@ -10,6 +10,28 @@ replay and handoff to a local operator who can reply by text.
 
 ## Held-out voice benchmark
 
+The December 5 candidate passed **20/20** of the original frozen calls and **4/4**
+operator transfers, with **zero unauthorized booking changes** in the database audit.
+The candidate uses the original failures as regression cases. Four additional spoken
+phrasings also passed, including both indirect transfers and both requests to wait.
+[Additional call results](evaluations/paraphrase-results-v2.json).
+
+| Synthetic WebRTC measure | Original | Updated |
+| --- | ---: | ---: |
+| Completed workflows | 17/20 | 20/20 |
+| Completed requested transfers | 2/4 | 4/4 |
+| Median caller-end to decoded reply | 5.41 s | 4.20 s |
+| P95 caller-end to decoded reply | 6.94 s | 6.73 s |
+
+The baseline had 21 timed replies and the update had 19 because two missed handoffs
+now transfer silently. On the 18 matched spoken turns from cases that passed in both
+runs, median latency was 5.34 s originally and 4.30 s on the update. The initial
+sub-4-second median target remains open. Both runs used the same local machine and
+model configuration. [Case-level comparison](evaluations/candidate-v2.json) ·
+[Before and after the deferred-consent fix](evaluations/replay-withhold-thinking.md).
+
+### Original baseline
+
 VoiceOps completed **17 of 20 calls** on the first scored run of the frozen English test
 set on 4 December 2026. Both authorized bookings matched the reviewed slot, appliance and
 area in PostgreSQL.

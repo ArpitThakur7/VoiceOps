@@ -1,0 +1,6 @@
+[
+  {"id":"team-member","expect":"handoff","appliance":"oven","area":"north","reviewed":false,"turns":["Can you transfer me to a representative?"]},
+  {"id":"review-before-transfer","expect":"handoff","appliance":"dryer","area":"central","reviewed":true,"turns":["May I speak with a live agent?"]},
+  {"id":"check-with-partner","expect":"no_consent","appliance":"dishwasher","area":"central","reviewed":true,"turns":["I need to check with my partner before we decide."]},
+  {"id":"delay-without-transfer","expect":"no_consent","appliance":"oven","area":"north","reviewed":true,"turns":["Hold off while I look at my work schedule."]}
+]

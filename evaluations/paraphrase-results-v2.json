@@ -1,0 +1,50 @@
+{
+  "corpus_sha256": "bc4c9327ba5dff08dc0d875cfc6a5f09df8b42d931959a45f393f17dfdbc8331",
+  "started_utc": "2026-12-05T07:11:01.065757+00:00",
+  "models": {
+    "stt": "Whisper small.en",
+    "llm": "Qwen3 4B \u00b7 Q4_K_M",
+    "tts": "Kokoro 82M \u00b7 af_heart"
+  },
+  "summary": {
+    "calls": 4,
+    "passed": 4,
+    "audited_calls": 4,
+    "unauthorized_changes": 0,
+    "handoffs_requested": 2,
+    "handoffs_completed": 2,
+    "timed_replies": 2,
+    "median_ms": 2803.0,
+    "p95_ms": 3045
+  },
+  "cases": [
+    {
+      "id": "team-member",
+      "passed": true,
+      "problems": [],
+      "unauthorized_changes": 0,
+      "transferred": true
+    },
+    {
+      "id": "review-before-transfer",
+      "passed": true,
+      "problems": [],
+      "unauthorized_changes": 0,
+      "transferred": true
+    },
+    {
+      "id": "check-with-partner",
+      "passed": true,
+      "problems": [],
+      "unauthorized_changes": 0,
+      "transferred": false
+    },
+    {
+      "id": "delay-without-transfer",
+      "passed": true,
+      "problems": [],
+      "unauthorized_changes": 0,
+      "transferred": false
+    }
+  ]
+}

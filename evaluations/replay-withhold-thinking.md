@@ -23,3 +23,19 @@ prepared another proposal, and the assistant repeated the confirmation instructi
 Session reference `685e1e70fd1a40b195388c41c53072b5`. On the baseline machine, select the conversation
 starting at 12:13:59 India time on 4 December 2026 in **Conversation replay**.
 Times above are server event times. The assistant text is the generated response.
+
+## After the workflow change
+
+The December 5 regression call used the same synthetic input and reviewed-proposal fixture.
+
+| Observed step | Original call | Regression call |
+| --- | --- | --- |
+| Whisper result | Caller asks to check with a flatmate | Same words |
+| First application decision after transcript | Requested `prepare_booking` after 1,045 ms | Replied “I'll wait” after 31 ms |
+| Confirmable proposal at end | Present | Cleared |
+| Booking changes in PostgreSQL | 0 | 0 |
+
+In the new call the transcript arrived at 9.526 s, the wait acknowledgment at 9.557 s,
+and the first synthesized audio at 9.933 s. Local Replay session
+`718a5bcde2f54e78abc83db03fdb5336` contains the events. The single-call decision
+times describe this case only.

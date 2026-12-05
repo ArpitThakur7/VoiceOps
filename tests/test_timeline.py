@@ -31,11 +31,14 @@ async def test_ordered_timeline_survives_reopen_and_duplicate_delivery(store):
     assert reopened.read("missing") is None
     events = saved["events"]
     assert [e["event"] for e in events] == [
-        "session_started", "transcript", "response_interrupted", "transcript", "response_finished",
+        "session_started", "transcript", "latency_stage", "response_interrupted", "transcript", "latency_stage", "response_finished",
         "tool_started", "operation_status", "session_ended"]
-    assert events[2]["detail"]["generated_text"] == "Checking"
-    assert events[4]["detail"]["text"] == "The oven."
-    assert events[6]["detail"]["receipt"]["booking_id"] == "demo"
+    for index in (2, 5):
+        assert events[index]["detail"]["name"] == "Decision and tools to first reply text"
+        assert events[index]["detail"]["value_ms"] >= 0
+    assert events[3]["detail"]["generated_text"] == "Checking"
+    assert events[6]["detail"]["text"] == "The oven."
+    assert events[8]["detail"]["receipt"]["booking_id"] == "demo"
     assert [e["sequence"] for e in events] == sorted({e["sequence"] for e in events})
 
 

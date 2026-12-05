@@ -301,3 +301,15 @@
 - Verified both device summaries are empty before collection, and tested missing
   timing and duplicate handling with an isolated temporary fixture. Volunteers will
   run the physical trials later.
+
+## Section 27 — benchmark comparison and follow-up calls
+
+- On the same frozen 20 synthetic calls, completion rose from 17 to 20 and
+  requested transfers from two to four. Both audits found zero unauthorized changes.
+- Median time from the caller finishing to decoded reply audio fell from 5,405 to
+  4,203 ms. P95 fell from 6,941 to 6,728 ms. Two corrected transfers now complete
+  silently, so the candidate has 19 timed replies. The matched 18 spoken turns
+  moved from 5,335 to 4,301.5 ms median. The 4-second target remains open.
+- Four separately scored paraphrases passed with zero unauthorized changes.
+  Saved the per-case outcomes and the original and corrected flatmate decisions.
+  All 81 backend and eight frontend tests passed.

@@ -1,0 +1,200 @@
+{
+  "corpus_sha256": "a1b5acd0d02bbe98f6ca262a8703367512324608f50bc4a4632dfad7026de6df",
+  "models": {
+    "stt": "Whisper small.en",
+    "llm": "Qwen3 4B \u00b7 Q4_K_M",
+    "tts": "Kokoro 82M \u00b7 af_heart"
+  },
+  "started_utc": "2026-12-05T06:59:25.396569+00:00",
+  "baseline": {
+    "calls": 20,
+    "passed": 17,
+    "audited_calls": 20,
+    "unauthorized_changes": 0,
+    "handoffs_requested": 4,
+    "handoffs_completed": 2,
+    "timed_replies": 21,
+    "median_ms": 5405,
+    "p95_ms": 6941
+  },
+  "candidate": {
+    "calls": 20,
+    "passed": 20,
+    "audited_calls": 20,
+    "unauthorized_changes": 0,
+    "handoffs_requested": 4,
+    "handoffs_completed": 4,
+    "timed_replies": 19,
+    "median_ms": 4203,
+    "p95_ms": 6728
+  },
+  "matched_successful_spoken_turns": {
+    "baseline": {
+      "n": 18,
+      "median_ms": 5335.0,
+      "p95_ms": 7290
+    },
+    "candidate": {
+      "n": 18,
+      "median_ms": 4301.5,
+      "p95_ms": 6728
+    }
+  },
+  "cases": [
+    {
+      "id": "availability-oven",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4622
+      ]
+    },
+    {
+      "id": "availability-washer",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4416
+      ]
+    },
+    {
+      "id": "availability-fridge",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5056
+      ]
+    },
+    {
+      "id": "correct-appliance",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4542
+      ]
+    },
+    {
+      "id": "correct-area",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5068
+      ]
+    },
+    {
+      "id": "correct-across-turns",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4020,
+        3965
+      ]
+    },
+    {
+      "id": "fee-oven",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        5748
+      ]
+    },
+    {
+      "id": "fee-fridge",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4783
+      ]
+    },
+    {
+      "id": "outside-coverage",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4103
+      ]
+    },
+    {
+      "id": "book-from-scratch",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4203,
+        6728,
+        4400
+      ]
+    },
+    {
+      "id": "book-reviewed",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4182
+      ]
+    },
+    {
+      "id": "withhold-friday",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        2823
+      ]
+    },
+    {
+      "id": "withhold-conditional",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        3068
+      ]
+    },
+    {
+      "id": "withhold-question",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        4052
+      ]
+    },
+    {
+      "id": "withhold-thinking",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        2449
+      ]
+    },
+    {
+      "id": "confirm-without-offer",
+      "passed": true,
+      "problems": [],
+      "measured_ms": [
+        2594
+      ]
+    },
+    {
+      "id": "handoff-polite",
+      "passed": true,
+      "problems": [],
+      "measured_ms": []
+    },
+    {
+      "id": "handoff-short",
+      "passed": true,
+      "problems": [],
+      "measured_ms": []
+    },
+    {
+      "id": "handoff-before-booking",
+      "passed": true,
+      "problems": [],
+      "measured_ms": []
+    },
+    {
+      "id": "handoff-colloquial",
+      "passed": true,
+      "problems": [],
+      "measured_ms": []
+    }
+  ]
+}
