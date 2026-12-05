@@ -43,6 +43,18 @@ The results include observations from one synthetic voice. Physical microphone a
 latency remain unmeasured. [Scoring and reproduction](evaluations/README.md) ·
 [Per-case measurements](evaluations/baseline-v1.json).
 
+## Real-microphone trials
+
+The [physical microphone protocol](evaluations/microphone-trials.md) covers a laptop microphone
+and a headset, with separate scores for recognition, decisions and audible playback.
+
+## Turn timing in Replay
+
+Open a saved conversation in Replay and choose a turn under **Turn timing**. New sessions
+record the final speech segment, recognition, workflow decision and first synthesized audio.
+Browsers that expose received audio levels also report a receiver acknowledgment. Its value
+includes polling and the return trip. Older calls can be replayed with their original events.
+
 ## Stack
 
 - React and TypeScript browser client

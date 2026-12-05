@@ -292,3 +292,12 @@
   sentence so Kokoro can begin speaking while the detailed slot follows.
 - A production build, eight client tests and timing regression tests passed. Chromium
   reopened a measured call and displayed the archived values for a selected turn.
+
+## Section 26 — physical microphone trial kit
+
+- Added four observer-scored scenarios for laptop and headset calls. The CLI links
+  each score to an ended session with a transcript, rejects duplicate scores, and
+  summarizes observed failure causes and optional acoustic measurements by device.
+- Verified both device summaries are empty before collection, and tested missing
+  timing and duplicate handling with an isolated temporary fixture. Volunteers will
+  run the physical trials later.
