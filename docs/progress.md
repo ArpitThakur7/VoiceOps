@@ -313,3 +313,14 @@
 - Four separately scored paraphrases passed with zero unauthorized changes.
   Saved the per-case outcomes and the original and corrected flatmate decisions.
   All 81 backend and eight frontend tests passed.
+
+## Section 28 — verified portfolio walkthrough
+
+- Recorded a synthetic caller interrupting a real agent reply, correcting an oven
+  to a dishwasher in North, then requesting a person. Verified the operator received
+  the reviewed proposal, the active proposal closed and no booking or operation was saved.
+- Rendered the captured caller and decoded agent audio, Replay screenshots and database
+  evidence to a standalone 90-second 1280×720 H.264/AAC video. Verified both stream
+  durations and decoded the full file. Source audio and runtime recordings stay outside Git.
+- Chromium also sent a synthetic spoken request and reopened the same session's
+  persisted audio receiver acknowledgment in Replay.

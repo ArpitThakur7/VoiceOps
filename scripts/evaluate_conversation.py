@@ -85,7 +85,7 @@ class Microphone(AudioStreamTrack):
 
 
 class Peer:
-    def __init__(self):
+    def __init__(self, audio_sink=None):
         self.pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
         self.mic = Microphone()
         self.pc.addTrack(self.mic)
@@ -113,7 +113,10 @@ class Peer:
                     for converted in resampler.resample(frame):
                         samples = converted.to_ndarray().astype(np.float32)
                         rms = float(np.sqrt(np.mean(samples ** 2)))
-                        self.audio_levels.append((time.monotonic(), rms))
+                        received = time.monotonic()
+                        self.audio_levels.append((received, rms))
+                        if audio_sink is not None:
+                            audio_sink(received, converted.to_ndarray().reshape(-1).copy())
                         self.changed.set()
             self.tasks.append(asyncio.create_task(consume()))
 

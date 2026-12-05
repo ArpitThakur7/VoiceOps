@@ -8,6 +8,9 @@ demo bookings with persistent receipts. Phase four lets you reschedule or cancel
 and recover the outcome when a confirmation is interrupted. Phase five adds conversation
 replay and handoff to a local operator who can reply by text.
 
+[Watch the 90-second portfolio demo](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1)
+or [inspect the call's transcript and database outcome](evaluations/portfolio-evidence.json).
+
 ## Held-out voice benchmark
 
 The December 5 candidate passed **20/20** of the original frozen calls and **4/4**

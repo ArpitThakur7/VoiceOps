@@ -1,0 +1,65 @@
+{
+  "session_id": "24ab425065554492947cd7ad044e869e",
+  "input": "Synthetic English Kokoro caller over local WebRTC",
+  "corrected_reply_decoded_ms": 3574,
+  "outcome": {
+    "bookings": 0,
+    "operations": 0,
+    "operator_state": "waiting",
+    "proposal": null,
+    "reviewed_appliance": "dishwasher",
+    "reviewed_area": "north"
+  },
+  "transcript": [
+    {
+      "turn": 1,
+      "text": "Please check oven availability in Central."
+    },
+    {
+      "turn": 2,
+      "text": "Sorry, I meant the dishwasher.   Check available dishwasher appointments in North."
+    },
+    {
+      "turn": 3,
+      "text": "Could you put me through to someone on your team?"
+    }
+  ],
+  "actions": [
+    {
+      "turn": 1,
+      "event": "tool_started",
+      "action": "check_availability",
+      "source": "voice"
+    },
+    {
+      "turn": 1,
+      "event": "response_interrupted",
+      "action": "user_speech",
+      "source": null
+    },
+    {
+      "turn": 2,
+      "event": "tool_started",
+      "action": "check_availability",
+      "source": "voice"
+    },
+    {
+      "turn": 2,
+      "event": "tool_started",
+      "action": "prepare_booking",
+      "source": "screen"
+    },
+    {
+      "turn": 3,
+      "event": "response_interrupted",
+      "action": "operator_handoff",
+      "source": null
+    },
+    {
+      "turn": 3,
+      "event": "handoff_requested",
+      "action": null,
+      "source": "voice"
+    }
+  ]
+}
