@@ -281,3 +281,14 @@
   agreement to a displayed slot prompts a clarification.
 - The handoff and booking workflow suites passed all 21 tests, including negative
   transfer wording, the flatmate replay, fresh paraphrases and stale confirmation.
+
+## Section 25 — measured turn latency in Replay
+
+- Captured the VAD silence setting, final-segment recognition, turn aggregation,
+  application response and synthesis stages on the server clock. Browser receivers
+  can acknowledge observed inbound audio. Replay labels that round trip separately.
+- An earlier recorded availability turn spent 2,848 ms between grounded reply text and
+  first synthesized audio. Split the spoken availability result at a shorter first
+  sentence so Kokoro can begin speaking while the detailed slot follows.
+- A production build, eight client tests and timing regression tests passed. Chromium
+  reopened a measured call and displayed the archived values for a selected turn.

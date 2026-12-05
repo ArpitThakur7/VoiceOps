@@ -7,7 +7,7 @@ from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import (
     BotStartedSpeakingFrame, BotStoppedSpeakingFrame, ErrorFrame,
     LLMContextFrame, LLMFullResponseStartFrame, LLMFullResponseEndFrame,
-    LLMTextFrame, UserStartedSpeakingFrame,
+    LLMTextFrame, UserStartedSpeakingFrame, TranscriptionFrame,
     UserStoppedSpeakingFrame, TTSSpeakFrame, InterruptionFrame, VADUserStoppedSpeakingFrame,
 )
 from pipecat.observers.base_observer import BaseObserver
@@ -89,7 +89,7 @@ class BrowserEvents(BaseObserver):
             BotStartedSpeakingFrame: "bot_started", BotStoppedSpeakingFrame: "bot_stopped",
             LLMFullResponseStartFrame: "response_started", LLMFullResponseEndFrame: "response_finished",
         }
-        relevant = isinstance(frame, (LLMTextFrame, ErrorFrame, InterruptionFrame, VADUserStoppedSpeakingFrame)) or type(frame) in events
+        relevant = isinstance(frame, (LLMTextFrame, TranscriptionFrame, ErrorFrame, InterruptionFrame, VADUserStoppedSpeakingFrame)) or type(frame) in events
         frame_key = min(frame.id, frame.broadcast_sibling_id or frame.id)
         if not relevant or frame_key in self.seen:
             return
@@ -107,6 +107,9 @@ class BrowserEvents(BaseObserver):
             self.dialogue.interrupt()
         elif isinstance(frame, VADUserStoppedSpeakingFrame):
             self.dialogue.speech_ended_at = self.dialogue.clock()
+            self.dialogue.quiet_window_ms = round(frame.stop_secs * 1000)
+        elif isinstance(frame, TranscriptionFrame):
+            self.dialogue.recognized_at = self.dialogue.clock()
         elif isinstance(frame, BotStartedSpeakingFrame):
             self.dialogue.bot_changed(True)
         elif isinstance(frame, BotStoppedSpeakingFrame):

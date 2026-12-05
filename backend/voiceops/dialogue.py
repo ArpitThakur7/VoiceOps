@@ -13,6 +13,7 @@ class Response:
     text: str = ""
     first_token_at: float | None = None
     first_audio_at: float | None = None
+    receiver_observed: bool = False
 
 
 class Dialogue:
@@ -31,6 +32,9 @@ class Dialogue:
         self.speech_epoch = 0
         self.bot_speaking = False
         self.speech_ended_at = None
+        self.recognized_at = None
+        self.quiet_window_ms = None
+        self.turn_ready_at = None
         self.interrupted_at = None
         self.interruptions = 0
 
@@ -51,6 +55,11 @@ class Dialogue:
             self.latest_user_text = text.strip()
             self.appliance = update_appliance(self.appliance, self.latest_user_text)
             self.emit("transcript", text=self.latest_user_text, role="user")
+            self.turn_ready_at = self.clock()
+            if self.speech_ended_at is not None and self.recognized_at is not None and self.recognized_at >= self.speech_ended_at:
+                self.stage("Silence threshold (configured)", self.quiet_window_ms)
+                self.stage("Final speech segment to Whisper result", round((self.recognized_at - self.speech_ended_at) * 1000))
+                self.stage("Whisper result to turn ready", round((self.turn_ready_at - self.recognized_at) * 1000))
             self.snapshot()
         self.response_counter += 1
         self.response = Response(self.response_counter, self.turn_id)
@@ -81,6 +90,8 @@ class Dialogue:
         response = self.response
         if response.first_token_at is None:
             response.first_token_at = self.clock()
+            if self.turn_ready_at is not None:
+                self.stage("Decision and tools to first reply text", round((response.first_token_at - self.turn_ready_at) * 1000))
             self.timing("vad_stop_to_first_token_ms", response.first_token_at)
         response.text += text
         self.emit("response_delta", response_id=response_id, text=text)
@@ -93,7 +104,21 @@ class Dialogue:
     def output_audio(self, response_id):
         if self.accepts(response_id) and self.response.first_audio_at is None:
             self.response.first_audio_at = self.clock()
+            if self.turn_id and self.response.first_token_at is not None:
+                self.stage("Reply text to first synthesized audio", round((self.response.first_audio_at - self.response.first_token_at) * 1000))
             self.timing("vad_stop_to_output_audio_ms", self.response.first_audio_at)
+
+    def stage(self, name, value_ms):
+        if value_ms is not None and value_ms >= 0:
+            self.emit("latency_stage", name=name, value_ms=value_ms)
+
+    def receiver_ack(self, response_id):
+        if not self.accepts(response_id) or not self.turn_id:
+            return
+        response = self.response
+        if response.first_audio_at is not None and not response.receiver_observed:
+            response.receiver_observed = True
+            self.stage("Audio output to receiver acknowledgment", round((self.clock() - response.first_audio_at) * 1000))
 
     def timing(self, name, end):
         if self.speech_ended_at is not None and self.turn_id:
@@ -104,6 +129,7 @@ class Dialogue:
         if not self.user_speaking:
             self.user_speaking = True
             self.speech_epoch += 1
+            self.recognized_at = self.speech_ended_at = None
             self.emit("user_started")
             self.interrupt()
 

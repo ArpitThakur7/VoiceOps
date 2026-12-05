@@ -40,6 +40,26 @@ def test_remote_origin_cannot_control_local_session():
         assert response.status_code == 403
 
 
+def test_stage_timing_is_owned_by_the_current_reply_and_acknowledged_once():
+    from voiceops.dialogue import Dialogue
+    times = [0.0]
+    events = []
+    d = Dialogue(events.append, clock=lambda: times[0])
+    d.user_started()
+    d.speech_ended_at, d.recognized_at, d.quiet_window_ms = 1.0, 1.2, 200
+    times[0] = 1.3
+    rid = d.begin_response("check the oven")
+    times[0] = 1.7
+    d.token(rid, "One moment.")
+    times[0] = 2.0
+    d.output_audio(rid)
+    times[0] = 2.1
+    d.receiver_ack(rid - 1)
+    d.receiver_ack(rid)
+    d.receiver_ack(rid)
+    assert [e["value_ms"] for e in events if e["event"] == "latency_stage"] == [200, 200, 100, 400, 300, 100]
+
+
 def test_offer_requires_valid_sdp_shape():
     with TestClient(app) as client:
         response = client.post("/api/offer", json={"type": "answer", "sdp": "short"})

@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 ARCHIVED = {
     "session_started", "session_ended", "transcript", "response_finished", "response_interrupted",
-    "tool_started", "tool_finished", "operation_status", "error", "booking_error", "handoff_requested",
+    "tool_started", "tool_finished", "operation_status", "error", "booking_error", "handoff_requested", "latency_stage",
 }
 ENVELOPE = {"type", "event", "sequence", "turn_id", "elapsed_ms"}
 

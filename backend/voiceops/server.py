@@ -213,6 +213,12 @@ async def services():
     return {"services": await database_call(BookingStore().services)}
 
 
+@app.post("/api/sessions/{session_id}/receiver-audio/{response_id}")
+async def receiver_audio(session_id: str, response_id: int):
+    session_workflow(session_id).dialogue.receiver_ack(response_id)
+    return {"received": True}
+
+
 @app.get("/api/history")
 async def history():
     return {"sessions": await database_call(timeline.recent)}

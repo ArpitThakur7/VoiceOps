@@ -79,6 +79,8 @@ export class VoiceConnection {
   private interrupted = new Set<number>();
   private latestResponse?: number;
   private lastSequence = 0;
+  private receiverProbe?: number;
+  private probingResponse?: number;
   private bookingPoll?: number;
   private onPageHide = () => {
     void this.close();
@@ -155,6 +157,13 @@ export class VoiceConnection {
           !this.interrupted.has(value.response_id)
         )
           this.audio.muted = false;
+        if (value.event === "bot_started" && value.turn_id > 0) this.observeReceiver(value.response_id);
+        if (["bot_stopped", "response_interrupted", "agent_paused"].includes(value.event)) {
+          if (value.response_id === this.probingResponse || value.event === "agent_paused") {
+            this.probingResponse = undefined;
+            window.clearTimeout(this.receiverProbe);
+          }
+        }
         this.onEvent(value);
       } catch {
         /* Ignore transport messages. */
@@ -226,6 +235,37 @@ export class VoiceConnection {
     }
   }
 
+  private observeReceiver(responseId: number) {
+    window.clearTimeout(this.receiverProbe);
+    const receiver = this.peer?.getReceivers().find(r => r.track.kind === "audio");
+    if (!receiver || !this.sessionId) return;
+    this.probingResponse = responseId;
+    const started = performance.now();
+    const current = () => !this.closed && !this.paused && this.probingResponse === responseId &&
+      this.latestResponse === responseId && !this.interrupted.has(responseId) && performance.now() - started < 5000;
+    let previousEnergy: number | undefined;
+    const probe = async () => {
+      if (!current()) return;
+      let audible = receiver.getSynchronizationSources().some(source =>
+        source.timestamp >= started && (source.audioLevel ?? 0) > .004);
+      if (!audible) {
+        try {
+          const stats = await receiver.getStats();
+          stats.forEach(report => {
+            if (report.type !== "inbound-rtp" || typeof report.totalAudioEnergy !== "number") return;
+            audible = previousEnergy !== undefined && report.totalAudioEnergy > previousEnergy + .000001;
+            previousEnergy = report.totalAudioEnergy;
+          });
+        } catch { /* Some receivers only expose synchronization sources. */ }
+      }
+      if (!current()) return;
+      if (audible) {
+        void fetch(`/api/sessions/${this.sessionId}/receiver-audio/${responseId}`, {method:"POST"}).catch(() => {});
+      } else this.receiverProbe = window.setTimeout(probe, 40);
+    };
+    void probe();
+  }
+
   mute(muted: boolean) {
     this.stream?.getAudioTracks().forEach((track) => (track.enabled = !muted && !this.paused));
   }
@@ -267,6 +307,7 @@ export class VoiceConnection {
 
   async close() {
     this.closed = true;
+    window.clearTimeout(this.receiverProbe);
     window.clearInterval(this.bookingPoll);
     window.removeEventListener("pagehide", this.onPageHide);
     this.stream?.getTracks().forEach((track) => track.stop());

@@ -7,7 +7,7 @@ type Entry = {
   detail: {
     text?: string; generated_text?: string; message?: string; name?: string;
     status?: string; action?: string; outcome?: string; source?: string;
-    receipt?: Receipt; operation_id?: string; proposal_id?: string;
+    receipt?: Receipt; operation_id?: string; proposal_id?: string; value_ms?: number;
   };
 };
 type Recording = SavedSession & { events: Entry[] };
@@ -21,6 +21,7 @@ async function readHistory<T>(path: string, signal: AbortSignal): Promise<T> {
 function description(entry: Entry) {
   const d = entry.detail;
   switch (entry.event) {
+    case "latency_stage": return [d.name, d.value_ms + " ms"];
     case "transcript": return ["Caller", d.text];
     case "response_finished": return ["VoiceOps reply", d.text];
     case "response_interrupted": return ["Reply interrupted", d.generated_text || "Interrupted before text was generated."];
@@ -44,6 +45,7 @@ export function ReplayPanel() {
   const [listError, setListError] = useState("");
   const [readError, setReadError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [copyNote, setCopyNote] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -67,6 +69,7 @@ export function ReplayPanel() {
     const abort = new AbortController();
     setReadError("");
     setRecording(null);
+    setCopyNote("");
     setCursor(0);
     readHistory<Recording>(`/api/history/${selected}`, abort.signal)
       .then(data => { if (!abort.signal.aborted) setRecording(data); })
@@ -103,6 +106,25 @@ export function ReplayPanel() {
         {entry.detail.receipt && <p>Booking {entry.detail.receipt.booking_id} · revision {entry.detail.receipt.booking_revision} · {entry.detail.receipt.status}</p>}
         {(entry.detail.operation_id || entry.detail.proposal_id) && <small>Reference {entry.detail.operation_id ?? entry.detail.proposal_id}</small>}
       </article>}
+      {recording?.id === selected && <div className="booking-actions">
+        <button className="secondary" onClick={async () => {
+          try { await navigator.clipboard.writeText(selected); setCopyNote("Session ID copied."); }
+          catch { setCopyNote(selected); }
+        }}>Copy session ID</button><span role="status">{copyNote}</span>
+      </div>}
+      {entry && <section className="turn-timings" aria-label="Turn latency breakdown">
+        <label>Turn timing <select aria-label="Choose a replay turn" value={entry.turn_id}
+          onChange={e => step(entries.findIndex(item => item.turn_id === Number(e.target.value)))}>
+          {Array.from(new Set(entries.map(item => item.turn_id))).map(id =>
+            <option key={id} value={id}>{id === 0 ? "Greeting" : "Turn " + id}</option>)}
+        </select></label>
+        {entries.some(e => e.turn_id === entry.turn_id && e.event === "latency_stage") ?
+          <dl>{entries.filter(e => e.turn_id === entry.turn_id && e.event === "latency_stage").map(e =>
+            <div key={e.sequence}><dt>{e.detail.name}</dt><dd>{e.detail.value_ms} ms</dd></div>)}</dl>
+          : <p>No stage measurements for this turn.</p>}
+        {entries.some(e => e.turn_id === entry.turn_id && e.detail.name === "Audio output to receiver acknowledgment") &&
+          <p>Receiver timing includes the acknowledgment trip. Speaker playback is measured separately.</p>}
+      </section>}
       {recording?.id === selected && !recording.ended_at &&
         <p className="booking-hint">No end marker recorded. Refresh history to check for more events.</p>}
       {recording?.id === selected && !entries.length && <p className="booking-hint">No events saved for this conversation yet.</p>}

@@ -240,7 +240,7 @@ class BookingWorkflow:
                         slots = await database_call(self.store.available, args.appliance, args.area)
                         self.current(response_id)
                         self.slots = slots
-                        text = (f"The first available {args.appliance} visit is {slot_label(slots[0])}, "
+                        text = (f"I found a {args.appliance} visit. {slot_label(slots[0])}, "
                                 f"for {slots[0]['fee_paise'] // 100} rupees. Choose a slot on screen or say prepare the first slot.") if slots else "There are no available demo slots in the next seven days."
                         result = {"slots": slots, "area": args.area}
                 elif name == "prepare_booking":

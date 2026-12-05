@@ -1,3 +1,6 @@
+.turn-timings { padding:14px 18px; background:#eee7da; color:#17233a; border-radius:12px; margin-block:12px; }
+.turn-timings dl { display:grid; gap:6px; }.turn-timings dl div { display:flex; justify-content:space-between; gap:12px; }
+.turn-timings dd { white-space:nowrap; font-variant-numeric:tabular-nums; }.turn-timings p,.turn-timings dt { font-size:13px; }
 :root {
   font-family: "Geist Variable", "Segoe UI", sans-serif;
   color: #14213d;
