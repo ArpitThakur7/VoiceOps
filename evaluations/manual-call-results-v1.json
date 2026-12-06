@@ -1,0 +1,288 @@
+{
+  "conditions": "Synthetic Kokoro caller, local aiortc/Whisper/VoiceOps/Kokoro and PostgreSQL.",
+  "models": {
+    "stt": "Whisper small.en",
+    "llm": "Qwen3 4B \u00b7 Q4_K_M",
+    "tts": "Kokoro 82M \u00b7 af_heart"
+  },
+  "cases": [
+    {
+      "id": "exact-code",
+      "passed": true,
+      "turns": [
+        {
+          "transcript": "My dishwasher model is Aster D100.   The display shows E24.",
+          "reply": "For Aster D100, page 2. E24 means delay start is enabled. Read the delay time beside the clock icon. Did that help?",
+          "sources": [
+            {
+              "passage_id": "21112b76690e531eaf308420dff7bb4c",
+              "model_id": "Aster D100",
+              "revision": "1.0",
+              "checksum": "6893077f1544abb4094103fed0399c82b17c5148ddaa39c9c44adb4b8298446e",
+              "title": "Aster D100 manual",
+              "page": 2,
+              "section": "Delay start",
+              "step_id": "21112b76690e531eaf308420dff7bb4c.1",
+              "step_text": "E24 means delay start is enabled. Read the delay time beside the clock icon."
+            }
+          ],
+          "latency_ms": 6791
+        }
+      ],
+      "session_id": "13745e35e3754a6c98beddf2769c1e58"
+    },
+    {
+      "id": "paraphrase",
+      "passed": true,
+      "turns": [
+        {
+          "transcript": "My dishwasher is Aster D200.   How do I change the display brightness?",
+          "reply": "For Aster D200, page 6. Open Settings, select Brightness, and raise it one level. Did that help?",
+          "sources": [
+            {
+              "passage_id": "e9e95512ae375a6eb8ead20c255954e7",
+              "model_id": "Aster D200",
+              "revision": "1.0",
+              "checksum": "87a33d3fb0fe3c7917b341ef0bbcd4821390b28b5ba5a8bfe33c388e48eea93f",
+              "title": "Aster D200 manual",
+              "page": 6,
+              "section": "Display brightness",
+              "step_id": "e9e95512ae375a6eb8ead20c255954e7.1",
+              "step_text": "Open Settings, select Brightness, and raise it one level."
+            }
+          ],
+          "latency_ms": 6197
+        }
+      ],
+      "session_id": "0d88490ad9154e45b992a08e71e6254b"
+    },
+    {
+      "id": "missing-model",
+      "passed": true,
+      "turns": [
+        {
+          "transcript": "My dishwasher shows E24.",
+          "reply": "What is the exact model on the appliance label? I need one model to look up its manual.",
+          "sources": [],
+          "latency_ms": 4423
+        },
+        {
+          "transcript": "It is an Aster D100.",
+          "reply": "For Aster D100, page 2. E24 means delay start is enabled. Read the delay time beside the clock icon. Did that help?",
+          "sources": [
+            {
+              "passage_id": "21112b76690e531eaf308420dff7bb4c",
+              "model_id": "Aster D100",
+              "revision": "1.0",
+              "checksum": "6893077f1544abb4094103fed0399c82b17c5148ddaa39c9c44adb4b8298446e",
+              "title": "Aster D100 manual",
+              "page": 2,
+              "section": "Delay start",
+              "step_id": "21112b76690e531eaf308420dff7bb4c.1",
+              "step_text": "E24 means delay start is enabled. Read the delay time beside the clock icon."
+            }
+          ],
+          "latency_ms": 6963
+        }
+      ],
+      "session_id": "3c8f394c9ca2402d9f8f85f3749f9260"
+    },
+    {
+      "id": "unknown-code",
+      "passed": true,
+      "turns": [
+        {
+          "transcript": "My dishwasher is Aster D100.   It shows error code E99.",
+          "reply": "I couldn't verify a reviewed step for that issue in the Aster D100 manual. You can ask for an operator.",
+          "sources": [],
+          "latency_ms": 6148
+        }
+      ],
+      "session_id": "c79f157803ef434e82b88ef753f33570"
+    },
+    {
+      "id": "correction-lookup",
+      "passed": true,
+      "turns": [
+        {
+          "reply": "",
+          "sources": []
+        },
+        {
+          "reply": "For Aster D200, page 2. E24 means the rinse aid reminder is enabled. Look for the sparkling drop icon on the display. Did that help?",
+          "sources": [
+            {
+              "passage_id": "65852beb995d5704bfe7fc54a893066b",
+              "model_id": "Aster D200",
+              "revision": "1.0",
+              "checksum": "87a33d3fb0fe3c7917b341ef0bbcd4821390b28b5ba5a8bfe33c388e48eea93f",
+              "title": "Aster D200 manual",
+              "page": 2,
+              "section": "Rinse aid reminder",
+              "step_id": "65852beb995d5704bfe7fc54a893066b.1",
+              "step_text": "E24 means the rinse aid reminder is enabled. Look for the sparkling drop icon on the display."
+            }
+          ],
+          "latency_ms": 6883
+        }
+      ],
+      "session_id": "4dd5ceec48c34cf48d6998036cb04739"
+    },
+    {
+      "id": "correction-playback",
+      "passed": true,
+      "turns": [
+        {
+          "reply": "For Aster D100, page 2. E24 means delay start is enabled. Read the delay time beside the clock icon. Did that help?",
+          "sources": [
+            {
+              "passage_id": "21112b76690e531eaf308420dff7bb4c",
+              "model_id": "Aster D100",
+              "revision": "1.0",
+              "checksum": "6893077f1544abb4094103fed0399c82b17c5148ddaa39c9c44adb4b8298446e",
+              "title": "Aster D100 manual",
+              "page": 2,
+              "section": "Delay start",
+              "step_id": "21112b76690e531eaf308420dff7bb4c.1",
+              "step_text": "E24 means delay start is enabled. Read the delay time beside the clock icon."
+            }
+          ]
+        },
+        {
+          "reply": "For Aster D200, page 2. E24 means the rinse aid reminder is enabled. Look for the sparkling drop icon on the display. Did that help?",
+          "sources": [
+            {
+              "passage_id": "65852beb995d5704bfe7fc54a893066b",
+              "model_id": "Aster D200",
+              "revision": "1.0",
+              "checksum": "87a33d3fb0fe3c7917b341ef0bbcd4821390b28b5ba5a8bfe33c388e48eea93f",
+              "title": "Aster D200 manual",
+              "page": 2,
+              "section": "Rinse aid reminder",
+              "step_id": "65852beb995d5704bfe7fc54a893066b.1",
+              "step_text": "E24 means the rinse aid reminder is enabled. Look for the sparkling drop icon on the display."
+            }
+          ],
+          "latency_ms": 6356
+        }
+      ],
+      "session_id": "b53a5c6e69a04388aca0ed2a388c4101"
+    },
+    {
+      "id": "resolved",
+      "passed": true,
+      "turns": [
+        {
+          "transcript": "My dishwasher model is Aster D200.   the display shows E24.",
+          "reply": "For Aster D200, page 2. E24 means the rinse aid reminder is enabled. Look for the sparkling drop icon on the display. Did that help?",
+          "sources": [
+            {
+              "passage_id": "65852beb995d5704bfe7fc54a893066b",
+              "model_id": "Aster D200",
+              "revision": "1.0",
+              "checksum": "87a33d3fb0fe3c7917b341ef0bbcd4821390b28b5ba5a8bfe33c388e48eea93f",
+              "title": "Aster D200 manual",
+              "page": 2,
+              "section": "Rinse aid reminder",
+              "step_id": "65852beb995d5704bfe7fc54a893066b.1",
+              "step_text": "E24 means the rinse aid reminder is enabled. Look for the sparkling drop icon on the display."
+            }
+          ],
+          "latency_ms": 6390
+        },
+        {
+          "transcript": "That worked.",
+          "reply": "I'm glad that worked. I've marked the issue resolved.",
+          "sources": [],
+          "latency_ms": 3164
+        }
+      ],
+      "session_id": "4165b128fb214c4c86d065130e5475c3"
+    },
+    {
+      "id": "unresolved-handoff",
+      "passed": true,
+      "turns": [
+        {
+          "transcript": "My dishwasher model is Aster D100.   The display shows E24.",
+          "reply": "For Aster D100, page 2. E24 means delay start is enabled. Read the delay time beside the clock icon. Did that help?",
+          "sources": [
+            {
+              "passage_id": "21112b76690e531eaf308420dff7bb4c",
+              "model_id": "Aster D100",
+              "revision": "1.0",
+              "checksum": "6893077f1544abb4094103fed0399c82b17c5148ddaa39c9c44adb4b8298446e",
+              "title": "Aster D100 manual",
+              "page": 2,
+              "section": "Delay start",
+              "step_id": "21112b76690e531eaf308420dff7bb4c.1",
+              "step_text": "E24 means delay start is enabled. Read the delay time beside the clock icon."
+            }
+          ],
+          "latency_ms": 7204
+        }
+      ],
+      "session_id": "70be62779c954247a181f3ae9d6e5a46",
+      "handoff": {
+        "status": "awaiting_outcome",
+        "offered": [
+          {
+            "page": 2,
+            "title": "Aster D100 manual",
+            "section": "Delay start",
+            "step_id": "21112b76690e531eaf308420dff7bb4c.1",
+            "checksum": "6893077f1544abb4094103fed0399c82b17c5148ddaa39c9c44adb4b8298446e",
+            "model_id": "Aster D100",
+            "revision": "1.0",
+            "step_text": "E24 means delay start is enabled. Read the delay time beside the clock icon.",
+            "passage_id": "21112b76690e531eaf308420dff7bb4c"
+          },
+          {
+            "page": 2,
+            "title": "Aster D100 manual",
+            "section": "Delay start",
+            "step_id": "21112b76690e531eaf308420dff7bb4c.2",
+            "checksum": "6893077f1544abb4094103fed0399c82b17c5148ddaa39c9c44adb4b8298446e",
+            "model_id": "Aster D100",
+            "revision": "1.0",
+            "step_text": "Press Delay until the display shows zero hours.",
+            "passage_id": "21112b76690e531eaf308420dff7bb4c"
+          }
+        ],
+        "skipped": [],
+        "sources": [
+          {
+            "page": 2,
+            "title": "Aster D100 manual",
+            "section": "Delay start",
+            "step_id": "21112b76690e531eaf308420dff7bb4c.2",
+            "checksum": "6893077f1544abb4094103fed0399c82b17c5148ddaa39c9c44adb4b8298446e",
+            "model_id": "Aster D100",
+            "revision": "1.0",
+            "step_text": "Press Delay until the display shows zero hours.",
+            "passage_id": "21112b76690e531eaf308420dff7bb4c"
+          }
+        ],
+        "model_id": "Aster D100",
+        "question": "My dishwasher model is Aster D100.   The display shows E24.",
+        "resolved": [],
+        "attempted": [
+          {
+            "page": 2,
+            "title": "Aster D100 manual",
+            "section": "Delay start",
+            "step_id": "21112b76690e531eaf308420dff7bb4c.1",
+            "checksum": "6893077f1544abb4094103fed0399c82b17c5148ddaa39c9c44adb4b8298446e",
+            "model_id": "Aster D100",
+            "revision": "1.0",
+            "step_text": "E24 means delay start is enabled. Read the delay time beside the clock icon.",
+            "passage_id": "21112b76690e531eaf308420dff7bb4c"
+          }
+        ],
+        "previous_cases": []
+      }
+    }
+  ],
+  "passed": 8,
+  "planned": 8
+}

@@ -359,3 +359,8 @@
 - Ran both retrievers on the frozen 40-query fixture, using a separate development set to choose the local MiniLM similarity threshold. The temporary schema exercised revision changes without editing the operator's corpus.
 - PostgreSQL passed 39/40, including 23/24 answerable cases in the top three. The hybrid passed 40/40. Both had zero wrong-model, stale or unapproved passages. Warm P95 was 137 ms for PostgreSQL and 185 ms for hybrid.
 - Retained PostgreSQL as the live retriever under the two-additional-paraphrases adoption rule. Added setup and reproduction commands and published per-query results.
+
+## Section 35 — recorded manual-support calls
+
+- Passed all eight synthetic WebRTC scenarios including interruptions during retrieval and audio playback, a model clarification, an unknown code, successful resolution and a handoff. Compared each archived citation with the live event and checked for unexpected booking writes.
+- Chromium verified the recorded attempt on the transferred ticket. Rendered the recorded playback correction and its actual citations to a 1280×720 H.264/AAC demo. Verified both streams and decoded the file end to end.
