@@ -2,7 +2,7 @@
 
 VoiceOps is a local voice agent for appliance troubleshooting and service bookings. It retrieves model-specific manual passages, speaks a reviewed step, and shows the source page. A caller can interrupt, correct the model, review a service visit or ask for a person. Speech recognition, retrieval, language inference, speech synthesis and storage all run on the same computer.
 
-**[Watch the 90-second demo](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1)** · [Run locally](#run-locally) · [Benchmark results](#benchmark-results)
+**[Watch the 32-second manual correction](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-manual-support-v1)** · [Watch the booking and handoff demo](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1) · [Run locally](#run-locally)
 
 ![VoiceOps studio with the session waveform, microphone controls, and live transcript](docs/voiceops-studio.png)
 
@@ -51,6 +51,8 @@ Central and North are fictional service areas. Visits use demo records and carry
 In **Replay → Turn timing**, select a turn to see how much time went into recognition, the decision and tools, and first synthesized audio. Supported browsers also report when the receiver observed audio. That measurement includes the acknowledgment trip. [Architecture](docs/architecture.md) · [Response ownership](backend/voiceops/response_guards.py) · [Booking workflow](backend/voiceops/workflow.py).
 
 ## Benchmark results
+
+Manual support passed **8/8 synthetic WebRTC calls**, including model corrections during retrieval and during audible playback. All eight calls preserved live citations in Replay and completed with zero booking writes. On a separate frozen retrieval benchmark, PostgreSQL returned the correct manual passage in the top three for **23/24 answerable questions** and correctly handled all **16/16 ambiguous or unsupported questions**. [Call results](evaluations/manual-call-results-v1.json) · [Retrieval results](evaluations/manual-results-v1.json)
 
 One synthetic English-speaking caller exercised the local WebRTC and inference stack on an RTX 4050 laptop. PostgreSQL records were checked after each of the 20 regression calls.
 

@@ -364,3 +364,8 @@
 
 - Passed all eight synthetic WebRTC scenarios including interruptions during retrieval and audio playback, a model clarification, an unknown code, successful resolution and a handoff. Compared each archived citation with the live event and checked for unexpected booking writes.
 - Chromium verified the recorded attempt on the transferred ticket. Rendered the recorded playback correction and its actual citations to a 1280×720 H.264/AAC demo. Verified both streams and decoded the file end to end.
+
+## Section 36 — keep scheduling requests in the booking workflow
+
+- A synthetic booking regression exposed a request for open times being mistaken for troubleshooting. Restricted entry to an issue or model signal and routed open times and openings to availability. Added scheduling regression coverage.
+- All 87 backend tests passed. Published the 32-second synthetic correction recording separately on GitHub and linked both voice demos from the README.

@@ -10,6 +10,16 @@ async def first_candidate(question, candidates):
 
 
 @pytest.mark.asyncio
+async def test_appliance_mention_in_a_scheduling_question_stays_with_booking(store):
+    dialogue = Dialogue(lambda event: None)
+    flow = BookingWorkflow("scheduling-call", dialogue, store)
+    for text in ("When can someone come for my dryer?", "Which times are open for my oven?"):
+        rid = dialogue.begin_response(text)
+        assert await flow.support.reply(text, rid, first_candidate, flow.request_handoff) is None
+    assert flow.support.status == "idle"
+
+
+@pytest.mark.asyncio
 async def test_correction_replaces_procedure_and_handoff_separates_step_outcomes(store):
     events = []
     dialogue = Dialogue(events.append)

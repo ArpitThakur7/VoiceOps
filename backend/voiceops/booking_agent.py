@@ -33,7 +33,7 @@ def required_tool(text, has_slots, has_saved=False):
         return "list_bookings"
     if has_slots and re.search(r"\b(prepare|choose|select|first|second|third|fourth)\b", text, re.I):
         return "prepare_booking"
-    if re.search(r"\b(availability|available|appointment|appointments|book|booking|schedule|slots?)\b", text, re.I):
+    if re.search(r"\b(availability|available|appointments?|book|booking|schedule|slots?|open times?|openings?)\b", text, re.I):
         return "check_availability"
     if re.search(r"\b(prices?|costs?|fees?|polic(?:y|ies)|coverage|services?|rupees?)\b", text, re.I):
         return "lookup_service"

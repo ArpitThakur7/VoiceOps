@@ -11,7 +11,7 @@ from voiceops.manuals import extract_code
 
 BOOKING = re.compile(
     r"\b(?:appointments?|bookings?|book|reschedule|visits?|slots?|openings?|availability|fees?|prices?|"
-    r"coverage|costs?|rupees?|service call)\b", re.I)
+    r"coverage|costs?|rupees?|service call|open times?|available times?|time slots?)\b", re.I)
 INTAKE = re.compile(r"\b(?:which|what) appliance\b|\bwhat (?:brand|appliance) did i\b", re.I)
 MODEL = re.compile(r"\b(?:model|aster)\b|\b(?!e(?:rror)?\s*-?\d)[a-z]{1,8}[- ]?\d{2,}[a-z0-9]*\b", re.I)
 ISSUE = re.compile(
@@ -130,7 +130,7 @@ class ManualSupport:
         active = self.status not in {"idle", "resolved", "closed"}
         has_issue = bool(ISSUE.search(text) or extract_code(text))
         appliance = update_appliance(None, text)
-        if not active and not (has_issue or MODEL.search(text) or appliance):
+        if not active and not (has_issue or MODEL.search(text)):
             return None
         phrase = normalized(text)
         if phrase in {"stop", "stop troubleshooting", "never mind", "nevermind", "no thanks"}:
