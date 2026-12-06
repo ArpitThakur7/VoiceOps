@@ -1,0 +1,53 @@
+{
+  "model_id": "Aster D200",
+  "revision": "1.0",
+  "passages": [
+    {
+      "page": 2,
+      "section": "Rinse aid reminder",
+      "error_code": "E24",
+      "text": "E24 is the rinse aid reminder. The sparkling drop icon appears when the reminder is enabled. E24 means the rinse aid reminder is enabled. Look for the sparkling drop icon on the display. Select Reminder in the display menu to read the rinse aid message.",
+      "steps": [
+        "E24 means the rinse aid reminder is enabled. Look for the sparkling drop icon on the display.",
+        "Select Reminder in the display menu to read the rinse aid message."
+      ]
+    },
+    {
+      "page": 3,
+      "section": "Demo mode",
+      "error_code": "E11",
+      "text": "E11 indicates showroom demo mode. A demonstration plays on the screen while the wash program stays idle. Look for the word Demo on the home screen. Open Settings and turn Demo mode off.",
+      "steps": [
+        "Look for the word Demo on the home screen.",
+        "Open Settings and turn Demo mode off."
+      ]
+    },
+    {
+      "page": 4,
+      "section": "Quiet mode",
+      "error_code": null,
+      "text": "Quiet mode lowers the volume of button beeps and the end-of-cycle chime. Use it when the dishwasher beeps too loudly. Open Settings, select Sound, and choose Quiet.",
+      "steps": [
+        "Open Settings, select Sound, and choose Quiet."
+      ]
+    },
+    {
+      "page": 5,
+      "section": "Cycle complete light",
+      "error_code": null,
+      "text": "A steady green indicator means the wash cycle is finished. The cycle complete light stays on until acknowledged. Select Done on the display to clear the green indicator.",
+      "steps": [
+        "Select Done on the display to clear the green indicator."
+      ]
+    },
+    {
+      "page": 6,
+      "section": "Display brightness",
+      "error_code": null,
+      "text": "Adjust display brightness if the panel looks dim or the screen is hard to read. Open Settings, select Brightness, and raise it one level.",
+      "steps": [
+        "Open Settings, select Brightness, and raise it one level."
+      ]
+    }
+  ]
+}

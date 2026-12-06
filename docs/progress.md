@@ -337,3 +337,8 @@
 - Published a single results table for the 20 regression calls. Checked workflow,
   handoff, database audit and latency figures against the measured run and reported
   the four additional phrasing cases separately.
+
+## Section 31 — reviewed manual library and model-scoped retrieval
+
+- Added a versioned PDF library, two fictional dishwasher manuals and local import, preview and approval commands. PostgreSQL searches only the selected model and active revision.
+- Verified idempotent approval, historical PDF retrieval, exact-code isolation and rejection of unreviewed steps in isolated database tests.
