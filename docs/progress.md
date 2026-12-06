@@ -348,3 +348,8 @@
 - Routed troubleshooting through a model-specific lookup and validated Qwen step selection. A caller can ask for a repeat, skip, report an attempt, report resolution or transfer to a person.
 - Bound reviewed evidence to the response that actually emitted it and distinguished earlier model histories at handoff. Verified corrections, interrupted selection and step outcomes. All 86 backend tests passed.
 - The database launcher recognizes an authenticated project cluster already running in another process.
+
+## Section 33 — inspectable citations in the studio
+
+- Added source cards to live and replayed replies, including interrupted ones. Cards open the archived passage and its original physical PDF page. Operators can inspect the model and recorded outcome of each step.
+- Verified all nine frontend tests and the production build. Chromium reopened an actual archived Aster D200 reply, displayed the reviewed quote, and downloaded the PDF with the recorded SHA-256 checksum.

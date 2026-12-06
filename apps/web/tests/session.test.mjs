@@ -10,6 +10,25 @@ const event = (sequence, name, response_id, text) => ({
   type: "voiceops",
 });
 
+test("manual citations stay attached to the reply that used them across a model correction", () => {
+  const oldSource = { passage_id: "delay-start", model_id: "Aster D100", page: 2 };
+  const correctedSource = { passage_id: "rinse-aid", model_id: "Aster D200", page: 3 };
+  let state = emptySession();
+  for (const item of [
+    event(1, "response_started", 1),
+    { ...event(2, "response_delta", 1, "Delay"), sources: [oldSource] },
+    event(3, "response_interrupted", 1),
+    event(4, "response_started", 2),
+    { ...event(5, "response_delta", 1, " timer"), sources: [oldSource] },
+    event(6, "response_delta", 2, "Rinse aid"),
+    { ...event(7, "response_finished", 1), sources: [oldSource] },
+    { ...event(8, "response_finished", 2), sources: [correctedSource] },
+  ]) state = reduceSession(state, item);
+  assert.deepEqual(state.messages.map(m => [m.text, m.status, m.sources]), [
+    ["Delay", "interrupted", [oldSource]], ["Rinse aid", "generated", [correctedSource]],
+  ]);
+});
+
 test("late deltas cannot extend an interrupted reply or enter the corrected reply", () => {
   let state = emptySession();
   for (const item of [

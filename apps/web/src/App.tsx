@@ -3,6 +3,7 @@ import { VoiceConnection, type VoiceEvent } from "./voice";
 import { emptySession, reduceSession } from "./session";
 import { BookingPanel } from "./BookingPanel";
 import { ReplayPanel } from "./ReplayPanel";
+import { ManualSources } from "./ManualSources";
 import { HandoffRoom, OperatorQueue } from "./OperatorPanel";
 
 import { VoiceVisual } from "./VoiceVisual";
@@ -220,7 +221,9 @@ export function App() {
                 <Icon name={moving ? "pause" : "play"} size={13}/></button>
             </div>
             <div className="console-body"><h2>{paused ? "Voice agent paused." : displayPhase === "muted" ? "Microphone muted." : !active && status?.busy ? "Another call is active." : heading}</h2>
-              <p>{paused ? "Continue by text in Your operator conversation." : "Talk to your appliance service agent."}</p>
+              <p>{paused ? "Continue by text in Your operator conversation." : active
+                ? "Ask about your appliance or a service visit."
+                : "Try “My Aster D100 dishwasher shows E24” to explore a fictional demo manual."}</p>
               {active && <TurnProgress turn={turn} />}
             {error && (
               <div className="error" role="alert">
@@ -321,6 +324,7 @@ export function App() {
                       {message.role === "user" ? "YOU" : "VOICEOPS"}
                     </div>
                     <p>{message.text}</p>
+                    <ManualSources sources={message.sources} />
                     {message.status === "interrupted" && (
                       <small className="interrupted-label">
                         Interrupted · remaining speech cancelled

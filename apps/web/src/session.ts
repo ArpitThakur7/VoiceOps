@@ -1,10 +1,11 @@
-import type { VoiceEvent, BookingState } from "./voice";
+import type { VoiceEvent, BookingState, ManualSource } from "./voice";
 
 export type Message = {
   id: string;
   role: "user" | "assistant";
   text: string;
   status: "generated" | "generating" | "interrupted";
+  sources?: ManualSource[];
 };
 
 export type SessionView = {
@@ -80,7 +81,7 @@ export function reduceSession(
         ...state,
         interrupted: [...state.interrupted, event.response_id!],
         messages: state.messages.map((message) =>
-          message.id === id ? { ...message, status: "interrupted" } : message,
+          message.id === id ? { ...message, status: "interrupted", sources: message.sources ?? event.sources } : message,
         ),
       };
     case "response_delta": {
@@ -95,7 +96,7 @@ export function reduceSession(
         messages: exists
           ? state.messages.map((message) =>
               message.id === id
-                ? { ...message, text: message.text + (event.text ?? "") }
+                ? { ...message, text: message.text + (event.text ?? ""), sources: message.sources ?? event.sources }
                 : message,
             )
           : [
@@ -105,6 +106,7 @@ export function reduceSession(
                 role: "assistant",
                 text: event.text ?? "",
                 status: "generating",
+                sources: event.sources,
               },
             ],
       };
@@ -115,8 +117,8 @@ export function reduceSession(
         speechPending: event.response_id === state.responseId && !state.interrupted.includes(event.response_id!)
           ? false : state.speechPending,
         messages: state.messages.map((message) =>
-          message.id === id && message.status !== "interrupted"
-            ? { ...message, status: "generated" }
+          message.id === id && event.response_id === state.responseId && message.status !== "interrupted"
+            ? { ...message, status: "generated", sources: message.sources ?? event.sources }
             : message,
         ),
       };

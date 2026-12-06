@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import type { Operation, Proposal, Receipt } from "./voice";
+import type { ManualSupportSummary, Operation, Proposal, Receipt } from "./voice";
+import { SupportAtTransfer } from "./ManualSources";
 
 type Ticket = {
   session_id: string;
   state: "waiting" | "claimed" | "resolved";
   requested_at: string;
-  context: { request: string; question: string; booking: Receipt | null; proposal: Proposal | null; operation: Operation | null };
+  context: { request: string; question: string; booking: Receipt | null; proposal: Proposal | null; operation: Operation | null; support?: ManualSupportSummary };
   messages: { request_id: string; sender: string; body: string }[];
 };
 type QueueItem = Pick<Ticket, "session_id" | "state" | "requested_at"> & { request: string };
@@ -76,6 +77,7 @@ export function HandoffRoom({ id, role }: { id: string; role: "caller" | "operat
           `${context.booking.appliance} · ${context.booking.status} · ${context.booking.booking_id}` : "No booking selected or confirmed in this session."}</p>
         {context.proposal && <p>Unconfirmed {context.proposal.kind} proposal for {context.proposal.appliance} was closed.</p>}
         {context.operation && <p>Last confirmation · {context.operation.status} · {context.operation.id}</p>}
+        <SupportAtTransfer support={context.support} />
       </div>}
       <div className="handoff-messages" aria-live="polite">{ticket.messages.map(m => <p key={m.request_id}>
         <strong>{m.sender === "operator" ? "Operator" : "Caller"}</strong> {m.body}</p>)}</div>

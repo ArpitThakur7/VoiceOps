@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Receipt } from "./voice";
+import type { ManualSource, Receipt } from "./voice";
+import { ManualSources } from "./ManualSources";
 
 type SavedSession = { id: string; started_at: string; ended_at: string | null };
 type Entry = {
@@ -8,6 +9,7 @@ type Entry = {
     text?: string; generated_text?: string; message?: string; name?: string;
     status?: string; action?: string; outcome?: string; source?: string;
     receipt?: Receipt; operation_id?: string; proposal_id?: string; value_ms?: number;
+    sources?: ManualSource[];
   };
 };
 type Recording = SavedSession & { events: Entry[] };
@@ -103,6 +105,7 @@ export function ReplayPanel() {
       {entry && <article className="replay-entry">
         <small>Event {cursor + 1} of {entries.length} · {(entry.elapsed_ms / 1000).toFixed(1)}s · Turn {entry.turn_id}</small>
         <h3>{title}</h3>{body && <p>{body}</p>}
+        <ManualSources key={entry.sequence} sources={entry.detail.sources} />
         {entry.detail.receipt && <p>Booking {entry.detail.receipt.booking_id} · revision {entry.detail.receipt.booking_revision} · {entry.detail.receipt.status}</p>}
         {(entry.detail.operation_id || entry.detail.proposal_id) && <small>Reference {entry.detail.operation_id ?? entry.detail.proposal_id}</small>}
       </article>}

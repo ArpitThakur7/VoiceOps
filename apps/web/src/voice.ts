@@ -50,6 +50,30 @@ export type BookingState = {
   mode: "book" | "cancel" | "reschedule";
   operation: Operation | null;
 };
+export type ManualSource = {
+  passage_id: string;
+  model_id: string;
+  revision: string;
+  page: number;
+  section: string;
+  title: string;
+  checksum: string;
+  step_id: string;
+  step_text: string;
+};
+
+export type ManualSupportSummary = {
+  model_id: string | null;
+  question: string;
+  status: string;
+  sources: ManualSource[];
+  offered: ManualSource[];
+  attempted: ManualSource[];
+  skipped: ManualSource[];
+  resolved: ManualSource[];
+  previous_cases?: ManualSupportSummary[];
+};
+
 export type VoiceEvent = {
   session_id?: string;
   type: string;
@@ -67,6 +91,7 @@ export type VoiceEvent = {
   value_ms?: number;
   booking?: BookingState;
   outcome?: string;
+  sources?: ManualSource[];
 };
 
 export class VoiceConnection {

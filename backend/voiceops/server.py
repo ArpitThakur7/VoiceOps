@@ -8,7 +8,7 @@ from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -222,6 +222,24 @@ async def receiver_audio(session_id: str, response_id: int):
 @app.get("/api/history")
 async def history():
     return {"sessions": await database_call(timeline.recent)}
+
+
+@app.get("/api/manuals/passages/{passage_id}")
+async def manual_passage(passage_id: str):
+    from voiceops.manuals import ManualLibrary
+    passage = await database_call(ManualLibrary().passage, passage_id)
+    if not passage:
+        raise HTTPException(404, "This approved manual passage could not be found.")
+    return passage
+
+
+@app.get("/api/manuals/passages/{passage_id}/pdf")
+async def manual_pdf(passage_id: str):
+    from voiceops.manuals import ManualLibrary
+    pdf = await database_call(ManualLibrary().pdf, passage_id)
+    if pdf is None:
+        raise HTTPException(404, "This manual revision could not be found.")
+    return Response(pdf, media_type="application/pdf", headers={"X-Content-Type-Options": "nosniff"})
 
 
 @app.get("/api/history/{session_id}")

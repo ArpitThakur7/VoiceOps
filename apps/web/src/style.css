@@ -114,6 +114,15 @@ h1 { overflow:hidden; padding:0 .055em .07em 0; }
 .message-label,.eyebrow { font:10px var(--mono); letter-spacing:.09em; color:var(--accent); }
 .message p { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; margin-top:4px; }
 .interrupted-label { color:#79543e; font-size:11px; }
+.manual-sources { margin:9px 0; border-left:3px solid #a35241; padding-left:11px; }
+.manual-source { font-size:13px; overflow-wrap:anywhere; }
+.manual-source summary { cursor:pointer; padding:4px 0; }
+.manual-source summary small { display:block; margin-left:1em; font-weight:400; color:var(--muted); }
+.manual-source blockquote { margin:6px 0 8px; white-space:pre-wrap; line-height:1.5; }
+.manual-summary { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
+.manual-summary dl { font-size:13px; }
+.manual-summary dl div { display:grid; grid-template-columns:minmax(7em, 1fr) 3fr; gap:.7em; margin:.5em 0; }
+.manual-summary dd,.manual-summary ul { margin:0; padding:0; list-style:none; }
 .section-title,.booking-heading,.operation-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
 .section-title { margin:25px 0 13px; }.section-title { color:var(--cream); }.section-title .mono { color:#c2c9d5; }
 .stages { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px; }
