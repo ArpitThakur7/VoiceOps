@@ -53,6 +53,18 @@ def connect():
 
 def start_database():
     """Return whether this call started the project-owned cluster."""
+    # Another local process may own pg_ctl's OS handles. Verify the authenticated
+    # cluster over its normal connection before trying to launch a second server.
+    if CREDENTIALS.exists():
+        try:
+            with connect() as conn:
+                directory = conn.execute("SHOW data_directory").fetchone()["data_directory"]
+        except psycopg.OperationalError:
+            pass
+        else:
+            if Path(directory).resolve() != DATA.resolve():
+                raise RuntimeError("The configured database port belongs to a different cluster.")
+            return False
     pg_bin()
     RUNTIME.mkdir(parents=True, exist_ok=True)
     if not CREDENTIALS.exists():

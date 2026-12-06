@@ -1,5 +1,6 @@
 """Per-session turn ownership and observable interruption state (no persistence)."""
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 import time
 from voiceops.facts import update_appliance
 
@@ -14,6 +15,11 @@ class Response:
     first_token_at: float | None = None
     first_audio_at: float | None = None
     receiver_observed: bool = False
+    sources: list[dict] = field(default_factory=list)
+    on_first_text: Callable[[], None] | None = None
+
+    def evidence(self):
+        return {"sources": self.sources} if self.text and self.sources else {}
 
 
 class Dialogue:
@@ -81,25 +87,34 @@ class Dialogue:
         self.interrupted_at = self.clock()
         self.interruptions += 1
         self.emit("response_interrupted", response_id=response.id,
-                  reason=reason, generated_text=response.text)
+                  reason=reason, generated_text=response.text, **response.evidence())
         self.snapshot()
 
+    def attach_sources(self, response_id, sources, on_first_text):
+        if self.accepts(response_id) and not self.response.text:
+            self.response.sources = [dict(source) for source in sources]
+            self.response.on_first_text = on_first_text
+
     def token(self, response_id, text):
-        if not self.accepts(response_id):
+        if not text or not self.accepts(response_id):
             return
         response = self.response
+        first = not response.text
         if response.first_token_at is None:
             response.first_token_at = self.clock()
             if self.turn_ready_at is not None:
                 self.stage("Decision and tools to first reply text", round((response.first_token_at - self.turn_ready_at) * 1000))
             self.timing("vad_stop_to_first_token_ms", response.first_token_at)
         response.text += text
-        self.emit("response_delta", response_id=response_id, text=text)
+        if first and response.on_first_text:
+            response.on_first_text()
+            response.on_first_text = None
+        self.emit("response_delta", response_id=response_id, text=text, **(response.evidence() if first else {}))
 
     def finish_generation(self, response_id):
         if self.accepts(response_id):
             self.response.generation_finished = True
-            self.emit("response_finished", response_id=response_id, text=self.response.text)
+            self.emit("response_finished", response_id=response_id, text=self.response.text, **self.response.evidence())
 
     def output_audio(self, response_id):
         if self.accepts(response_id) and self.response.first_audio_at is None:

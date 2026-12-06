@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from voiceops.bookings import BookingError, BookingStore, LOCAL_ZONE
 from voiceops.handoffs import HandoffStore, wants_operator
+from voiceops.manual_support import ManualSupport
+from voiceops.manuals import ManualLibrary
 
 
 class Lookup(BaseModel):
@@ -60,7 +62,7 @@ async def database_call(function, *args):
 
 
 class BookingWorkflow:
-    def __init__(self, session_id, dialogue, store=None):
+    def __init__(self, session_id, dialogue, store=None, manual_library=None):
         self.session_id, self.dialogue = session_id, dialogue
         self.store = store or BookingStore()
         self.lock = asyncio.Lock()
@@ -78,6 +80,7 @@ class BookingWorkflow:
         self.handoff = None
         self.last_request = ""
         self.handoffs = HandoffStore(self.store.connect)
+        self.support = ManualSupport(dialogue, self.current, manual_library or ManualLibrary(self.store.connect))
 
     def emit(self, event, **payload):
         self.dialogue.emit(event, **payload)
@@ -111,6 +114,8 @@ class BookingWorkflow:
                 "proposal": self.pending, "booking": self.selected_booking or self.receipt,
                 "operation": self.operation, "source": source,
             }
+            if self.support.status != "idle":
+                context["support"] = self.support.snapshot()
             self.dialogue.paused = True
             self.dialogue.interrupt(reason="operator_handoff")
             self.emit("agent_paused")

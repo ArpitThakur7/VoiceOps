@@ -342,3 +342,9 @@
 
 - Added a versioned PDF library, two fictional dishwasher manuals and local import, preview and approval commands. PostgreSQL searches only the selected model and active revision.
 - Verified idempotent approval, historical PDF retrieval, exact-code isolation and rejection of unreviewed steps in isolated database tests.
+
+## Section 32 — guided voice support and operator handoff
+
+- Routed troubleshooting through a model-specific lookup and validated Qwen step selection. A caller can ask for a repeat, skip, report an attempt, report resolution or transfer to a person.
+- Bound reviewed evidence to the response that actually emitted it and distinguished earlier model histories at handoff. Verified corrections, interrupted selection and step outcomes. All 86 backend tests passed.
+- The database launcher recognizes an authenticated project cluster already running in another process.
