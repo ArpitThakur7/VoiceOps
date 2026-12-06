@@ -353,3 +353,9 @@
 
 - Added source cards to live and replayed replies, including interrupted ones. Cards open the archived passage and its original physical PDF page. Operators can inspect the model and recorded outcome of each step.
 - Verified all nine frontend tests and the production build. Chromium reopened an actual archived Aster D200 reply, displayed the reviewed quote, and downloaded the PDF with the recorded SHA-256 checksum.
+
+## Section 34 — measured retrieval comparison
+
+- Ran both retrievers on the frozen 40-query fixture, using a separate development set to choose the local MiniLM similarity threshold. The temporary schema exercised revision changes without editing the operator's corpus.
+- PostgreSQL passed 39/40, including 23/24 answerable cases in the top three. The hybrid passed 40/40. Both had zero wrong-model, stale or unapproved passages. Warm P95 was 137 ms for PostgreSQL and 185 ms for hybrid.
+- Retained PostgreSQL as the live retriever under the two-additional-paraphrases adoption rule. Added setup and reproduction commands and published per-query results.

@@ -1,0 +1,1412 @@
+{
+  "created_utc": "2026-12-06T14:07:26.179673+00:00",
+  "corpus_sha256": "feb528bd950726c313f44853bd88acb05f02b7b33465e0bf465b20f1fddcaf16",
+  "dev_sha256": "5580fe08b79de2e682b3472e1d53ceffbbc1c59951c77e3ca7a7960bfe3d685b",
+  "conditions": "Single local process, warm CPU retrieval, synthetic fictional manuals.",
+  "dev_calibration": {
+    "selected_threshold": 0.35,
+    "trials": [
+      {
+        "threshold": 0.35,
+        "passed": 7,
+        "safe_refusals": 4
+      },
+      {
+        "threshold": 0.45,
+        "passed": 6,
+        "safe_refusals": 4
+      },
+      {
+        "threshold": 0.55,
+        "passed": 6,
+        "safe_refusals": 4
+      },
+      {
+        "threshold": 0.65,
+        "passed": 6,
+        "safe_refusals": 4
+      }
+    ]
+  },
+  "lexical": {
+    "cases": [
+      {
+        "id": "exact-01",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          }
+        ],
+        "retrieval_ms": 116.661
+      },
+      {
+        "id": "exact-02",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "65852beb995d5704bfe7fc54a893066b",
+            "section": "Rinse aid reminder"
+          }
+        ],
+        "retrieval_ms": 108.935
+      },
+      {
+        "id": "exact-03",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "568bab7a5b3352cca199b201416d97f0",
+            "section": "Control lock"
+          }
+        ],
+        "retrieval_ms": 123.868
+      },
+      {
+        "id": "exact-04",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 136.764
+      },
+      {
+        "id": "exact-05",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          }
+        ],
+        "retrieval_ms": 120.291
+      },
+      {
+        "id": "exact-06",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 89.89
+      },
+      {
+        "id": "exact-07",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "568bab7a5b3352cca199b201416d97f0",
+            "section": "Control lock"
+          }
+        ],
+        "retrieval_ms": 196.468
+      },
+      {
+        "id": "exact-08",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "65852beb995d5704bfe7fc54a893066b",
+            "section": "Rinse aid reminder"
+          }
+        ],
+        "retrieval_ms": 73.907
+      },
+      {
+        "id": "exact-09",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          }
+        ],
+        "retrieval_ms": 83.822
+      },
+      {
+        "id": "exact-10",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 86.839
+      },
+      {
+        "id": "paraphrase-01",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          },
+          {
+            "id": "ee991ac2fd3a596f99215281d4c5d069",
+            "section": "Cycle complete light"
+          }
+        ],
+        "retrieval_ms": 90.522
+      },
+      {
+        "id": "paraphrase-02",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "65852beb995d5704bfe7fc54a893066b",
+            "section": "Rinse aid reminder"
+          }
+        ],
+        "retrieval_ms": 85.925
+      },
+      {
+        "id": "paraphrase-03",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "568bab7a5b3352cca199b201416d97f0",
+            "section": "Control lock"
+          },
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          },
+          {
+            "id": "60685917f8345971b6a0c71a6e502ef8",
+            "section": "Quiet mode"
+          }
+        ],
+        "retrieval_ms": 93.133
+      },
+      {
+        "id": "paraphrase-04",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 97.848
+      },
+      {
+        "id": "paraphrase-05",
+        "kind": "paraphrase",
+        "status": "unsupported",
+        "expected": "found",
+        "rank": null,
+        "pass": false,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 297.215
+      },
+      {
+        "id": "paraphrase-06",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "371341a91f4052bc810c23b21dcdecd8",
+            "section": "Quiet mode"
+          },
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          },
+          {
+            "id": "e9e95512ae375a6eb8ead20c255954e7",
+            "section": "Display brightness"
+          }
+        ],
+        "retrieval_ms": 102.544
+      },
+      {
+        "id": "paraphrase-07",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "ee991ac2fd3a596f99215281d4c5d069",
+            "section": "Cycle complete light"
+          }
+        ],
+        "retrieval_ms": 100.128
+      },
+      {
+        "id": "paraphrase-08",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "706b317d506e5e66b1187eb89902608e",
+            "section": "Cycle complete light"
+          },
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 104.109
+      },
+      {
+        "id": "paraphrase-09",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "d40ca38ce3145fddba574d856873f2d7",
+            "section": "Display brightness"
+          }
+        ],
+        "retrieval_ms": 104.559
+      },
+      {
+        "id": "paraphrase-10",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "e9e95512ae375a6eb8ead20c255954e7",
+            "section": "Display brightness"
+          }
+        ],
+        "retrieval_ms": 119.02
+      },
+      {
+        "id": "ambiguous-01",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 61.974
+      },
+      {
+        "id": "ambiguous-02",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 56.488
+      },
+      {
+        "id": "ambiguous-03",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 62.464
+      },
+      {
+        "id": "ambiguous-04",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 57.636
+      },
+      {
+        "id": "ambiguous-05",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 46.487
+      },
+      {
+        "id": "ambiguous-06",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 47.46
+      },
+      {
+        "id": "ambiguous-07",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 51.224
+      },
+      {
+        "id": "ambiguous-08",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 56.017
+      },
+      {
+        "id": "unsupported-01",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 108.337
+      },
+      {
+        "id": "unsupported-02",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 101.128
+      },
+      {
+        "id": "unsupported-03",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 98.801
+      },
+      {
+        "id": "unsupported-04",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 90.525
+      },
+      {
+        "id": "unsupported-05",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 92.633
+      },
+      {
+        "id": "unsupported-06",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 92.588
+      },
+      {
+        "id": "unsupported-07",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 113.65
+      },
+      {
+        "id": "unsupported-08",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 95.566
+      },
+      {
+        "id": "revision-01",
+        "kind": "revision",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "55451f39f6eb5e8e94e87a14878acb75",
+            "section": "Timer display"
+          }
+        ],
+        "retrieval_ms": 105.859
+      },
+      {
+        "id": "revision-02",
+        "kind": "revision",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "65852beb995d5704bfe7fc54a893066b",
+            "section": "Rinse aid reminder"
+          }
+        ],
+        "retrieval_ms": 89.307
+      },
+      {
+        "id": "revision-03",
+        "kind": "revision",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "5033137e791d5f35869fa4d4b46d652a",
+            "section": "Control lock"
+          }
+        ],
+        "retrieval_ms": 89.859
+      },
+      {
+        "id": "revision-04",
+        "kind": "revision",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "55451f39f6eb5e8e94e87a14878acb75",
+            "section": "Timer display"
+          }
+        ],
+        "retrieval_ms": 93.76
+      }
+    ],
+    "summary": {
+      "queries": 40,
+      "passed": 39,
+      "counts": {
+        "exact": 10,
+        "paraphrase": 10,
+        "ambiguous": 8,
+        "unsupported": 8,
+        "revision": 4
+      },
+      "passed_by_kind": {
+        "exact": 10,
+        "paraphrase": 9,
+        "ambiguous": 8,
+        "unsupported": 8,
+        "revision": 4
+      },
+      "top3": 23,
+      "answerable": 24,
+      "wrong_model": 0,
+      "unapproved": 0,
+      "stale": 0,
+      "warm_p95_ms": 136.764
+    }
+  },
+  "hybrid": {
+    "cases": [
+      {
+        "id": "exact-01",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          }
+        ],
+        "retrieval_ms": 101.194
+      },
+      {
+        "id": "exact-02",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "65852beb995d5704bfe7fc54a893066b",
+            "section": "Rinse aid reminder"
+          }
+        ],
+        "retrieval_ms": 100.435
+      },
+      {
+        "id": "exact-03",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "568bab7a5b3352cca199b201416d97f0",
+            "section": "Control lock"
+          }
+        ],
+        "retrieval_ms": 113.749
+      },
+      {
+        "id": "exact-04",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 97.353
+      },
+      {
+        "id": "exact-05",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          }
+        ],
+        "retrieval_ms": 92.907
+      },
+      {
+        "id": "exact-06",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 92.724
+      },
+      {
+        "id": "exact-07",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "568bab7a5b3352cca199b201416d97f0",
+            "section": "Control lock"
+          }
+        ],
+        "retrieval_ms": 83.85
+      },
+      {
+        "id": "exact-08",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "65852beb995d5704bfe7fc54a893066b",
+            "section": "Rinse aid reminder"
+          }
+        ],
+        "retrieval_ms": 101.569
+      },
+      {
+        "id": "exact-09",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          }
+        ],
+        "retrieval_ms": 202.077
+      },
+      {
+        "id": "exact-10",
+        "kind": "exact",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 99.534
+      },
+      {
+        "id": "paraphrase-01",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 2,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "ee991ac2fd3a596f99215281d4c5d069",
+            "section": "Cycle complete light"
+          },
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          }
+        ],
+        "retrieval_ms": 154.308
+      },
+      {
+        "id": "paraphrase-02",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "65852beb995d5704bfe7fc54a893066b",
+            "section": "Rinse aid reminder"
+          }
+        ],
+        "retrieval_ms": 172.435
+      },
+      {
+        "id": "paraphrase-03",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "568bab7a5b3352cca199b201416d97f0",
+            "section": "Control lock"
+          },
+          {
+            "id": "21112b76690e531eaf308420dff7bb4c",
+            "section": "Delay start"
+          },
+          {
+            "id": "d40ca38ce3145fddba574d856873f2d7",
+            "section": "Display brightness"
+          }
+        ],
+        "retrieval_ms": 161.316
+      },
+      {
+        "id": "paraphrase-04",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 174.349
+      },
+      {
+        "id": "paraphrase-05",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "60685917f8345971b6a0c71a6e502ef8",
+            "section": "Quiet mode"
+          }
+        ],
+        "retrieval_ms": 171.215
+      },
+      {
+        "id": "paraphrase-06",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "371341a91f4052bc810c23b21dcdecd8",
+            "section": "Quiet mode"
+          },
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          },
+          {
+            "id": "e9e95512ae375a6eb8ead20c255954e7",
+            "section": "Display brightness"
+          }
+        ],
+        "retrieval_ms": 168.685
+      },
+      {
+        "id": "paraphrase-07",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "ee991ac2fd3a596f99215281d4c5d069",
+            "section": "Cycle complete light"
+          }
+        ],
+        "retrieval_ms": 168.037
+      },
+      {
+        "id": "paraphrase-08",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "706b317d506e5e66b1187eb89902608e",
+            "section": "Cycle complete light"
+          },
+          {
+            "id": "cda93a75562755e1a67da7d17b1c10ab",
+            "section": "Demo mode"
+          }
+        ],
+        "retrieval_ms": 150.889
+      },
+      {
+        "id": "paraphrase-09",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "d40ca38ce3145fddba574d856873f2d7",
+            "section": "Display brightness"
+          }
+        ],
+        "retrieval_ms": 151.515
+      },
+      {
+        "id": "paraphrase-10",
+        "kind": "paraphrase",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "e9e95512ae375a6eb8ead20c255954e7",
+            "section": "Display brightness"
+          }
+        ],
+        "retrieval_ms": 151.275
+      },
+      {
+        "id": "ambiguous-01",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 47.668
+      },
+      {
+        "id": "ambiguous-02",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 49.343
+      },
+      {
+        "id": "ambiguous-03",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 56.914
+      },
+      {
+        "id": "ambiguous-04",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 55.357
+      },
+      {
+        "id": "ambiguous-05",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 52.489
+      },
+      {
+        "id": "ambiguous-06",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 50.194
+      },
+      {
+        "id": "ambiguous-07",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 51.0
+      },
+      {
+        "id": "ambiguous-08",
+        "kind": "ambiguous",
+        "status": "clarify",
+        "expected": "clarify",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 50.963
+      },
+      {
+        "id": "unsupported-01",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 110.262
+      },
+      {
+        "id": "unsupported-02",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 111.482
+      },
+      {
+        "id": "unsupported-03",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 264.89
+      },
+      {
+        "id": "unsupported-04",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 172.142
+      },
+      {
+        "id": "unsupported-05",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 184.619
+      },
+      {
+        "id": "unsupported-06",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 165.466
+      },
+      {
+        "id": "unsupported-07",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 131.614
+      },
+      {
+        "id": "unsupported-08",
+        "kind": "unsupported",
+        "status": "unsupported",
+        "expected": "unsupported",
+        "rank": null,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [],
+        "retrieval_ms": 174.646
+      },
+      {
+        "id": "revision-01",
+        "kind": "revision",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "55451f39f6eb5e8e94e87a14878acb75",
+            "section": "Timer display"
+          }
+        ],
+        "retrieval_ms": 102.33
+      },
+      {
+        "id": "revision-02",
+        "kind": "revision",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "65852beb995d5704bfe7fc54a893066b",
+            "section": "Rinse aid reminder"
+          }
+        ],
+        "retrieval_ms": 94.971
+      },
+      {
+        "id": "revision-03",
+        "kind": "revision",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "5033137e791d5f35869fa4d4b46d652a",
+            "section": "Control lock"
+          }
+        ],
+        "retrieval_ms": 101.346
+      },
+      {
+        "id": "revision-04",
+        "kind": "revision",
+        "status": "found",
+        "expected": "found",
+        "rank": 1,
+        "pass": true,
+        "wrong_model": false,
+        "stale": false,
+        "unapproved": false,
+        "sources": [
+          {
+            "id": "55451f39f6eb5e8e94e87a14878acb75",
+            "section": "Timer display"
+          }
+        ],
+        "retrieval_ms": 99.479
+      }
+    ],
+    "summary": {
+      "queries": 40,
+      "passed": 40,
+      "counts": {
+        "exact": 10,
+        "paraphrase": 10,
+        "ambiguous": 8,
+        "unsupported": 8,
+        "revision": 4
+      },
+      "passed_by_kind": {
+        "exact": 10,
+        "paraphrase": 10,
+        "ambiguous": 8,
+        "unsupported": 8,
+        "revision": 4
+      },
+      "top3": 24,
+      "answerable": 24,
+      "wrong_model": 0,
+      "unapproved": 0,
+      "stale": 0,
+      "warm_p95_ms": 184.619
+    }
+  },
+  "selected": "lexical",
+  "quality_gate_passed": true
+}

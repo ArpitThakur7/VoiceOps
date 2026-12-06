@@ -1,0 +1,10 @@
+[
+  {"id":"dev-quiet","kind":"paraphrase","model_id":"Aster D100","question":"How do I reduce the noise while it is running?","section":"Quiet mode"},
+  {"id":"dev-finished","kind":"paraphrase","model_id":"Aster D100","question":"How can I tell if the load is done?","section":"Cycle complete light"},
+  {"id":"dev-panel","kind":"paraphrase","model_id":"Aster D200","question":"The panel seems too bright.","section":"Display brightness"},
+  {"id":"dev-code","kind":"exact","model_id":"Aster D200","question":"Please explain E24.","section":"Rinse aid reminder"},
+  {"id":"dev-weight","kind":"unsupported","model_id":"Aster D100","question":"What floor loading does installation require?"},
+  {"id":"dev-door","kind":"unsupported","model_id":"Aster D200","question":"Can I reverse the door hinges?"},
+  {"id":"dev-width","kind":"unsupported","model_id":"Aster D100","question":"How wide is the cabinet opening?"},
+  {"id":"dev-model","kind":"ambiguous","model_id":null,"question":"What can I do about an E11?"}
+]

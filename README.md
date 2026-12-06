@@ -1,6 +1,6 @@
 # VoiceOps
 
-VoiceOps is a local voice agent for appliance-service bookings. A caller can interrupt mid-reply, correct the appliance, review a visit, or ask for a person. Speech recognition, the language model, speech synthesis, and booking storage all run on the same computer.
+VoiceOps is a local voice agent for appliance troubleshooting and service bookings. It retrieves model-specific manual passages, speaks a reviewed step, and shows the source page. A caller can interrupt, correct the model, review a service visit or ask for a person. Speech recognition, retrieval, language inference, speech synthesis and storage all run on the same computer.
 
 **[Watch the 90-second demo](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1)** · [Run locally](#run-locally) · [Benchmark results](#benchmark-results)
 
@@ -28,6 +28,8 @@ cd VoiceOps
 The launcher opens [the local studio](http://127.0.0.1:8080). Wait for **System online**, select **Start conversation**, and allow microphone access. If prompted, select **Enable audio**. Choose **End session** to release the microphone. Press **Ctrl+C** in the launcher terminal to stop the servers.
 
 ### Try a demo booking
+
+To try troubleshooting first, say **“My Aster D100 dishwasher shows E24.”** During the reply, say **“Actually, my model is Aster D200.”** Open the citation beside either reply to inspect the corresponding fictional manual. [Manual support and PDF imports](docs/manual-support.md)
 
 1. Say **“Check dishwasher availability in Central.”** Then say **“Prepare the first slot.”**
 2. Review the appliance, area, time, fee, and policy. Say **“Confirm booking”** or select **Confirm demo booking** to save it. To try withholding consent instead, say **“Let me ask my flatmate first.”** The proposal closes.
