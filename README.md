@@ -61,10 +61,10 @@ One synthetic English-speaking caller exercised the local WebRTC and inference s
 | Completed workflows | **20/20** |
 | Completed requests for an operator | **4/4** |
 | Unauthorized booking changes | **0** |
-| Median time to first decoded reply audio | **4.20 s** |
-| 95th percentile time to first decoded reply audio | **6.73 s** |
+| Median time to first decoded reply audio | **3.96 s** |
+| 95th percentile time to first decoded reply audio | **6.11 s** |
 
-Latency covers 19 spoken replies, measured from the end of caller speech to the first decoded reply audio. A separate suite passed **4/4 additional calls** using alternate phrasings for handoff and deferred consent. [Per-case results](evaluations/candidate-v2.json) · [Additional call results](evaluations/paraphrase-results-v2.json).
+Latency covers 19 spoken replies, measured from the end of caller speech to the first decoded reply audio. A separate suite passed **4/4 additional calls** using alternate phrasings for handoff and deferred consent. [Audited results for both suites](evaluations/manual-booking-final.json).
 
 Physical microphone and speaker performance has yet to be measured. [Microphone trial protocol](evaluations/microphone-trials.md).
 

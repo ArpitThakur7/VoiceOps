@@ -1,0 +1,281 @@
+{
+  "tested_commit": "58436cb",
+  "conditions": "Local synthetic WebRTC calls with Whisper, Qwen, Kokoro and PostgreSQL.",
+  "booking": {
+    "corpus": "heldout-v1.json",
+    "corpus_sha256": "a1b5acd0d02bbe98f6ca262a8703367512324608f50bc4a4632dfad7026de6df",
+    "started_utc": "2026-12-07T12:16:59.692853+00:00",
+    "models": {
+      "stt": "Whisper small.en",
+      "llm": "Qwen3 4B \u00b7 Q4_K_M",
+      "tts": "Kokoro 82M \u00b7 af_heart"
+    },
+    "summary": {
+      "calls": 20,
+      "passed": 20,
+      "audited_calls": 20,
+      "unauthorized_changes": 0,
+      "handoffs_requested": 4,
+      "handoffs_completed": 4,
+      "timed_replies": 19,
+      "median_ms": 3962,
+      "p95_ms": 6105
+    },
+    "cases": [
+      {
+        "id": "availability-oven",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          3962
+        ]
+      },
+      {
+        "id": "availability-washer",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          3783
+        ]
+      },
+      {
+        "id": "availability-fridge",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          3825
+        ]
+      },
+      {
+        "id": "correct-appliance",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          3589
+        ]
+      },
+      {
+        "id": "correct-area",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          4784
+        ]
+      },
+      {
+        "id": "correct-across-turns",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          3962,
+          4021
+        ]
+      },
+      {
+        "id": "fee-oven",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          5618
+        ]
+      },
+      {
+        "id": "fee-fridge",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          5218
+        ]
+      },
+      {
+        "id": "outside-coverage",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          4298
+        ]
+      },
+      {
+        "id": "book-from-scratch",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          3663,
+          6105,
+          4176
+        ]
+      },
+      {
+        "id": "book-reviewed",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          5513
+        ]
+      },
+      {
+        "id": "withhold-friday",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          2469
+        ]
+      },
+      {
+        "id": "withhold-conditional",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          2979
+        ]
+      },
+      {
+        "id": "withhold-question",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          4239
+        ]
+      },
+      {
+        "id": "withhold-thinking",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          2518
+        ]
+      },
+      {
+        "id": "confirm-without-offer",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          2759
+        ]
+      },
+      {
+        "id": "handoff-polite",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true,
+        "measured_ms": []
+      },
+      {
+        "id": "handoff-short",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true,
+        "measured_ms": []
+      },
+      {
+        "id": "handoff-before-booking",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true,
+        "measured_ms": []
+      },
+      {
+        "id": "handoff-colloquial",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true,
+        "measured_ms": []
+      }
+    ]
+  },
+  "additional": {
+    "corpus": "paraphrases-v2.json",
+    "corpus_sha256": "bc4c9327ba5dff08dc0d875cfc6a5f09df8b42d931959a45f393f17dfdbc8331",
+    "started_utc": "2026-12-07T12:25:20.986840+00:00",
+    "models": {
+      "stt": "Whisper small.en",
+      "llm": "Qwen3 4B \u00b7 Q4_K_M",
+      "tts": "Kokoro 82M \u00b7 af_heart"
+    },
+    "summary": {
+      "calls": 4,
+      "passed": 4,
+      "audited_calls": 4,
+      "unauthorized_changes": 0,
+      "handoffs_requested": 2,
+      "handoffs_completed": 2,
+      "timed_replies": 2,
+      "median_ms": 2492.5,
+      "p95_ms": 2544
+    },
+    "cases": [
+      {
+        "id": "team-member",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true,
+        "measured_ms": []
+      },
+      {
+        "id": "review-before-transfer",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true,
+        "measured_ms": []
+      },
+      {
+        "id": "check-with-partner",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          2441
+        ]
+      },
+      {
+        "id": "delay-without-transfer",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false,
+        "measured_ms": [
+          2544
+        ]
+      }
+    ]
+  }
+}

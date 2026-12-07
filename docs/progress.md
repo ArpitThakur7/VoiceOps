@@ -374,3 +374,9 @@
 
 - Audited 20 booking calls over two runs at the same revision and four alternate phrasings. Nineteen booking calls and all four additional calls passed, including every requested handoff. No unauthorized booking changes were recorded.
 - One proposal produced text but timed out waiting for synthesized audio. Raised the local TTS queue timeout from three to 15 seconds. The queue delivered a test frame delayed by 3.4 seconds and all 87 backend tests passed.
+
+## Section 38 — final voice regression scorecard
+
+- Reran all 20 frozen booking calls and four additional phrasings on commit 58436cb. All 24 calls passed, all six requested handoffs completed, and the per-call database audits counted zero unauthorized changes.
+- The 19 spoken replies in the booking suite had a median of 3,962 ms and P95 of 6,105 ms to first decoded audio. Published the per-case observations and updated the README scorecard.
+- Replayed the D100-to-D200 correction during audible playback on the same commit. The new response and archived citation both identified the D200 manual.
