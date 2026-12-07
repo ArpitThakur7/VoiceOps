@@ -380,3 +380,9 @@
 - Reran all 20 frozen booking calls and four additional phrasings on commit 58436cb. All 24 calls passed, all six requested handoffs completed, and the per-call database audits counted zero unauthorized changes.
 - The 19 spoken replies in the booking suite had a median of 3,962 ms and P95 of 6,105 ms to first decoded audio. Published the per-case observations and updated the README scorecard.
 - Replayed the D100-to-D200 correction during audible playback on the same commit. The new response and archived citation both identified the D200 manual.
+
+## Section 39 — support cases across calls
+
+- Added case snapshots, event history and call membership in PostgreSQL. An explicit resume request restores the selected case, including the outstanding reviewed branch and the distinction between offered and attempted steps.
+- Added bounded next-action selection, symptom follow-ups and case-linked proposals. A confirmed visit keeps its technician brief across later reschedules or cancellations. Booking confirmation still uses the existing consent path.
+- Verified a two-session integration scenario from an unanswered noise question through the caller reporting a step attempt and explicitly confirming a visit. The stored brief and case timeline matched both sessions.

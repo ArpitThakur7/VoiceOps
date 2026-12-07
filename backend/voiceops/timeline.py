@@ -6,6 +6,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from voiceops.database import connect
+from voiceops.cases import record_case
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,10 @@ class TimelineStore:
 
     def append(self, session_id, events):
         with self.connect() as conn:
+            for event in events:
+                if event["event"] == "case_checkpoint":
+                    record_case(conn, session_id, event)
+            events = [event for event in events if event["event"] != "case_checkpoint"]
             with conn.cursor() as cur:
                 cur.executemany("""INSERT INTO conversation_events
                     (session_id, sequence, turn_id, elapsed_ms, event, detail)
@@ -62,10 +67,10 @@ class TimelineRecorder:
         self.task = asyncio.create_task(self._write())
 
     def send(self, event):
-        if event["event"] in ARCHIVED and not self.closing:
+        if (event["event"] in ARCHIVED or event["event"] == "case_checkpoint") and not self.closing:
             self.pending.append(event)
             self.wake.set()
-        if event["event"] != "session_ended":
+        if event["event"] not in {"session_ended", "case_checkpoint"}:
             self.deliver(event)
 
     async def _write(self):

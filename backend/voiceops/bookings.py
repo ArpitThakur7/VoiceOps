@@ -8,6 +8,7 @@ from psycopg.types.json import Jsonb
 from voiceops.database import connect
 from voiceops.migrations import phase_four, phase_five, operator_handoffs
 from voiceops.manuals import initialize_manuals
+from voiceops.cases import initialize_cases, record_case
 
 DEMO_CUSTOMER = "local-demo"
 LOCAL_ZONE = ZoneInfo("Asia/Kolkata")
@@ -74,6 +75,7 @@ class BookingStore:
             phase_five(conn)
             operator_handoffs(conn)
             initialize_manuals(conn)
+            initialize_cases(conn)
             for appliance in APPLIANCES:
                 conn.execute("""INSERT INTO services VALUES (%s,%s,%s,49900,'INR',60,%s,%s)
                                 ON CONFLICT (id) DO NOTHING""",
@@ -114,7 +116,7 @@ class BookingStore:
         with self.connect() as conn:
             conn.execute("UPDATE proposals SET state='invalid' WHERE session_id=%s AND state='pending'", (session_id,))
 
-    def propose(self, session_id, revision, slot_id, area):
+    def propose(self, session_id, revision, slot_id, area, case=None):
         with self.connect() as conn:
             row = conn.execute(f"""SELECT {DETAILS}, v.coverage FROM slots s JOIN services v ON v.id=s.service_id
                 WHERE s.id=%s AND s.starts_at > now()
@@ -124,12 +126,18 @@ class BookingStore:
             if area not in row.pop("coverage"):
                 raise BookingError("outside_coverage", "That area is outside demo coverage.")
             conn.execute("UPDATE proposals SET state='invalid' WHERE session_id=%s AND state='pending'", (session_id,))
+            if case:
+                record_case(conn, session_id, case)
             proposal = conn.execute("""INSERT INTO proposals
-                (id,session_id,revision,slot_id,area,fee_paise,expires_at,state)
-                VALUES (%s,%s,%s,%s,%s,%s,now()+interval '5 minutes','pending')
+                (id,session_id,revision,slot_id,area,fee_paise,expires_at,state,case_id,brief)
+                VALUES (%s,%s,%s,%s,%s,%s,now()+interval '5 minutes','pending',%s,%s)
                 RETURNING id AS proposal_id, revision, area, expires_at, state, kind""",
-                (uuid4(), session_id, revision, slot_id, area, row["fee_paise"])).fetchone()
-            return public({**row, **proposal})
+                (uuid4(), session_id, revision, slot_id, area, row["fee_paise"],
+                 case["case_id"] if case else None, Jsonb(case["facts"]) if case else None)).fetchone()
+            draft = public({**row, **proposal})
+            if case:
+                draft.update(case_id=case["case_id"], brief=case["facts"])
+            return draft
 
     def _booking(self, conn, booking_id):
         row = conn.execute(f"""SELECT b.id AS booking_id, b.proposal_id, b.confirmed_at, b.updated_at,
@@ -261,8 +269,9 @@ class BookingStore:
                 with conn.transaction():
                     if proposal["kind"] == "book":
                         booking_id = uuid4()
-                        conn.execute("INSERT INTO bookings (id,proposal_id,slot_id,customer_id) VALUES (%s,%s,%s,%s)",
-                                     (booking_id, proposal["id"], proposal["slot_id"], DEMO_CUSTOMER))
+                        conn.execute("""INSERT INTO bookings (id,proposal_id,slot_id,customer_id,case_id,brief)
+                                     SELECT %s,id,slot_id,%s,case_id,brief FROM proposals WHERE id=%s""",
+                                     (booking_id, DEMO_CUSTOMER, proposal["id"]))
                     else:
                         old = conn.execute("SELECT service_id FROM slots WHERE id=%s", (current["slot_id"],)).fetchone()
                         if old["service_id"] != slot["service_id"]:

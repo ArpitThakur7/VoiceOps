@@ -1,5 +1,7 @@
 """Session-scoped tool validation and explicit confirmation outside model control."""
 import asyncio
+from copy import deepcopy
+from uuid import uuid4
 from datetime import datetime
 import re
 from typing import Literal
@@ -11,6 +13,8 @@ from voiceops.bookings import BookingError, BookingStore, LOCAL_ZONE
 from voiceops.handoffs import HandoffStore, wants_operator
 from voiceops.manual_support import ManualSupport
 from voiceops.manuals import ManualLibrary
+from voiceops.cases import CaseStore
+from voiceops.facts import update_appliance
 
 
 class Lookup(BaseModel):
@@ -81,6 +85,88 @@ class BookingWorkflow:
         self.last_request = ""
         self.handoffs = HandoffStore(self.store.connect)
         self.support = ManualSupport(dialogue, self.current, manual_library or ManualLibrary(self.store.connect))
+        self.cases = CaseStore(self.store.connect)
+        self.case_id = None
+        self.case_version = 0
+        self.last_checkpoint = None
+        self.case_choices = []
+        self.label = None
+        self.support.on_offer = lambda: self.checkpoint("step offered")
+
+    def checkpoint(self, action):
+        if self.support.status == "idle":
+            return None
+        facts = deepcopy(self.support.snapshot())
+        if self.last_checkpoint and self.last_checkpoint["facts"] == facts and action not in {"call resumed", "operator requested", "visit reviewed"}:
+            return self.last_checkpoint
+        self.case_id = self.case_id or str(uuid4())
+        self.case_version += 1
+        event = dict(case_id=self.case_id, version=self.case_version, facts=facts, action=action)
+        self.last_checkpoint = event
+        self.emit("case_checkpoint", **event)
+        return event
+
+    async def case_command(self, text, response_id):
+        phrase = normalise(text)
+        if re.search(r"\b(?:start|open) (?:a )?new case\b", phrase):
+            self.support = ManualSupport(self.dialogue, self.current, self.support.library)
+            self.support.on_offer = lambda: self.checkpoint("step offered")
+            self.case_id, self.case_version, self.last_checkpoint = None, 0, None
+            self.case_choices, self.slots, self.selected_booking, self.label = [], [], None, None
+            self.mode, self.area = "book", "central"
+            self.dialogue.appliance = None
+            self.dialogue.snapshot()
+            self.publish()
+            return "What appliance and symptom should we record for the new case?"
+        resume = re.search(r"\b(?:continue|resume|reopen)\b.*\bcase\b", phrase)
+        if resume:
+            available = await database_call(self.cases.recent, update_appliance(None, text), True)
+            self.current(response_id)
+            models = await database_call(self.support.library.resolve_models, text)
+            self.current(response_id)
+            self.case_choices = [case for case in available if not models or case["model_id"] in models]
+            if not self.case_choices:
+                return "I couldn't find an open case for that appliance. What model and symptom do you have?"
+        if not self.case_choices:
+            return None
+        choices = self.case_choices
+        choice = re.fullmatch(r"(?:case |number )?(one|two|three|four|five|\d+)", phrase)
+        if len(choices) == 1 and resume:
+            selected = choices[0]
+        elif choice:
+            value = choice[1]
+            index = int(value) if value.isdigit() else ["one","two","three","four","five"].index(value)+1
+            if not 1 <= index <= len(choices):
+                return "Choose one of the listed case numbers."
+            selected = choices[index-1]
+        elif resume:
+            options = "; ".join(f"{i}, {c['model_id'] or c['appliance'] or 'unknown model'}, {c['question'][:65]}"
+                                for i,c in enumerate(choices[:5],1))
+            self.case_choices = choices[:5]
+            return f"Which open case? {options}. Say the case number."
+        else:
+            self.case_choices = []
+            return None
+        if selected["id"] == self.case_id:
+            self.case_choices = []
+            return "That case is already open. You can describe what happened or ask for the next step."
+        saved = await database_call(self.cases.read, selected["id"])
+        self.current(response_id)
+        facts = saved["facts"]
+        passage = await database_call(self.support.library.passage, facts["passage_id"]) if facts.get("passage_id") else None
+        self.current(response_id)
+        self.case_choices, self.slots, self.selected_booking, self.label = [], [], None, None
+        self.mode, self.area = "book", "central"
+        self.case_id, self.case_version = saved["id"], saved["version"]
+        self.support.restore(facts, passage)
+        self.dialogue.appliance = facts["appliance"]
+        self.dialogue.snapshot()
+        self.checkpoint("call resumed")
+        self.publish()
+        last = self.support.attempted[-1:] or self.support.offered[-1:]
+        history = (" You reported trying: " if self.support.attempted else " Last suggested: ") + last[0]["step_text"] if last else ""
+        return f"Continuing the {self.support.model_id or self.support.appliance or 'appliance'} case.{history} " + (
+            self.support.branch["prompt"] if self.support.branch else "How is the appliance behaving now?")
 
     def emit(self, event, **payload):
         self.dialogue.emit(event, **payload)
@@ -116,6 +202,8 @@ class BookingWorkflow:
             }
             if self.support.status != "idle":
                 context["support"] = self.support.snapshot()
+                self.checkpoint("operator requested")
+                context["case_id"] = self.case_id
             self.dialogue.paused = True
             self.dialogue.interrupt(reason="operator_handoff")
             self.emit("agent_paused")
@@ -260,7 +348,9 @@ class BookingWorkflow:
                         draft = await database_call(self.store.propose_change, self.session_id, self.dialogue.turn_id,
                             "reschedule", self.selected_booking["booking_id"], self.selected_booking["booking_revision"], slot["slot_id"])
                     else:
-                        draft = await database_call(self.store.propose, self.session_id, self.dialogue.turn_id, slot["slot_id"], self.area)
+                        case = self.checkpoint("visit reviewed") if self.support.appliance == slot["appliance"] else None
+                        args = (self.session_id, self.dialogue.turn_id, slot["slot_id"], self.area)
+                        draft = await database_call(self.store.propose, *args, *([case] if case else []))
                     # If a cancelled DB thread finishes late its draft remains unconfirmable:
                     # only the current in-memory capability can reach the confirmation endpoint.
                     self.current(response_id)

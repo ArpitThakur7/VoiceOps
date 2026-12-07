@@ -18,7 +18,7 @@ ISSUE = re.compile(
     r"\b(?:e[- ]?\d+|e (?:two|twenty|ninety)|manual|troubleshoot\w*|error|code|fault|"
     r"blinks?|blink\w+|flashes|flashing|lights?|indicator|display|screen|icon|symbols?|buttons?|"
     r"padlock|lock(?:ed)?|reminder|timer|chime|beeps?|clock|delay(?:ed)?|brightness|"
-    r"leak\w*|broken|repair|fix|stuck|won.t (?:start|run|drain)|how (?:do|can|should) i)\b", re.I)
+    r"noise|noisy|loud|sound|leak\w*|broken|repair|fix|stuck|won.t (?:start|run|drain)|how (?:do|can|should) i)\b", re.I)
 CORRECTION = re.compile(r"\b(?:actually|correction|i (?:meant|mean)|model (?:number )?is|instead)\b", re.I)
 BRAND = re.compile(r"\b(?:it(?:'s| is)|mine is|i (?:have|own)|the label says) (?:an? )?\w+\s+"
                    r"(?:dishwasher|washing machine|refrigerator|microwave|oven|dryer)\b|\bbrand\b", re.I)
@@ -53,12 +53,23 @@ class ManualSupport:
         self.active_step = None
         self.offered, self.attempted, self.skipped, self.resolved = [], [], [], []
         self.previous_cases = []
+        self.branch = None
+        self.on_offer = lambda: None
 
     def snapshot(self):
         return {"status": self.status, "model_id": self.model_id, "question": self.question,
                 "sources": list(self.offered[-1:]), "offered": list(self.offered),
                 "attempted": list(self.attempted), "skipped": list(self.skipped), "resolved": list(self.resolved),
-                "previous_cases": list(self.previous_cases)}
+                "previous_cases": list(self.previous_cases), "appliance": self.appliance,
+                "active_step": self.active_step, "branch": self.branch,
+                "passage_id": self.procedure["passage_id"] if self.procedure else None}
+
+    def restore(self, facts, procedure):
+        for name in ("model_id", "question", "status", "appliance", "active_step", "branch"):
+            setattr(self, name, facts.get(name))
+        for name in ("offered", "attempted", "skipped", "resolved", "previous_cases"):
+            setattr(self, name, list(facts.get(name, [])))
+        self.procedure = procedure
 
     def reset_case(self, model_id, question):
         if self.offered:
@@ -66,6 +77,7 @@ class ManualSupport:
             previous.pop("previous_cases")
             self.previous_cases.append(previous)
         self.model_id, self.question, self.status = model_id, question, "searching"
+        self.branch = None
         self.active_step = self.procedure = None
         self.offered, self.attempted, self.skipped, self.resolved = [], [], [], []
 
@@ -96,6 +108,7 @@ class ManualSupport:
             self.procedure, self.active_step, self.status = passage, source, "awaiting_outcome"
             if source not in self.offered:
                 self.offered.append(source)
+            self.on_offer()
 
         self.dialogue.attach_sources(response_id, [source], displayed)
         return f"For {source['model_id']}, page {source['page']}. {source['step_text']} Did that help?"
@@ -139,6 +152,8 @@ class ManualSupport:
         explicit_model = bool(MODEL.search(text) or CORRECTION.search(text) or BRAND.search(text)
                               or (appliance and self.appliance and appliance != self.appliance))
         if self.active_step and not explicit_model:
+            if phrase in {"the code is still there", "it still shows the code", "it is still there", "the code is still showing"}:
+                return "Did you try the step from the manual, or would you like me to repeat it?"
             if REPEAT.search(text):
                 step = {"id": self.active_step["step_id"], "text": self.active_step["step_text"]}
                 return await self.continue_procedure(response_id, step)
@@ -150,6 +165,22 @@ class ManualSupport:
 
         # Keep the issue before the first await so a model correction can retrieve it
         # even if it interrupts an in-flight lookup. Later mutations require ownership.
+        if self.branch and not explicit_model and not extract_code(text):
+            choices = self.branch["choices"]
+            picked = [c for c in choices if any(re.search(r"\b" + re.escape(a) + r"\b", phrase)
+                      for a in c["aliases"])]
+            if len(picked) != 1:
+                return self.branch["prompt"]
+            selection = picked[0]
+            self.branch = None
+            self.status = "searching"
+            if selection["passage_id"]:
+                rows = await self.read(self.library.active_passages, response_id, self.model_id)
+                passage = next((p for p in rows if p["passage_id"] == selection["passage_id"]), None)
+                if passage:
+                    return self.offer(response_id, passage, passage["steps"][0])
+            self.status = "unsupported"
+            return "I don't have a current reviewed step for that answer. Would you like an operator or a service visit?"
         if not active:
             self.reset_case(None, text if has_issue or (appliance and not explicit_model) else "")
         old_question = self.question
@@ -165,6 +196,8 @@ class ManualSupport:
             self.reset_case(selected, old_question)
         if appliance:
             self.appliance = appliance
+        elif selected in {"Aster D100", "Aster D200"}:
+            self.appliance = "dishwasher"
         if has_issue or (self.model_id and not model_signal and not self.question):
             if self.question != text and self.procedure:
                 self.reset_case(self.model_id, text)
@@ -175,6 +208,8 @@ class ManualSupport:
         if not self.question:
             self.status = "identifying"
             return f"What error code or symptom do you see on your {self.model_id}?"
+        if self.branch and not has_issue:
+            return self.branch["prompt"]
         if self.active_step:
             return "Did the step help? You can also ask me to repeat it or skip it."
         if self.status == "awaiting_next" and self.procedure:
@@ -185,6 +220,29 @@ class ManualSupport:
             return "I don't have a reviewed step for that issue. You can ask for an operator or describe a new symptom."
 
         self.status = "searching"
+        self.branch = None
+        if (self.model_id == "Aster D100" and re.search(r"\b(display|screen)\b", self.question, re.I)
+                and re.search(r"\b(strange|odd|wrong|unusual)\b", self.question, re.I)
+                and not extract_code(self.question)):
+            rows = await self.read(self.library.active_passages, response_id, self.model_id)
+            clock = next((p for p in rows if p["section"] == "Delay start" and p["error_code"] == "E24"), None)
+            if clock:
+                self.status = "clarifying"
+                self.branch = {"prompt": "Is the display blank, or do you see E24 beside the clock icon?",
+                               "choices": [{"aliases": ["blank","first"], "passage_id": None},
+                                           {"aliases": ["clock","second","timer"], "passage_id": clock["passage_id"]}]}
+                return self.branch["prompt"]
+        if (self.model_id in {"Aster D100", "Aster D200"} and re.search(r"\b(noise|noisy|sound|loud)\b", self.question, re.I)
+                and not re.search(r"\b(buttons?|beep\w*|chime|during|washing|running)\b", self.question, re.I)
+                and not extract_code(self.question)):
+            rows = await self.read(self.library.active_passages, response_id, self.model_id)
+            quiet = next((p for p in rows if p["section"] == "Quiet mode"), None)
+            if quiet:
+                self.status = "clarifying"
+                self.branch = {"prompt": "Do you hear it when pressing a button, or during the wash cycle?",
+                               "choices": [{"aliases": ["button","buttons","pressing","beep","beeps","first"], "passage_id": quiet["passage_id"]},
+                                           {"aliases": ["washing","running","during","wash","cycle","second"], "passage_id": None}]}
+                return self.branch["prompt"]
         self.dialogue.emit("tool_started", name="search_manual", source="voice", response_id=response_id)
         result = await self.read(self.library.search_manual, response_id, self.model_id, self.question)
         self.dialogue.emit("tool_finished", name="search_manual", outcome=result["status"], response_id=response_id)
@@ -192,6 +250,13 @@ class ManualSupport:
         if result["status"] != "found" or not passages:
             self.status = "unsupported"
             return f"I couldn't verify a reviewed step for that issue in the {self.model_id} manual. You can ask for an operator."
+        if len(passages) > 1 and not extract_code(self.question):
+            choices = [{"aliases": [p["section"].lower(), ordinal, str(i)], "passage_id": p["passage_id"]}
+                       for i, (p, ordinal) in enumerate(zip(passages, ("first","second","third")), 1)]
+            options = "; ".join(f"{i}, {p['section']}" for i,p in enumerate(passages[:3], 1))
+            self.status = "clarifying"
+            self.branch = {"prompt": f"Which description fits? {options}. Say first, second, or the section name.", "choices": choices}
+            return self.branch["prompt"]
         candidates = [source_card(p, p["steps"][0]) for p in passages]
         choice = await choose(self.question, candidates)
         self.current(response_id)
