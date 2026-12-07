@@ -4,6 +4,7 @@ import { emptySession, reduceSession } from "./session";
 import { BookingPanel } from "./BookingPanel";
 import { ReplayPanel } from "./ReplayPanel";
 import { ManualSources } from "./ManualSources";
+import { CasePanel, LabelPhoto } from "./CasePanel";
 import { HandoffRoom, OperatorQueue } from "./OperatorPanel";
 
 import { VoiceVisual } from "./VoiceVisual";
@@ -274,6 +275,7 @@ export function App() {
                 </button>
               )}
             </div>
+            {active && phase !== "connecting" && !paused && connection.current && <LabelPhoto connection={connection.current}/>}
             {active && phase !== "connecting" && !session.booking?.handoff && <div className="handoff-request">
               <label>Question for the operator (optional)<input className="operator-input" value={handoffQuestion}
                 maxLength={1000} onChange={e => setHandoffQuestion(e.target.value)} /></label>
@@ -356,6 +358,7 @@ export function App() {
         {callerTicket && <section className="booking-panel"><h2>Your operator conversation</h2>
           <HandoffRoom key={callerTicket} id={callerTicket} role="caller" /></section>}
         <OperatorQueue />
+        <CasePanel connection={active && !paused && phase !== "connecting" ? connection.current : null}/>
         <ReplayPanel />
         <details className="activity">
           <summary>

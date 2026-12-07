@@ -147,11 +147,16 @@ class BookingWorkflow:
         else:
             self.case_choices = []
             return None
-        if selected["id"] == self.case_id:
+        return await self.resume_case(selected["id"], response_id)
+
+    async def resume_case(self, case_id, response_id):
+        if case_id == self.case_id:
             self.case_choices = []
             return "That case is already open. You can describe what happened or ask for the next step."
-        saved = await database_call(self.cases.read, selected["id"])
+        saved = await database_call(self.cases.read, case_id)
         self.current(response_id)
+        if not saved or saved["facts"]["status"] in {"closed","resolved"}:
+            raise BookingError("case_unavailable", "Choose an open support case.")
         facts = saved["facts"]
         passage = await database_call(self.support.library.passage, facts["passage_id"]) if facts.get("passage_id") else None
         self.current(response_id)

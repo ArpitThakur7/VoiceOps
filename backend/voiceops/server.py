@@ -22,6 +22,10 @@ from voiceops.dialogue import Dialogue
 from voiceops.recovery import RecoveryWorker
 from voiceops.timeline import TimelineStore, TimelineRecorder
 from voiceops.handoffs import HandoffStore
+from voiceops.cases import CaseStore
+from voiceops.label_photo import read_label
+from voiceops.manuals import extract_code
+from subprocess import TimeoutExpired
 
 logger = logging.getLogger(__name__)
 # Pipecat's debug logs include transcripts and prompts; keep them off by default.
@@ -253,6 +257,57 @@ async def replay(session_id: str):
 @app.get("/api/bookings")
 async def bookings():
     return {"bookings": await database_call(BookingStore().recent), "demo": True}
+
+
+@app.get("/api/cases")
+async def list_cases():
+    return {"cases": await database_call(CaseStore(database.connect).recent)}
+
+
+@app.get("/api/cases/{case_id}")
+async def case_detail(case_id: uuid.UUID):
+    case = await database_call(CaseStore(database.connect).read, case_id)
+    if case is None:
+        raise HTTPException(404, "Case not found.")
+    return case
+
+
+@app.post("/api/sessions/{session_id}/label")
+async def label_photo(session_id: str, request: Request):
+    flow = session_workflow(session_id)
+    if flow.dialogue.paused:
+        raise HTTPException(409, "The operator has taken over this call.")
+    flow.label = None
+    epoch = flow.dialogue.speech_epoch
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > 5 * 1024 * 1024:
+            raise HTTPException(413, "Choose a photo smaller than 5 MB.")
+        data.extend(chunk)
+    try:
+        text = await asyncio.to_thread(read_label, data)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    except (RuntimeError, OSError, TimeoutExpired) as err:
+        raise HTTPException(503, "Local OCR could not read the photo. You can say the model number.") from err
+    models = await database_call(flow.support.library.resolve_models, text)
+    if len(models) != 1:
+        raise HTTPException(422, "No single supported model was readable. Try a closer label photo or say the model.")
+    if session_workflow(session_id) is not flow or flow.dialogue.paused or flow.dialogue.speech_epoch != epoch:
+        raise HTTPException(409, "The call changed while reading the photo. Select the photo again.")
+    flow.label = {"model_id": models[0], "error_code": extract_code(text)}
+    return flow.label
+
+
+@app.post("/api/sessions/{session_id}/cases/{case_id}/resume")
+async def resume_selected_case(session_id: str, case_id: uuid.UUID):
+    flow = session_workflow(session_id)
+    async with flow.lock:
+        response = flow.dialogue.response
+        if flow.pending or not response or not response.generation_finished or flow.dialogue.user_speaking or flow.dialogue.bot_speaking:
+            raise HTTPException(409, "Finish the current turn and close any pending proposal before switching cases.")
+        flow.current(response.id)
+        return {"message": await flow.resume_case(str(case_id), response.id)}
 
 
 @app.post("/api/sessions/{session_id}/handoff")

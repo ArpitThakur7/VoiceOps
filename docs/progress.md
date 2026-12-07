@@ -386,3 +386,9 @@
 - Added case snapshots, event history and call membership in PostgreSQL. An explicit resume request restores the selected case, including the outstanding reviewed branch and the distinction between offered and attempted steps.
 - Added bounded next-action selection, symptom follow-ups and case-linked proposals. A confirmed visit keeps its technician brief across later reschedules or cancellations. Booking confirmation still uses the existing consent path.
 - Verified a two-session integration scenario from an unanswered noise question through the caller reporting a step attempt and explicitly confirming a visit. The stored brief and case timeline matched both sessions.
+
+## Section 40 — case workspace and local label photos
+
+- Added a case selector, cross-call event timeline, proposal brief and confirmed-visit brief to the studio. Callers can select an open case by voice or from the case workspace.
+- Added opt-in JPEG and PNG reading through Windows OCR. A recognized model and optional error code are staged until the caller says “Use that label.” Source images stay in memory.
+- Read a generated sample label as “Aster D100 E24” with the installed Windows OCR engine. The production studio build and nine frontend tests passed. The backend suite passed 88 tests, including the two-call case workflow; reran the continuity test after wiring screen selection. Physical voice and camera trials remain for later.

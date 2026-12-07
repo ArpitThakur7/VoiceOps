@@ -87,6 +87,10 @@ export function BookingPanel({ booking, appliance, connection, active, speechPen
       </div>
       <div className="proposal-card" aria-live="polite">
         {proposal ? <>
+          {proposal.brief && <details><summary>Case details for the technician</summary>
+            <p>{proposal.brief.model_id} · {proposal.brief.question}</p>
+            <p>Reported tried: {proposal.brief.attempted.map(item=>item.step_text).join(" ") || "None recorded"}</p>
+          </details>}
           <span className="eyebrow">{proposal.kind === "cancel" ? "REVIEW CANCELLATION" : proposal.kind === "reschedule" ? "REVIEW RESCHEDULE" : "REVIEW BEFORE SAVING"}</span><h3>{proposal.service}</h3>
           <dl><div><dt>Appointment</dt><dd>{when(proposal)}</dd></div><div><dt>Area</dt><dd>{proposal.area}</dd></div>
             {proposal.kind === "reschedule" && proposal.previous_starts_at && <div><dt>Original time</dt><dd>{when({ ...proposal, starts_at: proposal.previous_starts_at })}</dd></div>}

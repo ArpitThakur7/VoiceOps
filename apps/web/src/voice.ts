@@ -11,6 +11,8 @@ export type Slot = {
   policy: string;
 };
 export type Proposal = Slot & {
+  case_id?: string;
+  brief?: ManualSupportSummary;
   proposal_id: string;
   revision: number;
   expires_at: string;
@@ -328,6 +330,24 @@ export class VoiceConnection {
     await this.syncBooking().catch(() => {});
     if (!response.ok) throw new Error(result.detail ?? "The booking action failed.");
     return result;
+  }
+
+  async readLabel(file: File): Promise<{ model_id: string; error_code: string | null }> {
+    if (this.closed || !this.sessionId) throw new Error("Start a conversation first.");
+    const response = await fetch(`/api/sessions/${this.sessionId}/label`, {
+      method: "POST", body: file, signal: AbortSignal.timeout(30000),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Could not read the label.");
+    return result;
+  }
+
+  async resumeCase(id: string): Promise<string> {
+    if (this.closed || !this.sessionId) throw new Error("Start a conversation first.");
+    const response = await fetch(`/api/sessions/${this.sessionId}/cases/${encodeURIComponent(id)}/resume`, {method:"POST"});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Could not resume this case.");
+    return result.message;
   }
 
   async close() {
