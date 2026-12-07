@@ -1,0 +1,71 @@
+{
+  "model_id": "Aster D100",
+  "revision": "1.1",
+  "passages": [
+    {
+      "page": 2,
+      "section": "Delay start",
+      "error_code": "E24",
+      "text": "E24 indicates a delayed start. A clock icon appears while the dishwasher waits for its scheduled start time. E24 means delay start is enabled. Read the delay time beside the clock icon. Press Delay until the display shows zero hours.",
+      "steps": [
+        "E24 means delay start is enabled. Read the delay time beside the clock icon.",
+        "Press Delay until the display shows zero hours."
+      ]
+    },
+    {
+      "page": 3,
+      "section": "Control lock",
+      "error_code": "E11",
+      "text": "E11 indicates that the control lock is active. The keypad ignores taps and a padlock symbol appears. Look for the padlock symbol beside the buttons. Hold the Lock button for three seconds, then release it.",
+      "steps": [
+        "Look for the padlock symbol beside the buttons.",
+        "Hold the Lock button for three seconds, then release it."
+      ]
+    },
+    {
+      "page": 4,
+      "section": "Quiet mode",
+      "error_code": null,
+      "text": "Quiet mode lowers the volume of button beeps and the end-of-cycle chime. Use it when the dishwasher beeps too loudly. Press Sound and choose Quiet.",
+      "steps": [
+        "Press Sound and choose Quiet."
+      ]
+    },
+    {
+      "page": 5,
+      "section": "Cycle complete light",
+      "error_code": null,
+      "text": "A steady green indicator means the wash cycle is finished. The cycle complete light stays on until acknowledged. Press Acknowledge to clear the green indicator.",
+      "steps": [
+        "Press Acknowledge to clear the green indicator."
+      ]
+    },
+    {
+      "page": 6,
+      "section": "Display brightness",
+      "error_code": null,
+      "text": "Adjust display brightness if the panel looks dim or the screen is hard to read. Press Display and select a brighter level.",
+      "steps": [
+        "Press Display and select a brighter level."
+      ]
+    },
+    {
+      "page": 7,
+      "section": "Blank display",
+      "error_code": null,
+      "text": "A blank screen can indicate that the display is asleep. Tap Display once and check whether the panel lights up.",
+      "steps": [
+        "Tap Display once and check whether the panel lights up."
+      ]
+    },
+    {
+      "page": 8,
+      "section": "Clock icon",
+      "error_code": null,
+      "text": "A clock symbol can appear before a scheduled start. Read the time next to the clock and check whether an error code is visible.",
+      "steps": [
+        "Read the time next to the clock and check whether an error code is visible."
+      ]
+    }
+  ]
+}

@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 
 from voiceops.database import connect
 from voiceops.migrations import phase_four, phase_five, operator_handoffs
-from voiceops.manuals import initialize_manuals
+from voiceops.manuals import initialize_manuals, upgrade_demo_display_manual
 from voiceops.cases import initialize_cases, record_case
 
 DEMO_CUSTOMER = "local-demo"
@@ -76,6 +76,7 @@ class BookingStore:
             operator_handoffs(conn)
             initialize_manuals(conn)
             initialize_cases(conn)
+            upgrade_demo_display_manual(conn)
             for appliance in APPLIANCES:
                 conn.execute("""INSERT INTO services VALUES (%s,%s,%s,49900,'INR',60,%s,%s)
                                 ON CONFLICT (id) DO NOTHING""",

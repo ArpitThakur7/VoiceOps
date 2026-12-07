@@ -220,6 +220,25 @@ def initialize_manuals(conn):
     conn.execute("INSERT INTO schema_migrations(version) VALUES (7)")
 
 
+def upgrade_demo_display_manual(conn):
+    if conn.execute("SELECT 1 FROM schema_migrations WHERE version=9").fetchone():
+        return
+    model = "Aster D100"
+    model_key = key(model)
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 7))", (model_key,))
+    active = conn.execute("""SELECT revision,sha256 FROM manual_revisions
+        WHERE model_key=%s AND state='active'""", (model_key,)).fetchone()
+    original = sha256((DEMO_MANUALS / "aster-d100.pdf").read_bytes()).hexdigest()
+    existing = conn.execute("SELECT 1 FROM manual_revisions WHERE model_key=%s AND revision='1.1'",
+                            (model_key,)).fetchone()
+    if active and active["revision"] == "1.0" and active["sha256"] == original and not existing:
+        manifest = DEMO_MANUALS / "revisions/aster-d100-1.1.json"
+        spec = json.loads(manifest.read_text(encoding="utf-8"))
+        _stage(conn, model, spec["revision"], manifest.with_suffix(".pdf").read_bytes())
+        _approve(conn, model, spec["revision"], spec["passages"])
+    conn.execute("INSERT INTO schema_migrations(version) VALUES (9)")
+
+
 class ManualLibrary:
     def __init__(self, connect=connect):
         self.connect = connect

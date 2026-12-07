@@ -10,6 +10,25 @@ async def first_candidate(question, candidates):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("observation", "section"), [
+    ("The display is blank", "Blank display"), ("It shows a clock", "Clock icon"),
+])
+async def test_display_observation_selects_its_reviewed_passage(store, observation, section):
+    flow = BookingWorkflow("display-call", Dialogue(lambda event: None), store)
+    question = "The display on my Aster D100 dishwasher looks unusual"
+    rid = flow.dialogue.begin_response(question)
+    prompt = await flow.support.reply(question, rid, first_candidate, flow.request_handoff)
+    assert "blank" in prompt and "clock" in prompt
+    rid = flow.dialogue.begin_response(observation)
+    reply = await flow.support.reply(observation, rid, first_candidate, flow.request_handoff)
+    flow.dialogue.token(rid, reply)
+    source = flow.support.active_step
+    passage = flow.support.library.passage(source["passage_id"])
+    assert source["section"] == section and source["revision"] == "1.1"
+    assert source["step_text"] in reply and source["step_text"] in passage["text"]
+
+
+@pytest.mark.asyncio
 async def test_appliance_mention_in_a_scheduling_question_stays_with_booking(store):
     dialogue = Dialogue(lambda event: None)
     flow = BookingWorkflow("scheduling-call", dialogue, store)

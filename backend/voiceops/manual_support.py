@@ -231,12 +231,12 @@ class ManualSupport:
                 and re.search(r"\b(strange|odd|wrong|unusual)\b", self.question, re.I)
                 and not extract_code(self.question)):
             rows = await self.read(self.library.active_passages, response_id, self.model_id)
-            clock = next((p for p in rows if p["section"] == "Delay start" and p["error_code"] == "E24"), None)
-            if clock:
+            display = {p["section"]: p["passage_id"] for p in rows}
+            if "Blank display" in display and "Clock icon" in display:
                 self.status = "clarifying"
-                self.branch = {"prompt": "Is the display blank, or do you see E24 beside the clock icon?",
-                               "choices": [{"aliases": ["blank","first"], "passage_id": None},
-                                           {"aliases": ["clock","second","timer"], "passage_id": clock["passage_id"]}]}
+                self.branch = {"prompt": "Is the display blank, or does it show a clock icon?",
+                               "choices": [{"aliases": ["blank", "first"], "passage_id": display["Blank display"]},
+                                           {"aliases": ["clock", "second", "timer"], "passage_id": display["Clock icon"]}]}
                 return self.branch["prompt"]
         if (self.model_id in {"Aster D100", "Aster D200"} and re.search(r"\b(noise|noisy|sound|loud)\b", self.question, re.I)
                 and not re.search(r"\b(buttons?|beep\w*|chime|during|washing|running)\b", self.question, re.I)

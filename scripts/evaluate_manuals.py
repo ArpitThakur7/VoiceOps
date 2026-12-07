@@ -58,7 +58,7 @@ def score(case, result, approved):
     sources = result["sources"]
     expected = {"ambiguous": "clarify", "unsupported": "unsupported"}.get(case["kind"], "found")
     model = case["model_id"]
-    revision = case.get("revision", "1.0")
+    revision = case.get("revision", "1.1" if model == "Aster D100" else "1.0")
     wrong_model = any(source["model_id"] != model for source in sources)
     stale = any(source["revision"] != revision for source in sources)
     unapproved = any(approved.get(s["passage_id"]) != s for s in sources)
@@ -128,7 +128,7 @@ def tune(hybrid, cases, approved):
 def publish_revision(library):
     from build_demo_manuals import render_pdf
     model = "Aster D100"
-    source = json.loads((ROOT / "demo_manuals/aster-d100.json").read_text(encoding="utf-8"))
+    source = json.loads((ROOT / "demo_manuals/revisions/aster-d100-1.1.json").read_text(encoding="utf-8"))
     passages = source["passages"]
     old = next(s for s in library.active_passages(model) if s["error_code"] == "E24")
     revised = next(p for p in passages if p.get("error_code") == "E24")

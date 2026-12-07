@@ -1,4 +1,4 @@
-"""Rebuild the two project-authored fixture PDFs without a PDF writing dependency."""
+"""Rebuild project-authored fixture PDFs without a PDF writing dependency."""
 import json
 from pathlib import Path
 import textwrap
@@ -47,6 +47,6 @@ def render_pdf(model_id, revision, passages):
 
 
 if __name__ == "__main__":
-    for manifest in sorted((ROOT / "demo_manuals").glob("*.json")):
+    for manifest in sorted((ROOT / "demo_manuals").rglob("*.json")):
         spec = json.loads(manifest.read_text(encoding="utf-8"))
         manifest.with_suffix(".pdf").write_bytes(render_pdf(**spec))

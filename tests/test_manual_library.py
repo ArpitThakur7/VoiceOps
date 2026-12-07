@@ -22,7 +22,8 @@ def test_approval_is_idempotent_and_preserves_the_original_citation(store):
     fresh = library.search_manual(model, "E24")["sources"][0]
     assert fresh["revision"] == "second review" and fresh["passage_id"] != original["passage_id"]
     assert library.passage(original["passage_id"]) == original
-    assert library.pdf(original["passage_id"]) == pdf
+    assert library.pdf(original["passage_id"]) == (DEMO_MANUALS / "revisions/aster-d100-1.1.pdf").read_bytes()
+    assert library.pdf(fresh["passage_id"]) == pdf
 
 
 def test_shared_code_requires_one_known_model(store):

@@ -398,3 +398,9 @@
 - A caller can resume a dishwasher case and report that the code persists in one utterance. The agent offers the next cited step when the caller previously reported trying the current one. Otherwise it asks whether the caller tried it.
 - A resumed case announces the time of its most recent active visit. The case timeline distinguishes reported attempts from offers.
 - Three PostgreSQL integration tests passed, covering both versions of the two-call E24 scenario and a linked visit carried into a later call.
+
+## Section 42 — reviewed display branches
+
+- Aster D100 demo manual 1.1 adds a blank-screen check on page 7 and a clock-icon check on page 8. The agent asks what the caller sees and cites the matching passage. Seeing a clock alone does not establish a fault code.
+- The migration archives the bundled 1.0 revision and keeps its PDFs available for historical citations. Installations with a custom active revision or an existing 1.1 keep their manual selection.
+- All ten focused case and manual tests passed. Lexical retrieval passed 39 of the 40 frozen questions, with one missed paraphrase and zero wrong-model, stale or unapproved sources.
