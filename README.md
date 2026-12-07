@@ -29,9 +29,9 @@ The launcher opens [the local studio](http://127.0.0.1:8080). Wait for **System 
 
 ### Try manual support
 
-**Continue across calls.** Say “My Aster D100 dishwasher makes a noise.” End the call after the follow-up question. In a new call, say “Continue my dishwasher case,” then “When pressing the buttons.” Report whether you tried the reviewed step. Say “Book someone” to check available visits. Review a slot and explicitly confirm it to attach the troubleshooting brief to the visit. Open **Support cases** to see the case timeline and confirmed visits.
+**Continue across calls.** In the first call, say “My Aster D100 dishwasher shows E24.” After the agent reads the clock check, say “I tried it” and end the call. In a new call, say “Continue my dishwasher case. The code is still there.” The agent recalls the attempt and offers the next step from page 2. Say “Book someone,” review the time and fee, then say “Confirm booking.” Open **Support cases** to see both calls and the technician’s brief.
 
-**Read an appliance label.** During a call, select a JPEG or PNG under **Read a label photo on this PC**. Windows OCR runs locally. Check the recognized model and error code before saying “Use that label.” Photo bytes are processed in memory. Case history belongs to the single local demo identity.
+**Read a label or control panel.** During a call, choose a JPEG or PNG of the model label or a close crop of one display code. Check the local OCR reading, then say “Use that photo.” If only a code is visible, the agent uses the model already identified in the case or asks for it. Photos are processed in memory. Case history belongs to the single local demo identity.
 
 To try troubleshooting first, say **“My Aster D100 dishwasher shows E24.”** During the reply, say **“Actually, my model is Aster D200.”** Open the citation beside either reply to inspect the corresponding fictional manual. [Manual support and PDF imports](docs/manual-support.md)
 

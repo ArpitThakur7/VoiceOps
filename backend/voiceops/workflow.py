@@ -95,6 +95,7 @@ class BookingWorkflow:
         self.case_choices = []
         self.resume_still_present = False
         self.label = None
+        self.label_upload = None
         self.support.on_offer = lambda: self.checkpoint("step offered")
 
     def checkpoint(self, action):
@@ -117,6 +118,7 @@ class BookingWorkflow:
             self.support.on_offer = lambda: self.checkpoint("step offered")
             self.case_id, self.case_version, self.last_checkpoint = None, 0, None
             self.case_choices, self.slots, self.selected_booking, self.label = [], [], None, None
+            self.label_upload = None
             self.mode, self.area = "book", "central"
             self.dialogue.appliance = None
             self.dialogue.snapshot()
@@ -168,6 +170,7 @@ class BookingWorkflow:
         passage = await database_call(self.support.library.passage, facts["passage_id"]) if facts.get("passage_id") else None
         self.current(response_id)
         self.case_choices, self.slots, self.selected_booking, self.label = [], [], None, None
+        self.label_upload = None
         self.mode, self.area = "book", "central"
         self.case_id, self.case_version = saved["id"], saved["version"]
         self.support.restore(facts, passage)

@@ -404,3 +404,9 @@
 - Aster D100 demo manual 1.1 adds a blank-screen check on page 7 and a clock-icon check on page 8. The agent asks what the caller sees and cites the matching passage. Seeing a clock alone does not establish a fault code.
 - The migration archives the bundled 1.0 revision and keeps its PDFs available for historical citations. Installations with a custom active revision or an existing 1.1 keep their manual selection.
 - All ten focused case and manual tests passed. Lexical retrieval passed 39 of the 40 frozen questions, with one missed paraphrase and zero wrong-model, stale or unapproved sources.
+
+## Section 43 — control-panel photos
+
+- Windows OCR accepts a close crop of a single display code as well as a model label. The caller sees the reading and confirms it by voice. A code-only reading still requires an identified model before retrieval. Competing readings prompt a new photo.
+- Verified native OCR on a generated E24 image. The API and voice workflow test confirms an unknown model stays unassigned until supplied, then retrieves the D200 passage and can find a visit. The test also checks that a slot search creates no booking.
+- The backend suite passed 93 tests. After connecting the case appliance to the spoken booking path, all 22 booking-workflow and case tests passed again. Nine frontend tests and the production build passed. Physical microphone and camera trials are deferred.

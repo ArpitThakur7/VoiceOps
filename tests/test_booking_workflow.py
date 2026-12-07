@@ -9,6 +9,7 @@ from pipecat.processors.aggregators.llm_context import LLMContext
 
 from voiceops.bookings import BookingError
 from voiceops.booking_agent import BookingLLM
+from voiceops import server
 from voiceops.dialogue import Dialogue
 from voiceops.response_guards import _response_scope
 from voiceops.workflow import BookingWorkflow
@@ -134,6 +135,47 @@ async def test_interrupted_lookup_cannot_publish_late_results(workflow, monkeypa
     with pytest.raises(BookingError, match="interrupted"):
         await task
     assert workflow.slots == []
+
+
+@pytest.mark.asyncio
+async def test_control_panel_code_needs_consent_and_an_exact_model(workflow, monkeypatch):
+    workflow.dialogue.appliance = None
+    monkeypatch.setattr(server, "session_workflow", lambda _: workflow)
+    readings = iter(["Aster D100 or Aster D200", "Aster D100 E24 E11", "Unknown D700 E24", "E24"])
+    monkeypatch.setattr(server, "read_label", lambda _: next(readings))
+    with TestClient(server.app) as client:
+        for _ in range(3):
+            assert client.post("/api/sessions/photo/label", content=b"fixture").status_code == 422
+            assert workflow.label is None
+        result = client.post("/api/sessions/photo/label", content=b"fixture")
+    assert result.json() == {"model_id": None, "error_code": "E24"}
+    assert workflow.case_id is None and workflow.support.status == "idle"
+    service = BookingLLM(workflow.dialogue, workflow, api_key="local")
+    spoken = []
+
+    async def capture(frame):
+        spoken.append(frame.text)
+        workflow.dialogue.token(workflow.dialogue.response.id, frame.text)
+
+    async def choose(question, candidates):
+        return candidates[0]["step_id"]
+
+    monkeypatch.setattr(service, "push_frame", capture)
+    monkeypatch.setattr(service, "_choose_manual_step", choose)
+    try:
+        for text in ("Use that photo", "My model is Aster D200", "That didn't work. Book someone."):
+            token = _response_scope.set(workflow.dialogue.begin_response(text))
+            try:
+                await service._process_context(LLMContext([]))
+            finally:
+                _response_scope.reset(token)
+    finally:
+        await service._client.close()
+    assert "exact model" in spoken[0]
+    assert workflow.label is None and workflow.support.active_step["section"] == "Rinse aid reminder"
+    assert workflow.dialogue.appliance == "dishwasher" and workflow.slots
+    assert workflow.support.attempted == [workflow.support.active_step]
+    assert workflow.store.recent() == []
 
 
 @pytest.mark.asyncio

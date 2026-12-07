@@ -10,16 +10,17 @@ type CaseDetail = { id: string; facts: ManualSupportSummary;
 export function LabelPhoto({connection}: {connection: VoiceConnection}) {
   const [notice,setNotice] = useState("");
   const [busy,setBusy] = useState(false);
-  return <div className="handoff-request"><label>Read a label photo on this PC
+  return <div className="handoff-request"><label>Read a label or control-panel photo on this PC
     <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={async event => {
       const file = event.target.files?.[0];
       event.target.value = "";
       if (!file) return;
       if (file.size > 5*1024*1024) { setNotice("Choose a JPEG or PNG smaller than 5 MB."); return; }
-      setBusy(true); setNotice("Reading the label…");
+      setBusy(true); setNotice("Reading the photo…");
       try {
         const label = await connection.readLabel(file);
-        setNotice(`Read ${label.model_id}${label.error_code ? " · "+label.error_code : ""}. If correct, say “Use that label.”`);
+        const reading = [label.model_id, label.error_code].filter(Boolean).join(" · ");
+        setNotice(`Read ${reading}. If correct, say “Use that photo.”`);
       } catch (error) {setNotice(error instanceof Error ? error.message : "Could not read the label.");}
       finally {setBusy(false);}
     }}/></label><p role="status">{notice}</p></div>;

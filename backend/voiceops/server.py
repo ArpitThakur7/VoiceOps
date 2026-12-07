@@ -23,8 +23,7 @@ from voiceops.recovery import RecoveryWorker
 from voiceops.timeline import TimelineStore, TimelineRecorder
 from voiceops.handoffs import HandoffStore
 from voiceops.cases import CaseStore
-from voiceops.label_photo import read_label
-from voiceops.manuals import extract_code
+from voiceops.label_photo import label_candidate, read_label
 from subprocess import TimeoutExpired
 
 logger = logging.getLogger(__name__)
@@ -278,6 +277,9 @@ async def label_photo(session_id: str, request: Request):
     if flow.dialogue.paused:
         raise HTTPException(409, "The operator has taken over this call.")
     flow.label = None
+    upload = object()
+    flow.label_upload = upload
+    case_id = flow.case_id
     epoch = flow.dialogue.speech_epoch
     data = bytearray()
     async for chunk in request.stream():
@@ -291,11 +293,14 @@ async def label_photo(session_id: str, request: Request):
     except (RuntimeError, OSError, TimeoutExpired) as err:
         raise HTTPException(503, "Local OCR could not read the photo. You can say the model number.") from err
     models = await database_call(flow.support.library.resolve_models, text)
-    if len(models) != 1:
-        raise HTTPException(422, "No single supported model was readable. Try a closer label photo or say the model.")
-    if session_workflow(session_id) is not flow or flow.dialogue.paused or flow.dialogue.speech_epoch != epoch:
+    try:
+        candidate = label_candidate(text, models)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+    if (session_workflow(session_id) is not flow or flow.dialogue.paused or flow.dialogue.speech_epoch != epoch
+            or flow.label_upload is not upload or flow.case_id != case_id):
         raise HTTPException(409, "The call changed while reading the photo. Select the photo again.")
-    flow.label = {"model_id": models[0], "error_code": extract_code(text)}
+    flow.label = candidate
     return flow.label
 
 

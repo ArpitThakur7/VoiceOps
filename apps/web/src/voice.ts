@@ -332,7 +332,7 @@ export class VoiceConnection {
     return result;
   }
 
-  async readLabel(file: File): Promise<{ model_id: string; error_code: string | null }> {
+  async readLabel(file: File): Promise<{ model_id: string | null; error_code: string | null }> {
     if (this.closed || !this.sessionId) throw new Error("Start a conversation first.");
     const response = await fetch(`/api/sessions/${this.sessionId}/label`, {
       method: "POST", body: file, signal: AbortSignal.timeout(30000),

@@ -7,6 +7,8 @@ from pipecat.frames.frames import LLMTextFrame
 from openai import APIError
 
 from voiceops.bookings import BookingError
+from voiceops.label_photo import confirmed_label_text
+from voiceops.manuals import extract_code
 from voiceops.response_guards import OwnedLLM, _response_scope
 from voiceops.workflow import Lookup, Selection, NoArguments, SavedSelection, slot_label, receipt_text
 
@@ -114,11 +116,18 @@ class BookingLLM(OwnedLLM):
             if command:
                 await self.push_frame(LLMTextFrame(command))
                 return
-            if self.workflow.label and re.fullmatch(r"(?:yes[, ]+)?(?:use|confirm) (?:that |the |this )?(?:photo|label)[.! ]*", text.strip(), re.I):
+            if re.fullmatch(r"(?:yes[, ]+)?(?:use|confirm) (?:that |the |this )?(?:photo|label)[.! ]*", text.strip(), re.I):
                 label = self.workflow.label
                 self.workflow.label = None
-                appliance = self.dialogue.appliance or ("dishwasher" if label["model_id"] in {"Aster D100","Aster D200"} else "appliance")
-                text = f"My {appliance} model is " + label["model_id"] + (" and it shows " + label["error_code"] if label["error_code"] else "")
+                if not label:
+                    await self.push_frame(LLMTextFrame("Please select a photo first, or tell me what the display says."))
+                    return
+                support = self.workflow.support
+                if (support.active_step and label["model_id"] in {None, support.model_id}
+                        and label["error_code"] == extract_code(support.question) and label["error_code"]):
+                    await self.push_frame(LLMTextFrame(f"That matches {label['error_code']} on this case. Did the last step help?"))
+                    return
+                text = confirmed_label_text(label)
             if self.workflow.case_id and re.search(r"\b(?:book|send) (?:someone|a technician|a visit)\b", text, re.I) and self.workflow.support.appliance:
                 if re.search(r"\b(?:that didn.t work|it did not work|that did not work|I tried (?:it|that))\b", text, re.I) and self.workflow.support.active_step:
                     step = self.workflow.support.active_step
@@ -142,6 +151,10 @@ class BookingLLM(OwnedLLM):
                 return
             self.workflow.current(response_id)
             if support:
+                appliance = self.workflow.support.appliance
+                if appliance and self.workflow.support.model_id and self.dialogue.appliance != appliance:
+                    self.dialogue.appliance = appliance
+                    self.dialogue.snapshot()
                 action = ("attempt reported" if self.workflow.support.attempted != attempts_before and
                           self.workflow.support.status != "resolved" else self.workflow.support.status.replace("_", " "))
                 self.workflow.checkpoint(action)
