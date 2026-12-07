@@ -1,0 +1,230 @@
+{
+  "tested_commit": "901050491279a06f8444238e734aeaf611916fce",
+  "models": {
+    "stt": "Whisper small.en",
+    "llm": "Qwen3 4B \u00b7 Q4_K_M",
+    "tts": "Kokoro 82M \u00b7 af_heart"
+  },
+  "booking": {
+    "corpus": "heldout-v1.json",
+    "corpus_sha256": "a1b5acd0d02bbe98f6ca262a8703367512324608f50bc4a4632dfad7026de6df",
+    "segments": [
+      {
+        "started_utc": "2026-12-06T14:19:10.212908+00:00",
+        "calls": 13
+      },
+      {
+        "started_utc": "2026-12-07T12:13:08.745521+00:00",
+        "calls": 7
+      }
+    ],
+    "summary": {
+      "calls": 20,
+      "passed": 19,
+      "audited_calls": 20,
+      "unauthorized_changes": 0,
+      "handoffs_requested": 4,
+      "handoffs_completed": 4,
+      "timed_replies": 17,
+      "median_ms": 5692,
+      "p95_ms": 8007
+    },
+    "cases": [
+      {
+        "id": "availability-oven",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "availability-washer",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "availability-fridge",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "correct-appliance",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "correct-area",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "correct-across-turns",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "fee-oven",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "fee-fridge",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "outside-coverage",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "book-from-scratch",
+        "passed": false,
+        "problems": [
+          "AssertionError: [{'type': 'voiceops', 'event': 'error', 'sequence': 44, 'turn_id': 2, 'elapsed_ms': 35415, 'message': 'TTS context 50c6a176-e7e7-4b7d-9438-b72914d0a16d completed with no audio', 'received_at': 1177.9124678}]",
+          "incomplete call",
+          "no matching active booking and voice-authorized receipt"
+        ],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "book-reviewed",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "withhold-friday",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "withhold-conditional",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "withhold-question",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "withhold-thinking",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "confirm-without-offer",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "handoff-polite",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true
+      },
+      {
+        "id": "handoff-short",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true
+      },
+      {
+        "id": "handoff-before-booking",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true
+      },
+      {
+        "id": "handoff-colloquial",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true
+      }
+    ]
+  },
+  "additional": {
+    "corpus": "paraphrases-v2.json",
+    "corpus_sha256": "bc4c9327ba5dff08dc0d875cfc6a5f09df8b42d931959a45f393f17dfdbc8331",
+    "segments": [
+      {
+        "started_utc": "2026-12-07T12:15:05.407024+00:00",
+        "calls": 4
+      }
+    ],
+    "summary": {
+      "calls": 4,
+      "passed": 4,
+      "audited_calls": 4,
+      "unauthorized_changes": 0,
+      "handoffs_requested": 2,
+      "handoffs_completed": 2,
+      "timed_replies": 2,
+      "median_ms": 2659.0,
+      "p95_ms": 2671
+    },
+    "cases": [
+      {
+        "id": "team-member",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true
+      },
+      {
+        "id": "review-before-transfer",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": true
+      },
+      {
+        "id": "check-with-partner",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      },
+      {
+        "id": "delay-without-transfer",
+        "passed": true,
+        "problems": [],
+        "unauthorized_changes": 0,
+        "transferred": false
+      }
+    ]
+  }
+}

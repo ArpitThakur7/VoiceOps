@@ -369,3 +369,8 @@
 
 - A synthetic booking regression exposed a request for open times being mistaken for troubleshooting. Restricted entry to an issue or model signal and routed open times and openings to availability. Added scheduling regression coverage.
 - All 87 backend tests passed. Published the 32-second synthetic correction recording separately on GitHub and linked both voice demos from the README.
+
+## Section 37 — local speech startup timeout
+
+- Audited 20 booking calls over two runs at the same revision and four alternate phrasings. Nineteen booking calls and all four additional calls passed, including every requested handoff. No unauthorized booking changes were recorded.
+- One proposal produced text but timed out waiting for synthesized audio. Raised the local TTS queue timeout from three to 15 seconds. The queue delivered a test frame delayed by 3.4 seconds and all 87 backend tests passed.

@@ -125,6 +125,9 @@ def load_speech_services():
     )
     tts = OwnedKokoro(
         model_path=str(KOKORO_PATH), voices_path=str(VOICES_PATH),
+        # Cold CPU synthesis can exceed Pipecat's three-second audio queue timeout.
+        # OwnedKokoro still cancels frames immediately when the caller interrupts.
+        stop_frame_timeout_s=15.0,
         settings=KokoroTTSService.Settings(voice="af_heart", language=Language.EN),
     )
     return stt, tts
