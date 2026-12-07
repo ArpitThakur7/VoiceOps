@@ -392,3 +392,9 @@
 - Added a case selector, cross-call event timeline, proposal brief and confirmed-visit brief to the studio. Callers can select an open case by voice or from the case workspace.
 - Added opt-in JPEG and PNG reading through Windows OCR. A recognized model and optional error code are staged until the caller says “Use that label.” Source images stay in memory.
 - Read a generated sample label as “Aster D100 E24” with the installed Windows OCR engine. The production studio build and nine frontend tests passed. The backend suite passed 88 tests, including the two-call case workflow; reran the continuity test after wiring screen selection. Physical voice and camera trials remain for later.
+
+## Section 41 — continuing a case by voice
+
+- A caller can resume a dishwasher case and report that the code persists in one utterance. The agent offers the next cited step when the caller previously reported trying the current one. Otherwise it asks whether the caller tried it.
+- A resumed case announces the time of its most recent active visit. The case timeline distinguishes reported attempts from offers.
+- Three PostgreSQL integration tests passed, covering both versions of the two-call E24 scenario and a linked visit carried into a later call.

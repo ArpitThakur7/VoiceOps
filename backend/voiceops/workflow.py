@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from voiceops.bookings import BookingError, BookingStore, LOCAL_ZONE
 from voiceops.handoffs import HandoffStore, wants_operator
-from voiceops.manual_support import ManualSupport
+from voiceops.manual_support import ManualSupport, STILL_PRESENT
 from voiceops.manuals import ManualLibrary
 from voiceops.cases import CaseStore
 from voiceops.facts import update_appliance
@@ -45,7 +45,10 @@ def normalise(text):
 
 
 def slot_label(slot):
-    moment = datetime.fromisoformat(slot["starts_at"]).astimezone(LOCAL_ZONE)
+    moment = slot["starts_at"]
+    if isinstance(moment, str):
+        moment = datetime.fromisoformat(moment)
+    moment = moment.astimezone(LOCAL_ZONE)
     return moment.strftime("%A, %d %B at %I:%M %p") + " India time"
 
 
@@ -90,6 +93,7 @@ class BookingWorkflow:
         self.case_version = 0
         self.last_checkpoint = None
         self.case_choices = []
+        self.resume_still_present = False
         self.label = None
         self.support.on_offer = lambda: self.checkpoint("step offered")
 
@@ -120,6 +124,7 @@ class BookingWorkflow:
             return "What appliance and symptom should we record for the new case?"
         resume = re.search(r"\b(?:continue|resume|reopen)\b.*\bcase\b", phrase)
         if resume:
+            self.resume_still_present = phrase[resume.end():].strip().removeprefix("and ") in STILL_PRESENT
             available = await database_call(self.cases.recent, update_appliance(None, text), True)
             self.current(response_id)
             models = await database_call(self.support.library.resolve_models, text)
@@ -147,11 +152,13 @@ class BookingWorkflow:
         else:
             self.case_choices = []
             return None
-        return await self.resume_case(selected["id"], response_id)
+        return await self.resume_case(selected["id"], response_id, still_present=self.resume_still_present)
 
-    async def resume_case(self, case_id, response_id):
+    async def resume_case(self, case_id, response_id, *, still_present=False):
         if case_id == self.case_id:
             self.case_choices = []
+            if still_present and self.support.active_step:
+                return await self.resume_outcome(response_id)
             return "That case is already open. You can describe what happened or ask for the next step."
         saved = await database_call(self.cases.read, case_id)
         self.current(response_id)
@@ -170,8 +177,21 @@ class BookingWorkflow:
         self.publish()
         last = self.support.attempted[-1:] or self.support.offered[-1:]
         history = (" You reported trying: " if self.support.attempted else " Last suggested: ") + last[0]["step_text"] if last else ""
-        return f"Continuing the {self.support.model_id or self.support.appliance or 'appliance'} case.{history} " + (
-            self.support.branch["prompt"] if self.support.branch else "How is the appliance behaving now?")
+        visit = next((v for v in reversed(saved["visits"]) if v["status"] == "active"), None)
+        booking = f" Your visit is confirmed for {slot_label(visit)}." if visit else ""
+        if still_present and self.support.active_step:
+            prompt = await self.resume_outcome(response_id)
+            if self.dialogue.paused:
+                return None
+        else:
+            prompt = self.support.branch["prompt"] if self.support.branch else "How is the appliance behaving now?"
+        return f"Continuing the {self.support.model_id or self.support.appliance or 'appliance'} case.{history}{booking} {prompt}"
+
+    async def resume_outcome(self, response_id):
+        reply = await self.support.symptom_persists(response_id, self.request_handoff)
+        if not self.dialogue.paused:
+            self.checkpoint("symptom persists")
+        return reply
 
     def emit(self, event, **payload):
         self.dialogue.emit(event, **payload)

@@ -23,6 +23,7 @@ CORRECTION = re.compile(r"\b(?:actually|correction|i (?:meant|mean)|model (?:num
 BRAND = re.compile(r"\b(?:it(?:'s| is)|mine is|i (?:have|own)|the label says) (?:an? )?\w+\s+"
                    r"(?:dishwasher|washing machine|refrigerator|microwave|oven|dryer)\b|\bbrand\b", re.I)
 REPEAT = re.compile(r"\b(?:repeat|say (?:it|that) again|what was (?:the|that) step)\b", re.I)
+STILL_PRESENT = {"the code is still there", "it still shows the code", "it is still there", "the code is still showing"}
 OUTCOME = {
     "resolved": re.compile(r"(?:(?:yes|great|thanks|thank you) )?(?:that (?:worked|fixed it)|it (?:worked|is fixed|is working(?: now)?)|(?:the )?(?:problem|issue|code) is (?:fixed|gone|resolved)|fixed|resolved|yes)(?: now| thanks| thank you)?"),
     "skipped": re.compile(r"(?:please )?(?:skip(?: (?:that|this|the)(?: step)?)?|i (?:want to skip(?: it)?|can(?:not| t) (?:do|try) (?:that|it)))"),
@@ -136,6 +137,11 @@ class ManualSupport:
                       response_id=response_id)
         return None
 
+    async def symptom_persists(self, response_id, handoff):
+        if self.active_step in self.attempted:
+            return await self.record_outcome("failed", response_id, handoff)
+        return "Did you try the step from the manual, or would you like me to repeat it?"
+
     async def reply(self, text, response_id, choose, handoff):
         self.current(response_id)
         if INTAKE.search(text) or BOOKING.search(text) and not re.search(r"\b(?:service|repair) manual\b", text, re.I):
@@ -152,8 +158,8 @@ class ManualSupport:
         explicit_model = bool(MODEL.search(text) or CORRECTION.search(text) or BRAND.search(text)
                               or (appliance and self.appliance and appliance != self.appliance))
         if self.active_step and not explicit_model:
-            if phrase in {"the code is still there", "it still shows the code", "it is still there", "the code is still showing"}:
-                return "Did you try the step from the manual, or would you like me to repeat it?"
+            if phrase in STILL_PRESENT:
+                return await self.symptom_persists(response_id, handoff)
             if REPEAT.search(text):
                 step = {"id": self.active_step["step_id"], "text": self.active_step["step_text"]}
                 return await self.continue_procedure(response_id, step)

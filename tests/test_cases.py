@@ -46,3 +46,42 @@ async def test_resume_branch_and_carry_brief_into_confirmed_visit(store):
     case = second.cases.read(first.case_id)
     assert case["visits"][0]["brief"]["attempted"][0]["section"] == "Quiet mode"
     assert {e["session_id"] for e in case["events"]} == {"first-call","second-call"}
+    third = BookingWorkflow("third-call", Dialogue(lambda event: None), store)
+    rid = third.dialogue.begin_response(resume)
+    recap = await third.case_command(resume, rid)
+    assert "Your visit is confirmed for" in recap and "India time" in recap
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("reported", [True, False])
+async def test_persistent_code_advances_only_after_reported_attempt(store, reported):
+    archive = TimelineStore(store.connect)
+    archive.start("monday")
+    writer = TimelineRecorder(archive, "monday", lambda event: None)
+    monday = BookingWorkflow("monday", Dialogue(writer.send), store)
+    text = "My Aster D100 dishwasher shows E24"
+    rid = monday.dialogue.begin_response(text)
+    monday.dialogue.token(rid, await monday.support.reply(text, rid, choose, monday.request_handoff))
+    if reported:
+        rid = monday.dialogue.begin_response("I tried it")
+        await monday.support.reply("I tried it", rid, choose, monday.request_handoff)
+        monday.checkpoint("attempt reported")
+    await writer.close()
+
+    archive.start("tuesday")
+    writer = TimelineRecorder(archive, "tuesday", lambda event: None)
+    tuesday = BookingWorkflow("tuesday", Dialogue(writer.send), store)
+    text = "Continue my dishwasher case. The code is still there."
+    rid = tuesday.dialogue.begin_response(text)
+    reply = await tuesday.case_command(text, rid)
+    tuesday.dialogue.token(rid, reply)
+    await writer.close()
+    case = tuesday.cases.read(monday.case_id)
+    if reported:
+        assert "Press Delay until" in reply
+        assert case["facts"]["offered"][1] == tuesday.dialogue.response.sources[0]
+        assert case["facts"]["attempted"] == case["facts"]["offered"][:1]
+    else:
+        assert "Did you try" in reply
+        assert len(case["facts"]["offered"]) == 1 and not case["facts"]["attempted"]
+    assert {e["session_id"] for e in case["events"]} == {"monday", "tuesday"}

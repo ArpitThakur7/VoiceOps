@@ -109,6 +109,8 @@ class BookingLLM(OwnedLLM):
                 return
             text = self.dialogue.latest_user_text
             command = await self.workflow.case_command(text, response_id)
+            if self.dialogue.paused:
+                return
             if command:
                 await self.push_frame(LLMTextFrame(command))
                 return
@@ -130,6 +132,7 @@ class BookingLLM(OwnedLLM):
                 return
             selecting_visit = self.workflow.slots and re.search(r"\b(?:prepare|choose|select)\b", text, re.I)
             support = None
+            attempts_before = list(self.workflow.support.attempted)
             if not selecting_visit:
                 support = await self._case_advice(text, response_id)
                 if not support:
@@ -139,7 +142,9 @@ class BookingLLM(OwnedLLM):
                 return
             self.workflow.current(response_id)
             if support:
-                self.workflow.checkpoint(self.workflow.support.status.replace("_", " "))
+                action = ("attempt reported" if self.workflow.support.attempted != attempts_before and
+                          self.workflow.support.status != "resolved" else self.workflow.support.status.replace("_", " "))
+                self.workflow.checkpoint(action)
                 await self.push_frame(LLMTextFrame(support))
                 return
             snapshot = self.workflow.snapshot()
