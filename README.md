@@ -62,6 +62,16 @@ The recorded benchmarks used a synthetic English-speaking caller and local infer
 
 Physical microphone and speaker trials are pending. [Trial protocol](evaluations/microphone-trials.md)
 
+### Retrieval confusion matrix
+
+Each row shows what the PostgreSQL manual search should have done. Each column shows what it returned. Across 40 English text queries, the only mismatch was “Can I make the dishwasher quieter during the evening?” The expected passage was *Quiet mode*, and the search returned *Unsupported*. [Per-query results](evaluations/manual-results-v1.json) · [Evaluation questions](evaluations/manual-heldout-v1.json)
+
+| Expected outcome | Returned a passage | Asked for clarification | Returned unsupported |
+| --- | ---: | ---: | ---: |
+| Return a passage | 23 | 0 | 1 |
+| Ask for clarification | 0 | 8 | 0 |
+| Return unsupported | 0 | 0 | 8 |
+
 ## Run locally
 
 **Tested setup** · Windows 11 x64, Python 3.13 with the `py` launcher, Node.js 24 with npm, PostgreSQL 18 Windows binaries, and an NVIDIA GPU with a CUDA-capable driver. The benchmark laptop had 16 GB RAM and 6 GB VRAM. Setup downloads several GB once. Speech recognition, model inference, synthesis, and storage then run locally without a paid API key. [Model sources](docs/model-sources.md) · [Database setup](docs/phase3.md)
@@ -76,6 +86,8 @@ cd VoiceOps
 For later launches, run `.\start.ps1` from the project folder. In the studio, wait for **System online**, select **Start conversation**, and allow microphone access. Select **Enable audio** if prompted. **End session** releases the microphone. **Ctrl+C** in the launcher stops the servers. [Open the local studio](http://127.0.0.1:8080)
 
 **Demo scope.** One local identity can make one English call at a time, up to 10 minutes. Live audio and photos are processed in memory. Transcripts, replies, cases, and bookings are stored in local PostgreSQL. The appliances and service areas are fictional, and demo visits carry no charge or dispatch.
+
+**Language support.** The voice pipeline uses English-only Whisper small.en and English speech synthesis. Hindi-English code-switching (Hinglish) is unsupported in this release. The recorded voice evaluations use English callers. [Speech configuration](backend/voiceops/pipeline.py) · [Voice evaluation protocol](evaluations/README.md)
 
 <details>
 <summary><strong>Developer commands and troubleshooting</strong></summary>

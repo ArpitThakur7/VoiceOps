@@ -420,3 +420,7 @@
 
 - The README opens with the recorded demo, studio screenshot, and a two-call walkthrough. A voice pipeline diagram, linked benchmark results, and Windows quickstart give readers paths into the implementation.
 - Checked the local file links, section anchors, screenshot, and both GitHub releases with their MP4 assets.
+
+## Section 46 — retrieval evaluation and language coverage
+
+- Published the three-outcome confusion matrix from the 40 recorded English manual queries and identified the missed Quiet mode paraphrase. Documented the English speech configuration and the scope of the voice evaluations.
