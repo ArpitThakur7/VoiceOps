@@ -23,7 +23,9 @@ CORRECTION = re.compile(r"\b(?:actually|correction|i (?:meant|mean)|model (?:num
 BRAND = re.compile(r"\b(?:it(?:'s| is)|mine is|i (?:have|own)|the label says) (?:an? )?\w+\s+"
                    r"(?:dishwasher|washing machine|refrigerator|microwave|oven|dryer)\b|\bbrand\b", re.I)
 REPEAT = re.compile(r"\b(?:repeat|say (?:it|that) again|what was (?:the|that) step)\b", re.I)
-STILL_PRESENT = {"the code is still there", "it still shows the code", "it is still there", "the code is still showing"}
+STILL_PRESENT = re.compile(r"no change|it still shows the code|"
+                           r"(?:the )?(?:issue|problem|code) (?:persists|is still (?:there|showing))|"
+                           r"(?:(?:it s|it is) )?still (?:there|showing|the same)")
 OUTCOME = {
     "resolved": re.compile(r"(?:(?:yes|great|thanks|thank you) )?(?:that (?:worked|fixed it)|it (?:worked|is fixed|is working(?: now)?)|(?:the )?(?:problem|issue|code) is (?:fixed|gone|resolved)|fixed|resolved|yes)(?: now| thanks| thank you)?"),
     "skipped": re.compile(r"(?:please )?(?:skip(?: (?:that|this|the)(?: step)?)?|i (?:want to skip(?: it)?|can(?:not| t) (?:do|try) (?:that|it)))"),
@@ -158,7 +160,7 @@ class ManualSupport:
         explicit_model = bool(MODEL.search(text) or CORRECTION.search(text) or BRAND.search(text)
                               or (appliance and self.appliance and appliance != self.appliance))
         if self.active_step and not explicit_model:
-            if phrase in STILL_PRESENT:
+            if STILL_PRESENT.fullmatch(phrase):
                 return await self.symptom_persists(response_id, handoff)
             if REPEAT.search(text):
                 step = {"id": self.active_step["step_id"], "text": self.active_step["step_text"]}

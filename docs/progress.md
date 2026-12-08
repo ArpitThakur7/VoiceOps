@@ -410,3 +410,8 @@
 - Windows OCR accepts a close crop of a single display code as well as a model label. The caller sees the reading and confirms it by voice. A code-only reading still requires an identified model before retrieval. Competing readings prompt a new photo.
 - Verified native OCR on a generated E24 image. The API and voice workflow test confirms an unknown model stays unassigned until supplied, then retrieves the D200 passage and can find a visit. The test also checks that a slot search creates no booking.
 - The backend suite passed 93 tests. After connecting the case appliance to the spoken booking path, all 22 booking-workflow and case tests passed again. Nine frontend tests and the production build passed. Physical microphone and camera trials are deferred.
+
+## Section 44 — selecting a case after reporting a persistent symptom
+
+- A caller can say “Continue my dishwasher case. No change,” then choose between two open dishwasher cases. The agent carries the symptom report into the selected case and asks whether the caller tried the last step if its history only records an offer.
+- The final backend run passed all 94 tests, including the two-case selection and the two-call E24 workflow.

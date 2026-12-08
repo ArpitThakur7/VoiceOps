@@ -126,7 +126,8 @@ class BookingWorkflow:
             return "What appliance and symptom should we record for the new case?"
         resume = re.search(r"\b(?:continue|resume|reopen)\b.*\bcase\b", phrase)
         if resume:
-            self.resume_still_present = phrase[resume.end():].strip().removeprefix("and ") in STILL_PRESENT
+            report = phrase[resume.end():].strip().removeprefix("and ")
+            self.resume_still_present = bool(STILL_PRESENT.fullmatch(report))
             available = await database_call(self.cases.recent, update_appliance(None, text), True)
             self.current(response_id)
             models = await database_call(self.support.library.resolve_models, text)

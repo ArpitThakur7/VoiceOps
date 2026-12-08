@@ -85,3 +85,27 @@ async def test_persistent_code_advances_only_after_reported_attempt(store, repor
         assert "Did you try" in reply
         assert len(case["facts"]["offered"]) == 1 and not case["facts"]["attempted"]
     assert {e["session_id"] for e in case["events"]} == {"monday", "tuesday"}
+
+
+@pytest.mark.asyncio
+async def test_resume_keeps_symptom_report_while_caller_selects_a_case(store):
+    archive = TimelineStore(store.connect)
+    for model in ("D100", "D200"):
+        archive.start(model)
+        writer = TimelineRecorder(archive, model, lambda event: None)
+        flow = BookingWorkflow(model, Dialogue(writer.send), store)
+        text = f"My Aster {model} dishwasher shows E24"
+        rid = flow.dialogue.begin_response(text)
+        flow.dialogue.token(rid, await flow.support.reply(text, rid, choose, flow.request_handoff))
+        await writer.close()
+    caller = BookingWorkflow("return", Dialogue(lambda event: None), store)
+    text = "Continue my dishwasher case. No change."
+    rid = caller.dialogue.begin_response(text)
+    options = await caller.case_command(text, rid)
+    assert "D100" in options and "D200" in options and caller.case_id is None
+    rid = caller.dialogue.begin_response("two")
+    reply = await caller.case_command("two", rid)
+    assert "Did you try" in reply and not caller.support.attempted
+    rid = caller.dialogue.begin_response("Still there")
+    reply = await caller.support.reply("Still there", rid, choose, caller.request_handoff)
+    assert "Did you try" in reply and not caller.support.attempted
