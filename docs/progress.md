@@ -415,3 +415,8 @@
 
 - A caller can say “Continue my dishwasher case. No change,” then choose between two open dishwasher cases. The agent carries the symptom report into the selected case and asks whether the caller tried the last step if its history only records an offer.
 - The final backend run passed all 94 tests, including the two-case selection and the two-call E24 workflow.
+
+## Section 45 — repository README
+
+- The README opens with the recorded demo, studio screenshot, and a two-call walkthrough. A voice pipeline diagram, linked benchmark results, and Windows quickstart give readers paths into the implementation.
+- Checked the local file links, section anchors, screenshot, and both GitHub releases with their MP4 assets.
