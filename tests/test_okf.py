@@ -41,6 +41,18 @@ def test_okf_bundle_syncs_with_postgresql_and_api(store, monkeypatch):
         assert detail.json()["doc_type"] == "service_policy"
         assert client.get("/api/knowledge/missing.md").status_code == 404
 
+        async def fake_llm():
+            return False
+
+        monkeypatch.setattr(server, "llm_ready", fake_llm)
+        monkeypatch.setattr(server.database, "healthy", lambda: True)
+        status_ok = client.get("/api/status").json()
+        assert status_ok["okf_documents"] == 20
+        assert isinstance(status_ok["multilingual_ready"], bool)
+        monkeypatch.setattr(server.database, "healthy", lambda: False)
+        status_down = client.get("/api/status").json()
+        assert status_down["okf_documents"] == 0
+
 
 def test_okf_rejects_broken_links_orphans_and_unverified_excerpts(tmp_path, store):
     bundle_dir = tmp_path / "knowledge"

@@ -26,20 +26,37 @@ function drawOrbit(ctx: CanvasRenderingContext2D, width: number, height: number,
   ctx.restore();
 }
 
-export function VoiceVisual({ stream, phase, moving, visual }: {
-  stream: MediaStream | null; phase: string; moving: boolean; visual: "ribbon" | "orbit";
+function attachAnalyser(
+  stream: MediaStream | null | undefined,
+  target: { current: AnalyserNode | null },
+) {
+  if (!stream) return;
+  const audio = new AudioContext();
+  const analyser = audio.createAnalyser();
+  analyser.fftSize = 256;
+  audio.createMediaStreamSource(stream).connect(analyser);
+  void audio.resume().catch(() => {});
+  target.current = analyser;
+  return () => {
+    target.current = null;
+    void audio.close();
+  };
+}
+
+function readEnergy(analyser: AnalyserNode | null, bins: Uint8Array<ArrayBuffer>): number {
+  if (!analyser) return 0;
+  analyser.getByteFrequencyData(bins);
+  return bins.reduce((sum, value) => sum + value, 0) / bins.length / 100;
+}
+
+export function VoiceVisual({ stream, remoteStream, phase, moving, visual }: {
+  stream: MediaStream | null; remoteStream?: MediaStream | null; phase: string; moving: boolean; visual: "ribbon" | "orbit";
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const microphone = useRef<AnalyserNode | null>(null);
-  useEffect(() => {
-    if (!stream) return;
-    const audio = new AudioContext();
-    const analyser = audio.createAnalyser();
-    analyser.fftSize = 256;
-    audio.createMediaStreamSource(stream).connect(analyser);
-    microphone.current = analyser;
-    return () => { microphone.current = null; void audio.close(); };
-  }, [stream]);
+  const remote = useRef<AnalyserNode | null>(null);
+  useEffect(() => attachAnalyser(stream, microphone), [stream]);
+  useEffect(() => attachAnalyser(remoteStream, remote), [remoteStream]);
   useEffect(() => {
     const canvas = ref.current!;
     const ctx = canvas.getContext("2d");
@@ -50,11 +67,12 @@ export function VoiceVisual({ stream, phase, moving, visual }: {
     function paint() {
       if (!ctx) return;
       ctx.clearRect(0, 0, width, height);
-      let energy = 0;
-      const analyser = microphone.current;
-      if (analyser) {
-        analyser.getByteFrequencyData(bins);
-        energy = bins.reduce((n, v) => n + v, 0) / bins.length / 100;
+      const micEnergy = readEnergy(microphone.current, bins);
+      const botEnergy = readEnergy(remote.current, bins);
+      let energy = phase === "speaking" ? Math.max(botEnergy, micEnergy * 0.4) : Math.max(micEnergy, botEnergy * 0.5);
+      if (moving && !motion.matches) {
+        if (phase === "speaking") energy = Math.max(energy, 0.24 + 0.12 * Math.abs(Math.sin(time * 5.2)));
+        else if (phase === "thinking") energy = Math.max(energy, 0.14 + 0.08 * Math.sin(time * 3.4));
       }
       if (visual === "orbit") {
         drawOrbit(ctx, width, height, time, energy);

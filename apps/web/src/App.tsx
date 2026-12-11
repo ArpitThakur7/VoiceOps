@@ -17,10 +17,29 @@ type Status = {
   ready: boolean;
   llm_ready: boolean;
   database_ready: boolean;
+  multilingual_ready?: boolean;
+  okf_documents?: number;
   busy: boolean;
   missing_assets: string[];
   models: Record<string, string>;
 };
+
+const DEMO_SCENARIOS = [
+  { label: "Aster D100 · E24", language: "en" as const, phrase: "My Aster D100 dishwasher shows E24." },
+  { label: "Switch to D200", language: "en" as const, phrase: "Wait, it's the D200, not the D100." },
+  { label: "Display unusual", language: "en" as const, phrase: "My Aster D100 display looks unusual." },
+  { label: "Book Central", language: "en" as const, phrase: "Book a dishwasher visit in Central tomorrow." },
+  { label: "Hinglish fee", language: "hinglish" as const, phrase: "Dishwasher service visit ki fee kitni hai?" },
+];
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard?.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
 const modelNames = {
   stt: "Whisper small.en",
   llm: "Qwen3 4B · Q4_K_M",
@@ -62,12 +81,40 @@ export function App() {
     try { localStorage.setItem("voiceops-caller-handoff", id); } catch { /* Current tab still has the ID. */ }
   }
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [healthOpen, setHealthOpen] = useState(false);
+  const [scenarioCue, setScenarioCue] = useState("");
+  const [copied, setCopied] = useState<"" | "scenario" | "transcript">("");
+  const healthRef = useRef<HTMLDivElement>(null);
+  const copyTimer = useRef<number | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [blockedAudio, setBlockedAudio] = useState(false);
   const connection = useRef<VoiceConnection | null>(null);
   const transcriptList = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState(true);
   const active = phase !== "idle";
+
+  function markCopied(kind: "scenario" | "transcript") {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    setCopied(kind);
+    copyTimer.current = window.setTimeout(() => setCopied(""), 1800);
+  }
+
+  async function pickScenario(phrase: string, nextLang?: "en" | "hi" | "hinglish") {
+    if (!active && nextLang && (nextLang === "en" || status?.multilingual_ready !== false)) {
+      setLanguage(nextLang);
+    }
+    setScenarioCue(phrase);
+    if (await copyText(phrase)) markCopied("scenario");
+  }
+
+  async function copyTranscript() {
+    if (!messages.length) return;
+    const formatted = messages
+      .map(message => `${message.role === "user" ? "YOU" : "VOICEOPS"}: ${message.text}`)
+      .join("\n\n");
+    if (await copyText(formatted)) markCopied("transcript");
+  }
 
   async function refresh() {
     try {
@@ -92,8 +139,41 @@ export function App() {
     const list = transcriptList.current;
     if (following && list) list.scrollTop = list.scrollHeight;
   }, [messages, following]);
+  useEffect(() => {
+    if (!active || paused) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.matches("input, textarea, select, button, a, summary") || target.isContentEditable)) return;
+      if (event.key.toLowerCase() === "m") {
+        setMuted((prev) => {
+          const next = !prev;
+          connection.current?.mute(next);
+          return next;
+        });
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [active, paused]);
+  useEffect(() => {
+    if (!healthOpen) return;
+    const onPointer = (event: MouseEvent) => {
+      if (healthRef.current && !healthRef.current.contains(event.target as Node)) setHealthOpen(false);
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setHealthOpen(false);
+    };
+    window.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      window.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onEscape);
+    };
+  }, [healthOpen]);
   useEffect(
     () => () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
       void connection.current?.close();
     },
     [],
@@ -104,6 +184,7 @@ export function App() {
     connection.current = null;
     await current?.close();
     setStream(null);
+    setRemoteStream(null);
     setPhase("idle");
     setMuted(false);
     setPaused(false);
@@ -164,7 +245,7 @@ export function App() {
           setError(event.message ?? "The pipeline reported an error.");
           break;
       }
-    }, setStream);
+    }, setStream, setRemoteStream);
     connection.current = current;
     try {
       await current.connect(language);
@@ -198,12 +279,49 @@ export function App() {
       <header className="topbar"><div className="topbar-inner">
         <a className="brand" href="#studio"><span className="brand-mark"><Icon name="wave" size={24}/></span>VoiceOps</a>
         <nav aria-label="Workspace">
-          {([["studio","Studio","wave"],["bookings","Bookings","calendar"],["inbox","Operator inbox","inbox"],["replay","Replay","history"]] as const)
+          {([["studio","Studio","wave"],["bookings","Bookings","calendar"],["inbox","Operator inbox","inbox"],["knowledge","Knowledge","layers"],["replay","Replay","history"]] as const)
             .map(([id,label,icon]) => <a key={id} href={"#"+id} aria-current={section === id ? "location" : undefined}
               onClick={() => { const target = document.getElementById(id); if (target instanceof HTMLDetailsElement) target.open = true; }}>
               <Icon name={icon} size={16}/>{label}</a>)}
         </nav>
-        <span className="system-status" data-ready={Boolean(status?.ready)}><i/>{status?.ready ? "System online" : status ? "Services starting" : "Awaiting services"}</span>
+        <div className="status-wrap" ref={healthRef}>
+          <button
+            type="button"
+            className="system-status"
+            data-ready={Boolean(status?.ready)}
+            aria-expanded={healthOpen}
+            aria-controls="system-health-popover"
+            onClick={() => setHealthOpen(open => !open)}
+          >
+            <i/>{status?.ready ? "System online" : status ? "Services starting" : "Awaiting services"}
+          </button>
+          {healthOpen && (
+            <div id="system-health-popover" className="health-popover" role="region" aria-label="Local service health">
+              <div className="health-head">
+                <strong>Local runtime health</strong>
+                <button type="button" className="health-refresh" onClick={() => void refresh()}>Refresh</button>
+              </div>
+              {status ? (
+                <dl className="health-list">
+                  {([
+                    ["Speech (EN STT + Kokoro)", status.missing_assets.length === 0, status.missing_assets.length === 0 ? "Ready" : "Missing"],
+                    ["Multilingual (HI / Hinglish)", Boolean(status.multilingual_ready), status.multilingual_ready ? "Ready" : "Not installed"],
+                    ["Local LLM (Qwen3 4B)", status.llm_ready, status.llm_ready ? "Online" : "Offline"],
+                    ["Database (PostgreSQL)", status.database_ready, status.database_ready ? "Connected" : "Unavailable"],
+                    ["OKF Knowledge Bundle", (status.okf_documents ?? 0) > 0, `${status.okf_documents ?? 0} docs`],
+                  ] as const).map(([label, ok, text]) => (
+                    <div key={label} data-ok={ok}>
+                      <dt>{label}</dt>
+                      <dd><i/>{text}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="health-empty">Backend not reachable. Start services with <code>start.ps1</code>.</p>
+              )}
+            </div>
+          )}
+        </div>
       </div></header>
       <main id="studio">
         <StudioHeading />
@@ -213,7 +331,7 @@ export function App() {
               <time><Icon name="clock" size={14}/>{String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}</time></div>
             <div className="signal-field" ref={field} data-phase={displayPhase}>
               <span className="mode-tag"><i/>{displayPhase === "idle" ? "STANDBY" : displayPhase.toUpperCase()}</span>
-              <VoiceVisual stream={muted || paused ? null : stream} phase={displayPhase} moving={moving} visual={visual}/>
+              <VoiceVisual stream={muted || paused ? null : stream} remoteStream={paused ? null : remoteStream} phase={displayPhase} moving={moving} visual={visual}/>
               <div className="visual-picker" role="group" aria-label="Waveform style">
                 {(["ribbon", "orbit"] as const).map(style => <button type="button" key={style}
                   aria-pressed={visual === style} onClick={() => setVisual(style)}>
@@ -265,7 +383,7 @@ export function App() {
                       setMuted(!muted);
                     }}
                   >
-                    {muted ? "Unmute microphone" : "Mute microphone"}
+                    {muted ? "Unmute mic (M)" : "Mute mic (M)"}
                   </button>
                   <button className="end-call" onClick={() => { if (moving) disperseRibbon(field.current); void stop(); }}>
                     End session
@@ -274,7 +392,7 @@ export function App() {
               ) : (
                 <button
                   className="start-call"
-                  disabled={!status?.ready || status.busy}
+                  disabled={!status?.ready || status.busy || (language !== "en" && status?.multilingual_ready === false)}
                   onClick={() => void start()}
                 >
                   <Icon name="mic" size={17}/>{status?.busy
@@ -283,6 +401,38 @@ export function App() {
                 </button>
               )}
             </div>
+            <div className="scenario-strip" aria-label="Quick demo prompts">
+              <span className="scenario-heading">Try a prompt</span>
+              <div className="scenario-chips">
+                {DEMO_SCENARIOS.map((item) => {
+                  const unavailable = item.language !== "en" && status?.multilingual_ready === false;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      className="scenario-chip"
+                      aria-pressed={scenarioCue === item.phrase}
+                      disabled={unavailable}
+                      title={unavailable ? "Install multilingual Whisper with setup.ps1 -Multilingual" : item.phrase}
+                      onClick={() => void pickScenario(item.phrase, item.language)}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {scenarioCue && (
+                <div className="scenario-cue">
+                  <span>Say aloud: “{scenarioCue}”</span>
+                  {copied === "scenario" && <small className="copied-pill">Copied</small>}
+                </div>
+              )}
+            </div>
+            {status?.ready && language !== "en" && status.multilingual_ready === false && (
+              <div className="setup-note">
+                Hindi / Hinglish Whisper model is not installed. Run <code>setup.ps1 -Multilingual</code> or select English.
+              </div>
+            )}
             {active && phase !== "connecting" && !paused && connection.current && <LabelPhoto connection={connection.current}/>}
             {active && phase !== "connecting" && !session.booking?.handoff && <div className="handoff-request">
               <label>Question for the operator (optional)<input className="operator-input" value={handoffQuestion}
@@ -350,13 +500,28 @@ export function App() {
                 </div>
               )}
             </div>
+            {Object.keys(session.stages).length > 0 && (
+              <div className="stage-telemetry" aria-label="Latest turn latency stages">
+                <span className="mono">{session.stageTurn > 0 ? `TURN ${session.stageTurn}` : "TURN"}</span>
+                {Object.entries(session.stages).map(([name, value]) => (
+                  <span key={name} className="telemetry-pill">{name}: <strong>{value} ms</strong></span>
+                ))}
+              </div>
+            )}
             <div className="transcript-footer">
               <span className="mono">{messages.length} {messages.length === 1 ? "MESSAGE" : "MESSAGES"}</span>
-              {following ? <span>Generated transcript</span> :
-                <button type="button" className="jump-to-latest" onClick={() => {
-                  transcriptList.current?.focus({ preventScroll: true });
-                  setFollowing(true);
-                }}>Jump to latest ↓</button>}
+              <div className="transcript-actions">
+                {messages.length > 0 && (
+                  <button type="button" className="jump-to-latest" onClick={() => void copyTranscript()}>
+                    {copied === "transcript" ? "Copied ✓" : "Copy transcript"}
+                  </button>
+                )}
+                {following ? <span>Generated transcript</span> :
+                  <button type="button" className="jump-to-latest" onClick={() => {
+                    transcriptList.current?.focus({ preventScroll: true });
+                    setFollowing(true);
+                  }}>Jump to latest ↓</button>}
+              </div>
             </div>
           </section>
         </div>
@@ -367,7 +532,7 @@ export function App() {
           <HandoffRoom key={callerTicket} id={callerTicket} role="caller" /></section>}
         <OperatorQueue />
         <CasePanel connection={active && !paused && phase !== "connecting" ? connection.current : null}/>
-        <KnowledgePanel />
+        <KnowledgePanel onSelectPrompt={(phrase) => void pickScenario(phrase, "en")} />
         <ReplayPanel />
         <details className="activity">
           <summary>

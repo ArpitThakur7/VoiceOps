@@ -17,6 +17,8 @@ export type SessionView = {
   interruptions: number;
   appliance: string | null;
   metrics: Record<string, number>;
+  stages: Record<string, number>;
+  stageTurn: number;
   booking: BookingState;
   speechPending: boolean;
 };
@@ -31,6 +33,8 @@ export function emptySession(): SessionView {
     interruptions: 0,
     appliance: null,
     metrics: {},
+    stages: {},
+    stageTurn: 0,
     booking: { version: -1, area: "central", slots: [], proposal: null, receipt: null,
       saved: [], selected_booking: null, mode: "book", operation: null },
     speechPending: false,
@@ -129,6 +133,17 @@ export function reduceSession(
             metrics: { ...state.metrics, [event.name]: event.value_ms },
           }
         : state;
+    case "latency_stage": {
+      if (!event.name || event.value_ms === undefined) return state;
+      const turn = event.turn_id ?? state.stageTurn;
+      if (turn < state.stageTurn) return state;
+      const stages = turn > state.stageTurn ? {} : state.stages;
+      return {
+        ...state,
+        stageTurn: turn,
+        stages: { ...stages, [event.name]: event.value_ms },
+      };
+    }
     default:
       return state;
   }

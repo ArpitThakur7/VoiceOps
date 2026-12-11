@@ -159,8 +159,15 @@ async def status():
     missing = missing_assets()
     ready = await llm_ready()
     db_ready = await asyncio.to_thread(database.healthy)
+    okf_documents = 0
+    if db_ready:
+        from voiceops.manuals import ManualLibrary
+        with suppress(BookingError):
+            okf_documents = len(await database_call(ManualLibrary().okf_documents))
     return {"ready": not missing and ready and db_ready, "missing_assets": missing, "llm_ready": ready,
             "database_ready": db_ready,
+            "multilingual_ready": not missing_assets("hinglish"),
+            "okf_documents": okf_documents,
             "busy": manager.session_id is not None,
             "models": {"stt": "Whisper small.en", "llm": "Qwen3 4B · Q4_K_M", "tts": "Kokoro 82M · af_heart"}}
 

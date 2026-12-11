@@ -116,6 +116,7 @@ export class VoiceConnection {
   constructor(
     private onEvent: (event: VoiceEvent) => void,
     private onStream: (stream: MediaStream) => void,
+    private onRemoteStream?: (stream: MediaStream | null) => void,
   ) {
     this.audio.autoplay = true;
   }
@@ -140,7 +141,9 @@ export class VoiceConnection {
       .getTracks()
       .forEach((track) => peer.addTrack(track, this.stream!));
     peer.ontrack = (event) => {
-      this.audio.srcObject = event.streams[0] ?? new MediaStream([event.track]);
+      const remote = event.streams[0] ?? new MediaStream([event.track]);
+      this.audio.srcObject = remote;
+      this.onRemoteStream?.(remote);
       void this.audio.play().catch(() =>
         this.onEvent({
           type: "voiceops",

@@ -92,3 +92,19 @@ test("confirmation stays blocked while a corrected spoken turn is pending", () =
   state = reduceSession(state, event(6, "response_finished", 2));
   assert.equal(state.speechPending, false);
 });
+
+test("latency_stage tracks live turn timings and resets on newer turns", () => {
+  let state = reduceSession(emptySession(), { ...event(1, "latency_stage"), turn_id: 1, name: "Speech detection", value_ms: 140 });
+  state = reduceSession(state, { ...event(2, "latency_stage"), turn_id: 1, name: "Model first token", value_ms: 410 });
+  assert.deepEqual(state.stages, { "Speech detection": 140, "Model first token": 410 });
+  assert.equal(state.stageTurn, 1);
+
+  state = reduceSession(state, { ...event(3, "latency_stage"), turn_id: 1, name: "Model first token", value_ms: 405 });
+  assert.equal(state.stages["Model first token"], 405);
+
+  // Stale stage events from an earlier turn must not clobber newer turn telemetry
+  state = reduceSession(state, { ...event(4, "latency_stage"), turn_id: 2, name: "Speech detection", value_ms: 115 });
+  assert.deepEqual(state.stages, { "Speech detection": 115 });
+  state = reduceSession(state, { ...event(5, "latency_stage"), turn_id: 1, name: "Late turn 1", value_ms: 999 });
+  assert.equal(state.stages["Late turn 1"], undefined);
+});
