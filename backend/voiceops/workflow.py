@@ -268,7 +268,10 @@ class BookingWorkflow:
             self.last_request = text
             phrase = normalise(text).removeprefix("yes ")
             confirmations = {"confirm booking": "book", "confirm cancellation": "cancel", "confirm reschedule": "reschedule"}
-            consent = phrase if self.dialogue.language == "en" else confirmation_words(self.dialogue.latest_user_text)
+            if self.dialogue.language == "en":
+                consent = "" if "?" in text else phrase
+            else:
+                consent = confirmation_words(self.dialogue.latest_user_text)
             if consent in confirmations:
                 if self.pending and self.dialogue.turn_id == self.pending["revision"] + 1:
                     if self.pending["kind"] != confirmations[consent]:

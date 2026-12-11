@@ -183,6 +183,8 @@ def test_reported_word_error_rate_counts_edits_and_normalizes_punctuation():
     ("oven", "It is not an oven.", None),
     ("oven", "It is either the oven or the dryer.", None),
     ("dishwasher", "What appliance did I mention?", "dishwasher"),
+    ("dishwasher", "I want an oven instead of my dishwasher.", "oven"),
+    ("dishwasher", "Rather than the dishwasher, check my dryer.", "dryer"),
     (None, "The fridge is warm.", "refrigerator"),
 ])
 def test_appliance_corrections_negation_and_ambiguity(previous, text, expected):

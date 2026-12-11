@@ -10,7 +10,7 @@ Troubleshoot appliances from verified PDF & OKF manuals, resume open cases acros
 ![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![OKF Grounded](https://img.shields.io/badge/Knowledge-OKF_%2B_PDF_SHA--256-2E8B57?style=flat-square)
 ![Languages](https://img.shields.io/badge/Speech-EN_%7C_HI_%7C_Hinglish-D97706?style=flat-square)
-![Automated Tests](https://img.shields.io/badge/Tests-106_Py_%2B_9_TS-16A34A?style=flat-square)
+![Automated Tests](https://img.shields.io/badge/Tests-111_Py_%2B_9_TS-16A34A?style=flat-square)
 
 [**Watch 32s Manual Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-manual-support-v1)
 &nbsp;·&nbsp; [**Watch 90s Booking & Handoff Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1)
@@ -132,7 +132,7 @@ All voice benchmarks below ran locally on a Windows 11 laptop (16 GB RAM, RTX 40
 | **Voice Troubleshooting** | **8/8** WebRTC calls passed, preserving immutable citations across mid-lookup & mid-playback corrections | [Voice call traces](evaluations/manual-call-results-v1.json) |
 | **Manual Retrieval** | **39/40** queries passed (**23/24** answerable in top 3; **16/16** safe clarification/refusal; **0** stale/wrong-model) | [Retrieval scorecard](evaluations/manual-results-v1.json) |
 | **Hindi & Hinglish Calls** | **3/3** synthetic calls passed (**4.47 s**, **8.20 s**, and **7.87 s** to first decoded audio) | [Language evaluator](scripts/evaluate_languages.py) |
-| **Automated Test Suite** | **106** Python tests (real PostgreSQL schemas) + **9** TypeScript reducer/recovery tests | [Progress log](docs/progress.md#section-48--open-knowledge-format-okf-bundle-and-declarative-branches) |
+| **Automated Test Suite** | **111** Python tests (real PostgreSQL schemas) + **9** TypeScript reducer/recovery tests | [Progress log](docs/progress.md#section-50--kill-test-hardening-and-crash-resilience) |
 
 > [!NOTE]
 > Physical human microphone, speaker echo, and real-world accent trials are still pending. See the [Microphone trial protocol](evaluations/microphone-trials.md).

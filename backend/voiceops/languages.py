@@ -157,6 +157,8 @@ REPLIES = {
         "बुकिंग का यह चरण पूरा नहीं हो सका। कृपया स्क्रीन वाले बटन का इस्तेमाल करें या फिर से कहें।",
     "The local model took too long. Please try that request again.":
         "स्थानीय मॉडल से जवाब मिलने में समय लग गया। कृपया अपनी बात फिर से कहिए।",
+    "The local model took too long or is restarting. Please try that request again.":
+        "स्थानीय मॉडल से जवाब मिलने में समय लग गया या वह फिर से शुरू हो रहा है। कृपया अपनी बात फिर से कहिए।",
     "Ask to list saved bookings before selecting one.":
         "किसी बुकिंग को चुनने से पहले अपनी सहेजी गई बुकिंग देखने के लिए कहिए।",
     "Your earlier demo booking is already saved. Its reference is on screen.":

@@ -2,7 +2,7 @@
 import re
 
 MENTION = re.compile(r"\b(washing machine|dishwasher|refrigerator|fridge|microwave|oven|dryer)\b", re.I)
-NEGATED = re.compile(r"\b(?:not|isn't|isnt|wasn't|wasnt)\s+(?:(?:my|the|a|an)\s+)?$", re.I)
+NEGATED = re.compile(r"\b(?:not|isn't|isnt|wasn't|wasnt|instead\s+of|rather\s+than)\s+(?:(?:my|the|a|an)\s+)?$", re.I)
 ALIASES = {"fridge": "refrigerator"}
 
 

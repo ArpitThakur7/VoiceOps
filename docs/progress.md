@@ -442,3 +442,10 @@
 
 - Redesigned `README.md` with visual capability badges, quick navigation links, capability highlights, an updated end-to-end Mermaid pipeline diagram, local hardware/stack breakdown, the Open Knowledge Format (`knowledge/`) layout, a unified evaluation scorecard (including Hindi/Hinglish calls and automated test counts), and a collapsible developer/documentation reference.
 - Verified every local file reference and Markdown section anchor programmatically; physical human microphone trials remain pending.
+
+## Section 50 — kill-test hardening and crash resilience
+
+- Rejected question-form English confirmations (`"Confirm booking?"`) in `BookingWorkflow.begin_turn` so inquisitive utterances invalidate proposals instead of committing bookings, matching Hindi/Hinglish consent gating.
+- Prioritized direct appliance-identification replies ahead of speculative-availability guards in `BookingLLM._process_context`, fixing a `reconnect_check` regression in `scripts/evaluate_conversation.py`.
+- Added `"instead of"` and `"rather than"` appliance negation support in `facts.update_appliance`, caught `openai.APIError` gracefully in `BookingLLM._process_context`, and added bounded `llama-server` auto-restart supervision in `scripts/run.py` so GPU server crashes do not terminate FastAPI or active handoffs/recovery.
+- Verified `scripts/evaluate_recovery.py` (5/5 crash recovery checks), `scripts/evaluate_manual_calls.py` (`correction-lookup` lock race and `correction-playback`), `scripts/evaluate_conversation.py --repeats 1` (`626 ms` barge-in stop, `0.0` WER, `reconnect` passed), live mid-session `llama-server` kill and automatic restart recovery, all 111 backend tests, 9 frontend tests, and `pip check`. Physical microphone trials remain pending.

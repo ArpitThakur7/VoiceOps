@@ -261,15 +261,14 @@ class BookingLLM(OwnedLLM):
                 if re.search(r"\b(booked|confirmed|reserved|scheduled|rescheduled|cancelled|canceled)\b", text, re.I):
                     text = receipt_text(self.workflow.receipt) if self.workflow.receipt else (
                         "No booking has been saved. Check availability, review a proposal, then say confirm booking.")
+                elif self.dialogue.appliance and re.search(r"\b(?:which|what) appliance\b", request, re.I):
+                    text = f"Your {self.dialogue.appliance}."
                 elif re.search(r"\b(proposal|availability|available|appointments?|visits?|slots?|rupees?|prices?|fees?|polic(?:y|ies))\b", text, re.I):
                     text = "Ask me to check the service policy or available slots, and I will read them from the demo database."
                 else:
                     # Even if a caller paraphrases a fault outside the router's
                     # vocabulary, unreviewed model-generated instructions never reach TTS.
-                    question = request
-                    if self.dialogue.appliance and re.search(r"\b(?:which|what) appliance\b", question, re.I):
-                        text = f"Your {self.dialogue.appliance}."
-                    elif self.dialogue.appliance:
+                    if self.dialogue.appliance:
                         text = f"For your {self.dialogue.appliance}, tell me the model and the error code or symptom, or ask for a service visit."
                     else:
                         text = "Tell me your appliance model and symptom, or ask for a service visit."
@@ -280,6 +279,7 @@ class BookingLLM(OwnedLLM):
             if self.dialogue.accepts(response_id):
                 self.workflow.emit("booking_error", message=str(error), code=error.code)
                 await self.push_frame(LLMTextFrame(str(error)))
-        except TimeoutError:
+        except (APIError, TimeoutError):
             if self.dialogue.accepts(response_id):
-                await self.push_frame(LLMTextFrame("The local model took too long. Please try that request again."))
+                self.workflow.emit("booking_error", message="The local language model is restarting. Please try that request again.", code="llm_unavailable")
+                await self.push_frame(LLMTextFrame("The local model took too long or is restarting. Please try that request again."))

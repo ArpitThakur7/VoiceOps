@@ -77,7 +77,7 @@ async def test_model_cannot_invoke_confirmation_and_arbitrary_slots_are_rejected
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("utterance", ["yes", "don't confirm booking", "If I say confirm booking", "Confirm booking but change it to an oven"])
+@pytest.mark.parametrize("utterance", ["yes", "Confirm booking?", "don't confirm booking", "If I say confirm booking", "Confirm booking but change it to an oven"])
 async def test_ambiguous_negated_or_changed_confirmation_never_writes(workflow, utterance):
     await draft(workflow)
     workflow.dialogue.user_started()
@@ -232,6 +232,51 @@ async def test_agent_replaces_unverified_confirmation_claim(workflow, monkeypatc
         await service._client.close()
     assert captured[0].startswith("No booking has been saved")
     assert workflow.store.recent() == []
+
+
+@pytest.mark.asyncio
+async def test_appliance_question_keeps_appliance_answer_even_if_model_mentions_availability(workflow, monkeypatch):
+    rid = workflow.dialogue.begin_response("My oven is broken. What appliance am I asking about?")
+    service = BookingLLM(workflow.dialogue, workflow, api_key="local")
+    async def completion(**kwargs):
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content="Your oven. Would you like me to check availability for a visit?", tool_calls=[]))])
+    captured = []
+    async def capture(frame, *args):
+        captured.append(frame.text)
+    monkeypatch.setattr(service._client.chat.completions, "create", completion)
+    monkeypatch.setattr(service, "push_frame", capture)
+    token = _response_scope.set(rid)
+    try:
+        await service._process_context(LLMContext([{"role": "system", "content": "demo"}, {"role": "user", "content": workflow.dialogue.latest_user_text}]))
+    finally:
+        _response_scope.reset(token)
+        await service._client.close()
+    assert captured == ["Your oven."]
+
+
+@pytest.mark.asyncio
+async def test_llm_api_error_emits_graceful_fallback_without_crashing(workflow, monkeypatch):
+    import httpx
+    from openai import APIConnectionError
+    rid = workflow.dialogue.begin_response("Check my dishwasher please.")
+    service = BookingLLM(workflow.dialogue, workflow, api_key="local")
+    async def broken(**kwargs):
+        raise APIConnectionError(request=httpx.Request("POST", "http://127.0.0.1:8081/v1/chat/completions"))
+    captured, events = [], []
+    workflow.dialogue.send = events.append
+    async def capture(frame, *args):
+        captured.append(frame.text)
+    monkeypatch.setattr(service._client.chat.completions, "create", broken)
+    monkeypatch.setattr(service, "push_frame", capture)
+    token = _response_scope.set(rid)
+    try:
+        await service._process_context(LLMContext([{"role": "system", "content": "demo"}, {"role": "user", "content": workflow.dialogue.latest_user_text}]))
+    finally:
+        _response_scope.reset(token)
+        await service._client.close()
+    assert any(e["event"] == "booking_error" and e["code"] == "llm_unavailable" for e in events)
+    assert captured and "restarting" in captured[0]
 
 
 @pytest.mark.asyncio

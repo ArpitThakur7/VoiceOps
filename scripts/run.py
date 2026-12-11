@@ -32,6 +32,16 @@ def wait_ready(url, process, timeout=120):
     raise TimeoutError(f"Startup timed out for {url}. See runtime/logs.")
 
 
+def launch_llm(binary, model, child_env, llama_log, flags):
+    """Start the local llama.cpp server subprocess."""
+    return subprocess.Popen([
+        str(binary), "-m", str(model), "--host", "127.0.0.1", "--port", "8081",
+        "--alias", "voiceops", "-ngl", "99", "-c", "4096", "--parallel", "1",
+        "--jinja", "--chat-template-kwargs", json.dumps({"enable_thinking": False}),
+        "--cors-origins", "localhost",
+    ], cwd=binary.parent, env=child_env, stdout=llama_log, stderr=subprocess.STDOUT, creationflags=flags)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-browser", action="store_true")
@@ -42,7 +52,8 @@ def main():
         raise SystemExit("Setup is incomplete. Run .\\setup.ps1 first.")
     log_dir = ROOT / "runtime/logs"
     log_dir.mkdir(parents=True, exist_ok=True)
-    processes = []
+    llm = None
+    backend = None
     database_started = False
     child_env = os.environ.copy()
     child_env["HF_HUB_OFFLINE"] = "1"
@@ -55,31 +66,33 @@ def main():
             print("Starting the local demo database...", flush=True)
             database_started = start_database()
             BookingStore().initialize()
-            llm = subprocess.Popen([
-                str(binaries[0]), "-m", str(model), "--host", "127.0.0.1", "--port", "8081",
-                "--alias", "voiceops", "-ngl", "99", "-c", "4096", "--parallel", "1",
-                "--jinja", "--chat-template-kwargs", json.dumps({"enable_thinking": False}),
-                "--cors-origins", "localhost",
-            ], cwd=binaries[0].parent, env=child_env, stdout=llama_log, stderr=subprocess.STDOUT, creationflags=flags)
-            processes.append(llm)
+            llm = launch_llm(binaries[0], model, child_env, llama_log, flags)
             print("Loading Qwen on the GPU...", flush=True)
             wait_ready("http://127.0.0.1:8081/health", llm)
             backend = subprocess.Popen([
                 sys.executable, "-m", "uvicorn", "voiceops.server:app", "--host", "127.0.0.1", "--port", "8080",
             ], cwd=ROOT, env=child_env, stdout=backend_log, stderr=subprocess.STDOUT, creationflags=flags)
-            processes.append(backend)
             wait_ready("http://127.0.0.1:8080/api/status", backend)
             print("VoiceOps is ready at http://127.0.0.1:8080. Press Ctrl+C to stop.", flush=True)
             if not args.no_browser:
                 webbrowser.open("http://127.0.0.1:8080")
-            while llm.poll() is None and backend.poll() is None:
+            restarts = 0
+            while backend.poll() is None:
+                if llm.poll() is not None:
+                    restarts += 1
+                    if restarts > 5:
+                        raise RuntimeError("llama-server stopped repeatedly. See runtime/logs/llama.log.")
+                    print(f"llama-server exited ({llm.returncode}); restarting ({restarts}/5)...", flush=True)
+                    llm = launch_llm(binaries[0], model, child_env, llama_log, flags)
+                    wait_ready("http://127.0.0.1:8081/health", llm)
+                    print("llama-server restarted.", flush=True)
                 time.sleep(1)
-            raise RuntimeError("A VoiceOps process stopped. See runtime/logs.")
+            raise RuntimeError("The VoiceOps backend stopped. See runtime/logs/backend.log.")
         except KeyboardInterrupt:
             print("Stopping VoiceOps...", flush=True)
         finally:
-            for process in reversed(processes):
-                if process.poll() is None:
+            for process in (backend, llm):
+                if process is not None and process.poll() is None:
                     process.terminate()
                     try:
                         process.wait(timeout=10)
