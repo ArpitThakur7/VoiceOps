@@ -57,6 +57,7 @@ class ManualSupport:
         self.offered, self.attempted, self.skipped, self.resolved = [], [], [], []
         self.previous_cases = []
         self.branch = None
+        self.step_translations = {}
         self.on_offer = lambda: None
 
     def snapshot(self):
@@ -84,10 +85,17 @@ class ManualSupport:
         self.active_step = self.procedure = None
         self.offered, self.attempted, self.skipped, self.resolved = [], [], [], []
 
+    async def _offer_passage(self, response_id, passage, step):
+        if hasattr(self.library, "step_translations"):
+            translations = await self.read(self.library.step_translations, response_id, passage["passage_id"])
+            if translations:
+                self.step_translations.update(translations)
+        return self.offer(response_id, passage, step)
+
     async def continue_procedure(self, response_id, step):
         current_passages = await self.read(self.library.active_passages, response_id, self.model_id)
         if any(p["passage_id"] == self.procedure["passage_id"] for p in current_passages):
-            return self.offer(response_id, self.procedure, step)
+            return await self._offer_passage(response_id, self.procedure, step)
         self.reset_case(self.model_id, "")
         self.status = "identifying"
         return "The manual has been revised. What is the current error code or symptom?"
@@ -186,7 +194,7 @@ class ManualSupport:
                 rows = await self.read(self.library.active_passages, response_id, self.model_id)
                 passage = next((p for p in rows if p["passage_id"] == selection["passage_id"]), None)
                 if passage:
-                    return self.offer(response_id, passage, passage["steps"][0])
+                    return await self._offer_passage(response_id, passage, passage["steps"][0])
             self.status = "unsupported"
             return "I don't have a current reviewed step for that answer. Would you like an operator or a service visit?"
         if not active:
@@ -204,8 +212,16 @@ class ManualSupport:
             self.reset_case(selected, old_question)
         if appliance:
             self.appliance = appliance
-        elif selected in {"Aster D100", "Aster D200"}:
-            self.appliance = "dishwasher"
+        elif selected:
+            self.appliance = await self.read(self.library.model_appliance, response_id, selected)
+        branch = None
+        branch_checked = False
+        if self.model_id and not self.active_step and self.status != "awaiting_next" and not (self.branch and not has_issue):
+            target_q = text if has_issue else (self.question or text)
+            branch = await self.read(self.library.matching_branch, response_id, self.model_id, target_q)
+            branch_checked = True
+            if branch and not has_issue and not self.question:
+                has_issue = True
         if has_issue or (self.model_id and not model_signal and not self.question):
             if self.question != text and self.procedure:
                 self.reset_case(self.model_id, text)
@@ -229,28 +245,14 @@ class ManualSupport:
 
         self.status = "searching"
         self.branch = None
-        if (self.model_id == "Aster D100" and re.search(r"\b(display|screen)\b", self.question, re.I)
-                and re.search(r"\b(strange|odd|wrong|unusual)\b", self.question, re.I)
-                and not extract_code(self.question)):
-            rows = await self.read(self.library.active_passages, response_id, self.model_id)
-            display = {p["section"]: p["passage_id"] for p in rows}
-            if "Blank display" in display and "Clock icon" in display:
-                self.status = "clarifying"
-                self.branch = {"prompt": "Is the display blank, or does it show a clock icon?",
-                               "choices": [{"aliases": ["blank", "first"], "passage_id": display["Blank display"]},
-                                           {"aliases": ["clock", "second", "timer"], "passage_id": display["Clock icon"]}]}
-                return self.branch["prompt"]
-        if (self.model_id in {"Aster D100", "Aster D200"} and re.search(r"\b(noise|noisy|sound|loud)\b", self.question, re.I)
-                and not re.search(r"\b(buttons?|beep\w*|chime|during|washing|running)\b", self.question, re.I)
-                and not extract_code(self.question)):
-            rows = await self.read(self.library.active_passages, response_id, self.model_id)
-            quiet = next((p for p in rows if p["section"] == "Quiet mode"), None)
-            if quiet:
-                self.status = "clarifying"
-                self.branch = {"prompt": "Do you hear it when pressing a button, or during the wash cycle?",
-                               "choices": [{"aliases": ["button","buttons","pressing","beep","beeps","first"], "passage_id": quiet["passage_id"]},
-                                           {"aliases": ["washing","running","during","wash","cycle","second"], "passage_id": None}]}
-                return self.branch["prompt"]
+        if not branch_checked:
+            branch = await self.read(self.library.matching_branch, response_id, self.model_id, self.question)
+        if branch:
+            self.status = "clarifying"
+            if branch.get("prompt_hi"):
+                self.step_translations[branch["prompt"]] = branch["prompt_hi"]
+            self.branch = branch
+            return self.branch["prompt"]
         self.dialogue.emit("tool_started", name="search_manual", source="voice", response_id=response_id)
         result = await self.read(self.library.search_manual, response_id, self.model_id, self.question)
         self.dialogue.emit("tool_finished", name="search_manual", outcome=result["status"], response_id=response_id)
@@ -271,6 +273,6 @@ class ManualSupport:
         for passage in passages:
             step = passage["steps"][0]
             if step["id"] == choice:
-                return self.offer(response_id, passage, step)
+                return await self._offer_passage(response_id, passage, step)
         self.status = "unsupported"
         return "I couldn't select a supported manual step for that description. Can you give the exact error code, or ask for an operator?"

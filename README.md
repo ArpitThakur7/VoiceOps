@@ -45,7 +45,7 @@ flowchart TD
     C --> G["Kokoro speaks · browser plays the reply"]
 ```
 
-- **Grounded answers.** The agent retrieves reviewed passages for the identified model. Each spoken step links to a specific PDF page and revision. [Manual retrieval and review](docs/manual-support.md)
+- **Grounded answers.** The agent retrieves reviewed passages for the identified model from an [Open Knowledge Format (OKF) bundle](knowledge/index.md) synced with SHA-256 PDF verification. Each spoken step links to a specific PDF page and revision. [Manual retrieval and review](docs/manual-support.md)
 - **Interruptible speech.** Whisper and Kokoro run on CPU, with Qwen3-4B on the GPU through llama.cpp. Text and queued audio carry the response ID so a caller can interrupt and correct a turn. **Replay → Turn timing** shows recognition, decision, and audio timings. [Response handling](backend/voiceops/response_guards.py) · [Architecture](docs/architecture.md)
 - **Recoverable bookings.** The application checks the proposal and explicit consent before saving a visit. A persistent operation ID lets it recover an accepted confirmation after a disconnect. Cancellation and rescheduling each require a fresh confirmation. [Booking workflow](backend/voiceops/workflow.py) · [Recovery](docs/phase4.md) · [Handoff](docs/phase5.md)
 
@@ -91,7 +91,7 @@ For later launches, run `.\start.ps1` from the project folder. In the studio, wa
 
 Choose **हिन्दी · Hindi** or **Hinglish · Hindi + English** under **Call language**, then start the conversation. Try **“मेरे dishwasher की service fee कितनी है?”** or **“मेरे डिशवॉशर का डिस्प्ले खाली है।”** The transcript shows what Whisper heard. Hindi mode sets the recognition language to Hindi. Hinglish lets multilingual Whisper detect the language on each turn. Both modes use a local Hindi voice for the common support and booking replies.
 
-After reviewing a proposed visit, say **“बुकिंग पक्की करें”** to confirm, or **“अभी बुक मत करो”** to defer. VoiceOps checks the original transcript for confirmation. Manual citations retain their original English text. Custom manual steps and some less common replies also use English.
+After reviewing a proposed visit, say **“बुकिंग पक्की करें”** to confirm, or **“अभी बुक मत करो”** to defer. VoiceOps checks the original transcript for confirmation. Manual citations retain their original English text. Custom OKF manual steps speak Hindi when `## Localized Steps (hi)` is authored, and otherwise use English.
 
 Existing installations can add the multilingual recognizer by running `.\setup.ps1` again. New installations include it. The retrieval confusion matrix and the original booking benchmarks above used English queries and calls. [Speech configuration](backend/voiceops/pipeline.py) · [Reproduce the language checks](evaluations/README.md#hindi-and-hinglish-calls)
 
@@ -110,6 +110,7 @@ For one synthetic call or the 20-call regression suite, leave the studio running
 ```powershell
 .\.venv\Scripts\python.exe scripts\smoke_voice.py
 .\.venv\Scripts\python.exe scripts\evaluate_heldout.py
+.\.venv\Scripts\python.exe scripts\manual_library.py validate-okf
 ```
 
 For frontend development, use `npm.cmd run dev --prefix apps/web` alongside the launcher. To rebuild the studio served by the backend, use `npm.cmd run build --prefix apps/web`.

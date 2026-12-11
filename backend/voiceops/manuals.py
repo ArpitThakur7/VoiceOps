@@ -261,6 +261,62 @@ class ManualLibrary:
             return [row["model_id"] for row in conn.execute(
                 "SELECT model_id FROM manual_revisions WHERE state='active' ORDER BY model_key")]
 
+    def model_appliance(self, model_id):
+        with self.connect() as conn:
+            row = conn.execute(
+                "SELECT appliance FROM manual_revisions WHERE model_key=%s AND state='active'",
+                (key(model_id),),
+            ).fetchone()
+            return row["appliance"] if row else None
+
+    def matching_branch(self, model_id, question):
+        with self.connect() as conn:
+            rows = conn.execute(
+                """SELECT b.prompt, b.prompt_hi, b.match_groups, b.when_none,
+                          b.exclude_if_error_code, b.choices
+                   FROM manual_branches b
+                   JOIN manual_revisions r ON r.model_key=b.model_key AND r.revision=b.revision
+                   WHERE b.model_key=%s AND r.state='active'
+                   ORDER BY b.source_path""",
+                (key(model_id),),
+            ).fetchall()
+        has_code = bool(extract_code(question))
+        for row in rows:
+            if row["exclude_if_error_code"] and has_code:
+                continue
+            if not all(any(re.search(r"\b" + re.escape(t) + r"\b", question, re.I) for t in group)
+                       for group in row["match_groups"]):
+                continue
+            if any(re.search(r"\b" + re.escape(t) + r"\b", question, re.I) for t in row["when_none"]):
+                continue
+            return {"prompt": row["prompt"], "prompt_hi": row["prompt_hi"], "choices": row["choices"]}
+        return None
+
+    def step_translations(self, passage_id, language="hi"):
+        with self.connect() as conn:
+            passage = conn.execute("SELECT steps FROM manual_passages WHERE passage_id=%s", (passage_id,)).fetchone()
+            if not passage:
+                return {}
+            step_map = {step["id"]: step["text"] for step in passage["steps"]}
+            rows = conn.execute(
+                "SELECT step_id, text FROM manual_step_translations WHERE step_id = ANY(%s) AND language=%s",
+                (list(step_map), language),
+            ).fetchall()
+            return {step_map[row["step_id"]]: row["text"] for row in rows if row["step_id"] in step_map}
+
+    def okf_documents(self):
+        with self.connect() as conn:
+            return conn.execute(
+                "SELECT path, doc_type, title, tags, metadata, sha256, updated_at FROM okf_documents ORDER BY path"
+            ).fetchall()
+
+    def okf_document(self, path):
+        with self.connect() as conn:
+            return conn.execute(
+                "SELECT path, doc_type, title, tags, metadata, body, sha256, updated_at FROM okf_documents WHERE path=%s",
+                (path,),
+            ).fetchone()
+
     def resolve_models(self, utterance):
         matches = []
         for model in self.models():

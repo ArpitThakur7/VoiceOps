@@ -220,9 +220,11 @@ operation receipt records what happened to that particular request. See the [Pha
 ## Future data model
 
 The current schema stores services, slots, proposals, bookings, confirmation operations,
-conversation events, operator handoffs and their text messages. The replay reads a snapshot
+conversation events, operator handoffs and their text messages, plus versioned PDF manuals,
+support cases, and synced Open Knowledge Format (`okf_documents`, `manual_branches`,
+`manual_step_translations`) records. The replay reads a snapshot
 by session ID. A handoff pauses the voice workflow and transfers the caller to a durable local
-text conversation. See the [Phase 5 guide](phase5.md). The [held-out evaluation](../evaluations/README.md)
+text conversation. See the [Phase 5 guide](phase5.md) and [Manual support](manual-support.md). The [held-out evaluation](../evaluations/README.md)
 audits these tables and writes per-run reports under the local runtime directory. Authenticated
 customer and operator identities remain future work.
 

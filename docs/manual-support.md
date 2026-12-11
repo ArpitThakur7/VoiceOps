@@ -21,6 +21,23 @@ Inspect the extracted physical pages. Populate the empty `passages` array with t
 
 Approval activates the entire review for the model. Previous citations still resolve to the original PDF. A change to the approved steps or PDF needs a new revision. Restarting VoiceOps preserves imported manuals.
 
+## Author and sync in Open Knowledge Format (OKF)
+
+VoiceOps also stores reviewed manuals, clarification branches, Hindi step localizations, and demo service policies in a Git-native Open Knowledge Format bundle under [`knowledge/`](../knowledge/index.md):
+
+- `knowledge/index.md` and `knowledge/log.md` track the bundle manifest and dated change history.
+- `knowledge/policies/diagnostic-visit.md` defines the demo service policy and localized wording.
+- `knowledge/appliances/<model>/index.md` links `manual_passage` Markdown files (`## Verified Passage`, `## Spoken Steps`, optional `## Localized Steps (hi)`) and declarative `troubleshooting_branch` rules (`match_groups`, `when_none`, `prompt`, `prompt_hi`, `choices`).
+
+Validate or sync an OKF directory into PostgreSQL using the same PDF excerpt and SHA-256 verification gates:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\manual_library.py validate-okf
+.\.venv\Scripts\python.exe scripts\manual_library.py sync-okf
+```
+
+Database initialization syncs `knowledge/` automatically on startup without overwriting immutable approved revisions.
+
 ## Measure retrieval
 
 The frozen suite covers exact codes, paraphrases, ambiguous models, unsupported questions and revision changes. It creates an isolated database schema. To compare the optional local CPU encoder with PostgreSQL full-text retrieval, run the following after setup.

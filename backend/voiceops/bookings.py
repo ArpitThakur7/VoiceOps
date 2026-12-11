@@ -9,6 +9,7 @@ from voiceops.database import connect
 from voiceops.migrations import phase_four, phase_five, operator_handoffs
 from voiceops.manuals import initialize_manuals, upgrade_demo_display_manual
 from voiceops.cases import initialize_cases, record_case
+from voiceops.okf import OKF_ROOT, initialize_okf, sync_okf_bundle
 
 DEMO_CUSTOMER = "local-demo"
 LOCAL_ZONE = ZoneInfo("Asia/Kolkata")
@@ -77,6 +78,9 @@ class BookingStore:
             initialize_manuals(conn)
             initialize_cases(conn)
             upgrade_demo_display_manual(conn)
+            initialize_okf(conn)
+            if OKF_ROOT.is_dir():
+                sync_okf_bundle(conn)
             for appliance in APPLIANCES:
                 conn.execute("""INSERT INTO services VALUES (%s,%s,%s,49900,'INR',60,%s,%s)
                                 ON CONFLICT (id) DO NOTHING""",

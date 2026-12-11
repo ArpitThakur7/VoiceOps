@@ -248,6 +248,21 @@ async def manual_pdf(passage_id: str):
     return Response(pdf, media_type="application/pdf", headers={"X-Content-Type-Options": "nosniff"})
 
 
+@app.get("/api/knowledge")
+async def knowledge_index():
+    from voiceops.manuals import ManualLibrary
+    return {"documents": await database_call(ManualLibrary().okf_documents)}
+
+
+@app.get("/api/knowledge/{doc_path:path}")
+async def knowledge_document(doc_path: str):
+    from voiceops.manuals import ManualLibrary
+    doc = await database_call(ManualLibrary().okf_document, doc_path)
+    if not doc:
+        raise HTTPException(404, "OKF document not found.")
+    return doc
+
+
 @app.get("/api/history/{session_id}")
 async def replay(session_id: str):
     saved = await database_call(timeline.read, session_id)

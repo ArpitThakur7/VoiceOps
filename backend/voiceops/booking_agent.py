@@ -52,7 +52,7 @@ class BookingLLM(OwnedLLM):
 
     async def push_frame(self, frame, direction=FrameDirection.DOWNSTREAM):
         if isinstance(frame, LLMTextFrame) and self.dialogue.language != "en":
-            frame.text = hindi_reply(frame.text)
+            frame.text = hindi_reply(frame.text, self.workflow.support.step_translations)
         await super().push_frame(frame, direction)
 
     async def _english_request(self, raw):

@@ -5,6 +5,7 @@ import { BookingPanel } from "./BookingPanel";
 import { ReplayPanel } from "./ReplayPanel";
 import { ManualSources } from "./ManualSources";
 import { CasePanel, LabelPhoto } from "./CasePanel";
+import { KnowledgePanel } from "./KnowledgePanel";
 import { HandoffRoom, OperatorQueue } from "./OperatorPanel";
 
 import { VoiceVisual } from "./VoiceVisual";
@@ -366,6 +367,7 @@ export function App() {
           <HandoffRoom key={callerTicket} id={callerTicket} role="caller" /></section>}
         <OperatorQueue />
         <CasePanel connection={active && !paused && phase !== "connecting" ? connection.current : null}/>
+        <KnowledgePanel />
         <ReplayPanel />
         <details className="activity">
           <summary>
