@@ -437,3 +437,8 @@
 - Implemented `backend/voiceops/okf.py` and schema migration 10 (`okf_documents`, `manual_branches`, `manual_step_translations`, and `manual_revisions.appliance`) so `BookingStore.initialize()` and `scripts/manual_library.py` (`validate-okf` and `sync-okf`) validate bundle links and PDF SHA-256 provenance before syncing into PostgreSQL.
 - Replaced hardcoded Aster D100/D200 clarification trees and appliance mappings in `ManualSupport` and dynamic step translation lookups in `BookingLLM` with OKF-synced database records, added read-only `/api/knowledge` endpoints, and added the studio `Knowledge base (OKF)` inspector panel.
 - Verified `validate-okf` (20 documents, 2 manuals, 3 branches, 1 policy), `evaluate_manuals.py` (39/40 lexical retrieval, `quality_gate_passed: true`, zero wrong-model/stale/unapproved results), all 106 backend tests (including isolated OKF bundle/branch/Hindi tests), 9 frontend tests, the production web build, and `pip check`. Human microphone and physical speaker trials remain pending.
+
+## Section 49 — redesigned project README
+
+- Redesigned `README.md` with visual capability badges, quick navigation links, capability highlights, an updated end-to-end Mermaid pipeline diagram, local hardware/stack breakdown, the Open Knowledge Format (`knowledge/`) layout, a unified evaluation scorecard (including Hindi/Hinglish calls and automated test counts), and a collapsible developer/documentation reference.
+- Verified every local file reference and Markdown section anchor programmatically; physical human microphone trials remain pending.
