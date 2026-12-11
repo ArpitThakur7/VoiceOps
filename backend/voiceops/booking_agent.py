@@ -10,7 +10,11 @@ from openai import APIError
 from voiceops.bookings import BookingError
 from voiceops.label_photo import confirmed_label_text
 from voiceops.facts import update_appliance
-from voiceops.languages import COMMANDS, CONFIRM, confirmation_words, hindi_reply, identifiers, normalize_identifiers, phrase_key
+from voiceops.languages import (
+    COMMANDS, CONFIRM, confirmation_words, detect_turn_language,
+    hindi_reply, hinglish_reply, identifiers, normalize_identifiers, phrase_key,
+)
+from voiceops.manual_support import ISSUE, MODEL, REPEAT
 from voiceops.manuals import extract_code
 from voiceops.response_guards import OwnedLLM, _response_scope
 from voiceops.workflow import Lookup, Selection, NoArguments, SavedSelection, slot_label, receipt_text
@@ -45,15 +49,55 @@ def required_tool(text, has_slots, has_saved=False):
     return None
 
 
+_UNVERIFIED_OFFER_RE = re.compile(
+    r"\b\d+\s*rupees?\b|\b(?:costs?|fees?|prices?)\s+(?:are|is)\b"
+    r"|\b(?:slots?\s+(?:are|is)|policy\s+(?:is|covers|includes)|warranty\s+covers)\b"
+    r"|\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow)\b",
+    re.I,
+)
+_UNREVIEWED_REPAIR_RE = re.compile(
+    r"\b(?:unplug|power\s+cord|circuit\s+breaker|wiring|voltage|screwdriver|disassemble|"
+    r"back\s+panel|drain\s+hose|inlet\s+valve|filter|pump|motor|heating\s+element|"
+    r"thermostat|fuse|reset\s+button|hold\s+the\s+button|press\s+the\s+button|"
+    r"replace\s+the|remove\s+the|open\s+the|check\s+the\s+(?:hose|pipe|plug|outlet|breaker|wiring|drain|filter))\b"
+    r"|(?:प्लग\s+निकाल|तार\s+चेक|स्क्रू|पेंच|पैनल\s+खोल|फ़िल्टर\s+साफ|फिल्टर\s+साफ़|मोटर\s+चेक|पाइप\s+चेक)",
+    re.I,
+)
+_CONVERSATIONAL_TURN_RE = re.compile(
+    r"\b(?:speak|talk|reply)\s+(?:in\s+)?(?:english|hindi|hinglish)\b"
+    r"|\b(?:do you|can you)\s+(?:hear|understand|speak)\b"
+    r"|^(?:hi|hello|hey|namaste|good\s+(?:morning|afternoon|evening)|how\s+are\s+you|who\s+are\s+you|what\s+can\s+you\s+do|thank(?:s| you))\b",
+    re.I,
+)
+
+
 class BookingLLM(OwnedLLM):
     def __init__(self, dialogue, workflow, **kwargs):
         super().__init__(dialogue, **kwargs)
         self.workflow = workflow
 
     async def push_frame(self, frame, direction=FrameDirection.DOWNSTREAM):
-        if isinstance(frame, LLMTextFrame) and self.dialogue.language != "en":
-            frame.text = hindi_reply(frame.text, self.workflow.support.step_translations)
+        if isinstance(frame, LLMTextFrame):
+            if self.dialogue.language == "hi":
+                frame.text = hindi_reply(frame.text, self.workflow.support.step_translations)
+            elif self.dialogue.language == "hinglish" and getattr(self.dialogue, "reply_language", "hinglish") != "en":
+                frame.text = hinglish_reply(frame.text, self.workflow.support.step_translations)
         await super().push_frame(frame, direction)
+
+    def _update_reply_language(self, raw: str):
+        if re.search(r"\b(?:speak|talk|reply)\s+(?:in\s+)?english\b", raw, re.I):
+            self.dialogue.reply_language = "en"
+            return
+        if re.search(r"\b(?:speak|talk|reply)\s+(?:in\s+)?(?:hindi|hinglish)\b", raw, re.I) or detect_turn_language(raw) == "hinglish":
+            self.dialogue.reply_language = "hinglish"
+            return
+        alpha_words = re.findall(r"[a-z]+", raw.casefold())
+        explicit_en = bool(re.search(
+            r"\b(?:hi|hello|hey|english|thanks|thank|sorry|help|please|what|how|why|who|can|could|would|do|does|did|is|are)\b",
+            raw, re.I,
+        ))
+        if len(alpha_words) >= 3 or explicit_en:
+            self.dialogue.reply_language = "en"
 
     @staticmethod
     def _grounded_translation(original: str, translated: str) -> bool:
@@ -82,6 +126,8 @@ class BookingLLM(OwnedLLM):
         if key in COMMANDS:
             return COMMANDS[key]
         original = normalize_identifiers(raw)
+        if self.dialogue.language == "hinglish" and detect_turn_language(original) == "en" and original.isascii():
+            return original
         orig_key = phrase_key(original)
         if orig_key in COMMANDS:
             return COMMANDS[orig_key]
@@ -166,6 +212,8 @@ class BookingLLM(OwnedLLM):
         response_id = _response_scope.get()
         try:
             raw = self.dialogue.latest_user_text
+            if self.dialogue.language == "hinglish" and raw and raw.strip():
+                self._update_reply_language(raw)
             text = raw if self.dialogue.language == "en" else await self._english_request(raw)
             self.workflow.current(response_id)
             if text and self.dialogue.language != "en":
@@ -218,9 +266,14 @@ class BookingLLM(OwnedLLM):
                 await self.push_frame(LLMTextFrame(reply))
                 return
             selecting_visit = self.workflow.slots and re.search(r"\b(?:prepare|choose|select)\b", text, re.I)
+            conversational_turn = bool(
+                _CONVERSATIONAL_TURN_RE.search(text)
+                and not (ISSUE.search(text) or MODEL.search(text) or extract_code(text)
+                         or update_appliance(None, text) or REPEAT.search(text))
+            )
             support = None
             attempts_before = list(self.workflow.support.attempted)
-            if not selecting_visit:
+            if not selecting_visit and not conversational_turn:
                 support = await self._case_advice(text, response_id)
                 if not support:
                     support = await self.workflow.support.reply(text, response_id, self._choose_manual_step,
@@ -261,6 +314,22 @@ class BookingLLM(OwnedLLM):
                                         + json.dumps(snapshot["receipt"]) + ". Numbered saved bookings: "
                                         + json.dumps(saved) + ". Current workflow: " + snapshot["mode"] + ".")
             required = required_tool(text, bool(offered), bool(saved))
+            if self.dialogue.language == "hinglish" and not required:
+                if getattr(self.dialogue, "reply_language", "hinglish") == "hinglish":
+                    messages[0]["content"] = messages[0]["content"].replace(
+                        "Reply in plain spoken English,",
+                        "Reply warmly in natural conversational Hinglish using Devanagari script for Hindi words mixed with simple English nouns "
+                        "(such as dishwasher, model, error code, service visit, slot, confirm, cancel), never Romanized Hindi like 'mera' or 'kya',",
+                    ) + " Never invent DIY repair steps, prices, slots, or bookings."
+                    messages[-1] = {
+                        **messages[-1],
+                        "content": str(messages[-1]["content"]) + " (Use a tool if needed, otherwise reply in Devanagari+English Hinglish.)",
+                    }
+                else:
+                    messages[0]["content"] += (
+                        " The caller is speaking English; reply naturally and concisely in plain spoken English, "
+                        "at most two short sentences. Never invent DIY repair steps, prices, slots, or bookings."
+                    )
             choice = {"type": "function", "function": {"name": required}} if required else "auto"
             async with asyncio.timeout(25):
                 completion = await self._client.chat.completions.create(
@@ -290,15 +359,16 @@ class BookingLLM(OwnedLLM):
                         "No booking has been saved. Check availability, review a proposal, then say confirm booking.")
                 elif self.dialogue.appliance and re.search(r"\b(?:which|what) appliance\b", request, re.I):
                     text = f"Your {self.dialogue.appliance}."
-                elif re.search(r"\b(proposal|availability|available|appointments?|visits?|slots?|rupees?|prices?|fees?|polic(?:y|ies))\b", text, re.I):
+                elif _UNVERIFIED_OFFER_RE.search(text):
                     text = "Ask me to check the service policy or available slots, and I will read them from the demo database."
-                else:
-                    # Even if a caller paraphrases a fault outside the router's
-                    # vocabulary, unreviewed model-generated instructions never reach TTS.
+                elif _UNREVIEWED_REPAIR_RE.search(text):
+                    # Block unreviewed DIY repair instructions when no reviewed manual step matched.
                     if self.dialogue.appliance:
                         text = f"For your {self.dialogue.appliance}, tell me the model and the error code or symptom, or ask for a service visit."
                     else:
                         text = "Tell me your appliance model and symptom, or ask for a service visit."
+                else:
+                    text = text.strip() or "Tell me your appliance model and symptom, or ask for a service visit."
             # Tool facts and write acknowledgments use application-rendered speech.
             # Buffer the model decision so speculative pre-tool text is never spoken.
             await self.push_frame(LLMTextFrame(text))

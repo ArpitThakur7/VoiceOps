@@ -220,16 +220,30 @@ class OwnedKokoro(KokoroTTSService):
                 return
             display_text = f" {chunk}" if context_id in started else chunk
             tagged = False
-            async with aclosing(super().run_tts(chunk, context_id)) as stream:
-                async for frame in stream:
-                    if not self.dialogue.accepts(response_id):
-                        return
-                    frame.metadata[RESPONSE_ID] = response_id
-                    if isinstance(frame, TTSAudioRawFrame) and not tagged:
-                        frame.metadata[SPOKEN_TEXT] = display_text
-                        started.add(context_id)
-                        tagged = True
-                    yield frame
+            settings = getattr(self, "_settings", None)
+            saved_voice_lang = None
+            if settings is not None and self.dialogue.language == "hinglish":
+                saved_voice_lang = (settings.voice, settings.language)
+                if re.search(r"[\u0900-\u097F]", chunk):
+                    settings.voice = "hf_alpha"
+                    settings.language = "hi"
+                else:
+                    settings.voice = "af_heart"
+                    settings.language = "en-us"
+            try:
+                async with aclosing(super().run_tts(chunk, context_id)) as stream:
+                    async for frame in stream:
+                        if not self.dialogue.accepts(response_id):
+                            return
+                        frame.metadata[RESPONSE_ID] = response_id
+                        if isinstance(frame, TTSAudioRawFrame) and not tagged:
+                            frame.metadata[SPOKEN_TEXT] = display_text
+                            started.add(context_id)
+                            tagged = True
+                        yield frame
+            finally:
+                if saved_voice_lang is not None:
+                    settings.voice, settings.language = saved_voice_lang
 
 
 class OutputGuard(FrameProcessor):

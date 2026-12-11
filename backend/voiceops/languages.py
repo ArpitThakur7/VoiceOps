@@ -167,6 +167,13 @@ REPLIES = {
         "कृपया अपने उपकरण का नाम बताइए या उपलब्ध समय पूछिए।",
     "That booking step was not completed. Please use its on-screen button or try again.":
         "बुकिंग का यह चरण पूरा नहीं हो सका। कृपया स्क्रीन वाले बटन का इस्तेमाल करें या फिर से कहें।",
+    "Speak in English": "Speak in English",
+    "Demo diagnostic visit only. The visit fee excludes parts and repairs.":
+        "यह सिर्फ demo checkup है, इसमें parts और repair शामिल नहीं हैं।",
+    "No payment is collected. A real technician will not be dispatched.":
+        "कोई payment नहीं ली जाती, और यह demo mode है तो real technician नहीं आएगा।",
+    "You may cancel or reschedule a future demo visit after reviewing and confirming the change.":
+        "आप अपनी upcoming demo visit को review करके cancel या reschedule भी कर सकते हैं।",
     "The local model took too long. Please try that request again.":
         "स्थानीय मॉडल से जवाब मिलने में समय लग गया। कृपया अपनी बात फिर से कहिए।",
     "The local model took too long or is restarting. Please try that request again.":
@@ -180,32 +187,145 @@ REPLIES = {
 }
 
 
-def hindi_reply(text, step_translations=None):
+HINGLISH_WORDS = frozenset({
+    "mera", "meri", "mere", "miri", "mujhe", "mujhko", "humara", "hamara",
+    "aap", "aapka", "aapki", "aapke", "apna", "apni", "apne", "tum", "tumhara",
+    "kya", "kaise", "kaisa", "kaisi", "kitna", "kitni", "kitne",
+    "kab", "kahan", "kaha", "kyun", "kyu", "kyunki", "kyon",
+    "nahi", "nahin", "nhi", "haan", "hanji", "hain", "hoon", "hai", "tha", "thi",
+    "theek", "thik", "accha", "achha", "acha", "sahi", "galat", "bilkul",
+    "abhi", "pehle", "baad", "jaldi", "phir", "fir", "lekin", "magar",
+    "karo", "karna", "karni", "karenge", "kijiye", "kar",
+    "raha", "rahi", "rahe", "hoga", "hogi", "gaya", "gayi",
+    "chalu", "kaam", "paani", "pani", "batao", "bataiye", "bata",
+    "dikh", "dikha", "dikhai", "samajh", "smjh", "mein", "chahiye",
+    "bhej", "bhejo", "bhejna", "pakki", "sunai", "awaz", "aawaz", "awaj",
+    "dikkat", "pareshani", "khul", "chal", "ruko", "rukiye", "madad",
+    "namaste", "namaskar", "dhanyavaad", "shukriya", "kripya",
+    "koi", "kuch", "yahan", "wahan", "idhar", "udhar",
+    "wala", "wali", "wale", "toh", "bhai", "yaar", "bohot", "bahut", "zyada", "thoda", "thodi",
+})
+
+_HINGLISH_PHRASES_RE = re.compile(r"\b(?:band ho|kar do|ho raha|ho rahi|ho gaya|ho gayi|bata do|de do|le lo)\b")
+
+
+def detect_turn_language(text):
+    """Return 'hinglish' for Hindi/Hinglish utterances and 'en' for pure English."""
+    if not text or not text.strip():
+        return "en"
+    if re.search(r"[\u0900-\u097F]", text):
+        return "hinglish"
+    lowered = text.casefold()
+    words = set(re.findall(r"[a-z]+", lowered))
+    if words & HINGLISH_WORDS or _HINGLISH_PHRASES_RE.search(lowered):
+        return "hinglish"
+    return "en"
+
+
+HINDI_PATTERNS = (
+    (r"^Your ([^.]+)\.$", r"आपका \1।"),
+    (r"For your (.+?), tell me the model and the error code or symptom, or ask for a service visit\.",
+     r"आपके \1 का मॉडल और समस्या बताइए, या सर्विस विज़िट के लिए पूछिए।"),
+    (r"For ([^,\n]+), page (\d+)\.", r"\1 के मैनुअल का पन्ना \2।"),
+    (r"What error code or symptom do you see on your (.+?)\?", r"आपके \1 पर क्या कोड या समस्या दिख रही है?"),
+    (r"Continuing the (.+?) case\.", r"\1 का केस फिर से खोल लिया है।"),
+    (r"I found an? (.+?) visit\. (.+?), for (\d+) rupees\.", r"\1 की विज़िट का समय \2 है। शुल्क \3 रुपये है।"),
+    (r"Review the demo (.+?) visit on (.+?), in (.+?), for (\d+) rupees\.", r"डेमो \1 विज़िट का प्रस्ताव देखिए। समय \2, क्षेत्र \3 और शुल्क \4 रुपये है।"),
+    (r"Review cancellation of your demo (.+?) visit on (.+?)\.", r"\1 की \2 वाली डेमो विज़िट रद्द करने का प्रस्ताव देखिए।"),
+    (r"Review moving your demo (.+?) visit to (.+?), for (\d+) rupees\.", r"\1 की डेमो विज़िट का नया समय \2 और शुल्क \3 रुपये है।"),
+    (r"Your demo (.+?) visit is confirmed for (.+?)\.", r"आपकी \1 की डेमो विज़िट \2 के लिए पक्की हो गई है।"),
+    (r"Your visit is confirmed for (.+?)\.", r"आपकी विज़िट \1 के लिए पक्की है।"),
+    (r"The demo (.+?) diagnostic visit costs (\d+) rupees and lasts (\d+) minutes\.",
+     r"\1 की डेमो जाँच का शुल्क \2 रुपये है और इसकी अवधि \3 मिनट है।"),
+    (r"Your demo (.+?) visit has been cancelled\.", r"आपकी \1 की डेमो विज़िट रद्द हो गई है।"),
+    (r"Your demo (.+?) visit has been rescheduled to (.+?)\.", r"आपकी \1 की डेमो विज़िट का नया समय \2 है।"),
+    (r"I couldn't verify a reviewed step for that issue in the (.+?) manual\. You can ask for an operator\.",
+     r"\1 के मैनुअल में इस समस्या का जाँचा हुआ कदम नहीं मिला। आप ऑपरेटर से बात कर सकते हैं।"),
+)
+
+HINGLISH_REPLIES = {
+    "What is the exact model on the appliance label? I need one model to look up its manual.":
+        "आपके appliance के लेबल पर exact model क्या लिखा है? बताइए तो मैं उसका manual चेक करूँ।",
+    "I couldn't understand that turn. Please repeat the appliance model or your request.":
+        "माफ़ कीजिए, आपकी बात साफ़ सुनाई नहीं दी। आप appliance का model या सवाल फिर से बोलेंगे?",
+    "Tell me your appliance model and symptom, or ask for a service visit.":
+        "आप अपने appliance का model और issue बताइए, या चाहें तो service visit के लिए भी बोल सकते हैं।",
+    "Did that help?": "क्या इससे problem ठीक हुई?",
+    "Did that step resolve the issue?": "क्या इस step से issue solve हुआ?",
+    "I'm glad that worked. I've marked the issue resolved.": "बढ़िया, issue solve हो गया! मैंने इसे resolved mark कर दिया है।",
+    "Did you try the step from the manual, or would you like me to repeat it?":
+        "क्या आपने manual वाला step try किया, या मैं उसे एक बार फिर बताऊँ?",
+    "I've stopped troubleshooting.": "ठीक है, मैंने troubleshooting यहीं रोक दी है।",
+    "How is the appliance behaving now?": "अब आपका appliance कैसा चल रहा है?",
+    "There are no available demo slots in the next seven days.":
+        "अगले 7 दिनों में कोई demo slot available नहीं है।",
+    "You have no saved demo bookings.": "अभी आपकी कोई saved demo booking नहीं है।",
+    "The saved booking reference is on screen. No payment was taken.":
+        "आपका booking reference स्क्रीन पर है। कोई payment नहीं लिया गया है।",
+    "Choose a slot on screen or say prepare the first slot.":
+        "स्क्रीन पर कोई slot चुन लीजिए, या बोलिए 'पहला स्लॉट चुनें'।",
+    "Say confirm booking or press Confirm demo booking to save it.":
+        "बुक करने के लिए 'confirm booking' बोलिए या स्क्रीन पर Confirm बटन दबाइए।",
+    "The booking reference stays the same.": "आपका booking reference same रहेगा।",
+    "Your saved visits are on screen.": "आपकी saved visits स्क्रीन पर दिख रही हैं।",
+    "Please name your appliance or ask for available visits.":
+        "बताइए किस appliance में issue है, या available visit slots पूछ लीजिए।",
+    "Please clarify which appliance needs the visit.":
+        "बताइए किस appliance के लिए service visit चाहिए।",
+    "Demo diagnostic visit only. The visit fee excludes parts and repairs.":
+        "यह सिर्फ demo checkup है, इसमें parts और repair शामिल नहीं हैं।",
+    "No payment is collected. A real technician will not be dispatched.":
+        "कोई payment नहीं ली जाती, और यह demo mode है तो real technician नहीं आएगा।",
+    "You may cancel or reschedule a future demo visit after reviewing and confirming the change.":
+        "आप अपनी upcoming demo visit को review करके cancel या reschedule भी कर सकते हैं।",
+    "The local model took too long. Please try that request again.":
+        "जवाब आने में थोड़ा समय लग गया। एक बार फिर से बोलेंगे?",
+    "The local model took too long or is restarting. Please try that request again.":
+        "सिस्टम अभी तैयार हो रहा है। कृपया अपनी बात एक बार फिर बोलिए।",
+}
+
+HINGLISH_PATTERNS = (
+    (r"^Your ([^.]+)\.$", r"आपका \1।"),
+    (r"For your (.+?), tell me the model and the error code or symptom, or ask for a service visit\.",
+     r"आपके \1 के लिए model और error code या issue बताइए, या service visit के लिए बोल सकते हैं।"),
+    (r"For ([^,\n]+), page (\d+)\.", r"\1 के मैनुअल का पन्ना \2।"),
+    (r"What error code or symptom do you see on your (.+?)\?", r"आपके \1 पर कौन सा error code या issue आ रहा है?"),
+    (r"Continuing the (.+?) case\.", r"\1 का case फिर से खोल लिया है।"),
+    (r"I found an? (.+?) visit\. (.+?), for (\d+) rupees\.", r"\1 का visit slot \2 को available है, और fee \3 रुपये है।"),
+    (r"Review the demo (.+?) visit on (.+?), in (.+?), for (\d+) rupees\.",
+     r"\1 की demo visit का proposal देख लीजिए: \2 को, \3 में, fee \4 रुपये है।"),
+    (r"Review cancellation of your demo (.+?) visit on (.+?)\.",
+     r"\1 की \2 वाली demo visit cancel करने का proposal देख लीजिए।"),
+    (r"Review moving your demo (.+?) visit to (.+?), for (\d+) rupees\.",
+     r"\1 की demo visit को \2 पर shift करने का proposal देख लीजिए, fee \3 रुपये है।"),
+    (r"Your demo (.+?) visit is confirmed for (.+?)\.", r"आपकी \1 की demo visit \2 के लिए confirm हो गई है।"),
+    (r"Your visit is confirmed for (.+?)\.", r"आपकी visit \1 के लिए confirm हो गई है।"),
+    (r"The demo (.+?) diagnostic visit costs (\d+) rupees and lasts (\d+) minutes\.",
+     r"\1 की demo checkup visit की fee \2 रुपये है और यह \3 minutes की होती है।"),
+    (r"Your demo (.+?) visit has been cancelled\.", r"आपकी \1 की demo visit cancel हो गई है।"),
+    (r"Your demo (.+?) visit has been rescheduled to (.+?)\.", r"आपकी \1 की demo visit अब \2 के लिए reschedule हो गई है।"),
+    (r"I couldn't verify a reviewed step for that issue in the (.+?) manual\. You can ask for an operator\.",
+     r"\1 के manual में इस issue का exact step नहीं मिला। आप चाहें तो operator से बात कर सकते हैं।"),
+)
+
+
+def _apply_reply_rules(text, table, patterns, step_translations=None):
     if step_translations:
         for original, translated in step_translations.items():
             text = text.replace(original, translated)
-    for original, translated in REPLIES.items():
+    for original, translated in table.items():
         text = text.replace(original, translated)
-    patterns = (
-        (r"^Your ([^.]+)\.$", r"आपका \1।"),
-        (r"For your (.+?), tell me the model and the error code or symptom, or ask for a service visit\.",
-         r"आपके \1 का मॉडल और समस्या बताइए, या सर्विस विज़िट के लिए पूछिए।"),
-        (r"For ([^,\n]+), page (\d+)\.", r"\1 के मैनुअल का पन्ना \2।"),
-        (r"What error code or symptom do you see on your (.+?)\?", r"आपके \1 पर क्या कोड या समस्या दिख रही है?"),
-        (r"Continuing the (.+?) case\.", r"\1 का केस फिर से खोल लिया है।"),
-        (r"I found an? (.+?) visit\. (.+?), for (\d+) rupees\.", r"\1 की विज़िट का समय \2 है। शुल्क \3 रुपये है।"),
-        (r"Review the demo (.+?) visit on (.+?), in (.+?), for (\d+) rupees\.", r"डेमो \1 विज़िट का प्रस्ताव देखिए। समय \2, क्षेत्र \3 और शुल्क \4 रुपये है।"),
-        (r"Review cancellation of your demo (.+?) visit on (.+?)\.", r"\1 की \2 वाली डेमो विज़िट रद्द करने का प्रस्ताव देखिए।"),
-        (r"Review moving your demo (.+?) visit to (.+?), for (\d+) rupees\.", r"\1 की डेमो विज़िट का नया समय \2 और शुल्क \3 रुपये है।"),
-        (r"Your demo (.+?) visit is confirmed for (.+?)\.", r"आपकी \1 की डेमो विज़िट \2 के लिए पक्की हो गई है।"),
-        (r"Your visit is confirmed for (.+?)\.", r"आपकी विज़िट \1 के लिए पक्की है।"),
-        (r"The demo (.+?) diagnostic visit costs (\d+) rupees and lasts (\d+) minutes\.",
-         r"\1 की डेमो जाँच का शुल्क \2 रुपये है और इसकी अवधि \3 मिनट है।"),
-        (r"Your demo (.+?) visit has been cancelled\.", r"आपकी \1 की डेमो विज़िट रद्द हो गई है।"),
-        (r"Your demo (.+?) visit has been rescheduled to (.+?)\.", r"आपकी \1 की डेमो विज़िट का नया समय \2 है।"),
-        (r"I couldn't verify a reviewed step for that issue in the (.+?) manual\. You can ask for an operator\.",
-         r"\1 के मैनुअल में इस समस्या का जाँचा हुआ कदम नहीं मिला। आप ऑपरेटर से बात कर सकते हैं।"),
-    )
     for pattern, replacement in patterns:
         text = re.sub(pattern, replacement, text)
     return text
+
+
+def hindi_reply(text, step_translations=None):
+    return _apply_reply_rules(text, REPLIES, HINDI_PATTERNS, step_translations)
+
+
+def hinglish_reply(text, step_translations=None):
+    # Overlay conversational Hinglish phrasing over the full Hindi table so
+    # less common prompts still stay natural Hindi rather than raw English.
+    merged = {**REPLIES, **HINGLISH_REPLIES}
+    return _apply_reply_rules(text, merged, HINGLISH_PATTERNS, step_translations)

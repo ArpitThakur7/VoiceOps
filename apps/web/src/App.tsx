@@ -66,7 +66,8 @@ export function App() {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const [phase, setPhase] = useState("idle");
-  const [language, setLanguage] = useState<"en" | "hi" | "hinglish">("en");
+  const [language, setLanguage] = useState<"en" | "hi" | "hinglish">("hinglish");
+  const languageTouched = useRef(false);
   const [error, setError] = useState("");
   const [session, setSession] = useState(emptySession);
   const messages = session.messages;
@@ -136,6 +137,7 @@ export function App() {
 
   async function pickScenario(phrase: string, nextLang?: "en" | "hi" | "hinglish") {
     if (!active && nextLang && (nextLang === "en" || status?.multilingual_ready !== false)) {
+      languageTouched.current = true;
       setLanguage(nextLang);
     }
     setScenarioCue(phrase);
@@ -154,7 +156,11 @@ export function App() {
     try {
       const response = await fetch("/api/status");
       if (!response.ok) throw new Error();
-      setStatus(await response.json());
+      const nextStatus = await response.json();
+      setStatus(nextStatus);
+      if (!languageTouched.current && nextStatus.multilingual_ready === false) {
+        setLanguage("en");
+      }
     } catch {
       setStatus(null);
     }
@@ -306,7 +312,12 @@ export function App() {
     speaking: "VoiceOps is speaking.",
   }[phase];
   const defaults = status?.models ?? modelNames;
-  const models = language === "en" ? defaults : { ...defaults, stt: "Whisper small · multilingual", tts: "Kokoro 82M · hf_alpha" };
+  const models =
+    language === "en"
+      ? defaults
+      : language === "hinglish"
+        ? { ...defaults, stt: "Whisper small · bilingual", tts: "Kokoro 82M · EN + HI" }
+        : { ...defaults, stt: "Whisper small · multilingual", tts: "Kokoro 82M · hf_alpha" };
   const displayPhase = paused ? "paused" : muted && phase === "listening" ? "muted" : phase;
   const preparingVoice =
     active &&
@@ -429,10 +440,10 @@ export function App() {
               </button>
             )}
             <div className="call-controls">
-              {!active && <label>Call language <select value={language} onChange={e => setLanguage(e.target.value as typeof language)}>
-                <option value="en">English (English only)</option>
-                <option value="hi">हिन्दी · Hindi</option>
-                <option value="hinglish">Hinglish · Hindi + English</option>
+              {!active && <label>Call language <select value={language} onChange={e => { languageTouched.current = true; setLanguage(e.target.value as typeof language); }}>
+                <option value="hinglish">Auto · English + Hindi / Hinglish</option>
+                <option value="en">English only</option>
+                <option value="hi">हिन्दी · Hindi only</option>
               </select></label>}
               {!active && mics.length > 0 && <label>Microphone <select className="mic-select" value={micId} onChange={e => setMicId(e.target.value)}>
                 <option value="">System default</option>
@@ -520,7 +531,7 @@ export function App() {
                     Microphone audio stays on-device. Transcripts and actions are saved locally.
                     {language === "en" && status?.multilingual_ready !== false && (
                       <> Speaking Hindi or Hinglish?{" "}
-                        <button type="button" className="inline-link" onClick={() => setLanguage("hinglish")}>
+                        <button type="button" className="inline-link" onClick={() => { languageTouched.current = true; setLanguage("hinglish"); }}>
                           Switch to Hinglish
                         </button>.
                       </>
@@ -547,7 +558,7 @@ export function App() {
           >
             <div className="panel-top">
               <span className="panel-name"><Icon name="chat"/> Live transcript</span>
-              <span className="subtle">{{en: "English", hi: "हिन्दी", hinglish: "Hinglish"}[language]}{session.appliance ? ` · ${session.appliance}` : ""}</span>
+              <span className="subtle">{{en: "English", hi: "हिन्दी", hinglish: "EN · HI Hinglish"}[language]}{session.appliance ? ` · ${session.appliance}` : ""}</span>
             </div>
             <div className="messages" aria-live="polite" ref={transcriptList} tabIndex={0}
               role="region" aria-label="Transcript messages"

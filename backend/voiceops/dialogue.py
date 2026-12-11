@@ -26,6 +26,7 @@ class Dialogue:
     def __init__(self, send, clock=time.monotonic, *, language="en"):
         self.send = send
         self.language = language
+        self.reply_language = "hinglish" if language == "hinglish" else ("hi" if language == "hi" else "en")
         self.clock = clock
         self.started = clock()
         self.sequence = 0

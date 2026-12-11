@@ -5,6 +5,7 @@ from contextlib import suppress
 import gc
 import logging
 import os
+import re
 import threading
 
 import ctranslate2
@@ -34,6 +35,8 @@ from pipecat.transcriptions.language import Language
 from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
+from pipecat.utils.time import time_now_iso8601
+from pipecat.utils.types import assert_given
 
 from voiceops.config import ROOT, KOKORO_PATH, VOICES_PATH, WHISPER_PATH, MULTILINGUAL_WHISPER_PATH, LLM_URL, LLM_API_KEY, SYSTEM_PROMPT
 from voiceops.dialogue import Dialogue
@@ -137,6 +140,76 @@ class _CachedWhisperSTT(WhisperSTTService):
                 raise ValueError(unsupported)
             return
         super()._load()
+
+
+def _join_whisper_segments(segments, no_speech_prob):
+    parts = []
+    for segment in segments:
+        if no_speech_prob is None or segment.no_speech_prob < no_speech_prob:
+            text = segment.text.strip()
+            if text:
+                parts.append(text)
+    return " ".join(parts)
+
+
+def _transcribe_bilingual(model, audio_float, *, hotwords=None, initial_prompt=None, no_speech_prob=0.55):
+    """Auto-detect English vs Hindi/Hinglish and fall back to Hindi if uncertain or Urdu."""
+    segments, info = model.transcribe(
+        audio_float,
+        language=None,
+        hotwords=hotwords,
+        initial_prompt=initial_prompt,
+    )
+    segment_list = list(segments)
+    text = _join_whisper_segments(segment_list, no_speech_prob)
+    detected = getattr(info, "language", None)
+    prob = float(getattr(info, "language_probability", 0.0) or 0.0)
+    has_urdu = bool(re.search(r"[\u0600-\u06FF]", text))
+    has_any_speech = any(s.text.strip() for s in segment_list)
+    needs_hi_retry = (
+        (not text and has_any_speech)
+        or detected not in {"en", "hi"}
+        or has_urdu
+        or (detected == "en" and prob < 0.72)
+    )
+    if needs_hi_retry and segment_list:
+        hi_segments, _ = model.transcribe(
+            audio_float,
+            language="hi",
+            hotwords=hotwords,
+            initial_prompt=initial_prompt,
+        )
+        hi_text = _join_whisper_segments(list(hi_segments), no_speech_prob)
+        cleaned_hi = re.sub(r"[\u0600-\u06FF]+", "", hi_text).strip()
+        if cleaned_hi:
+            return cleaned_hi, Language.HI
+    cleaned = re.sub(r"[\u0600-\u06FF]+", "", text).strip()
+    resolved = Language.EN if detected == "en" else Language.HI
+    return cleaned, resolved
+
+
+class _BilingualWhisperSTT(_CachedWhisperSTT):
+    """Whisper STT for mixed English + Hindi/Hinglish sessions."""
+
+    async def run_stt(self, audio: bytes):
+        if not self._model:
+            yield ErrorFrame("Whisper model not available")
+            return
+        await self.start_processing_metrics()
+        audio_float = np.frombuffer(audio, dtype=np.int16).astype(np.float32) / 32768.0
+        text, resolved = await asyncio.to_thread(
+            _transcribe_bilingual,
+            self._model,
+            audio_float,
+            hotwords=assert_given(self._settings.hotwords),
+            initial_prompt=assert_given(self._settings.initial_prompt),
+            no_speech_prob=assert_given(self._settings.no_speech_prob),
+        )
+        await self.stop_processing_metrics()
+        if text:
+            await self._handle_transcription(text, True, resolved)
+            logger.debug(f"Bilingual transcription ({resolved}): [{text}]")
+            yield TranscriptionFrame(text, self._user_id, time_now_iso8601(), resolved)
 
 
 def bounded_messages(messages: list[dict]) -> list[dict]:
@@ -251,10 +324,12 @@ def warm_bilingual_tts():
 
 def load_speech_services(language="en"):
     english = language == "en"
-    recognition_language = Language.EN if english else Language.HI
+    bilingual = language == "hinglish"
+    recognition_language = Language.EN if english else (None if bilingual else Language.HI)
     model_path = str(WHISPER_PATH if english else MULTILINGUAL_WHISPER_PATH)
     whisper_model, device, compute_type = _get_whisper_engine(model_path, english)
-    stt = _CachedWhisperSTT(
+    stt_cls = _BilingualWhisperSTT if bilingual else _CachedWhisperSTT
+    stt = stt_cls(
         cached_model=whisper_model,
         device=device,
         compute_type=compute_type,
@@ -318,8 +393,13 @@ async def run_voice_session(connection, speech_services, dialogue=None, workflow
         workflow.publish()
         response_id = dialogue.begin_response()
         greeting_text = "Hi, I'm VoiceOps. Tell me about your appliance problem."
-        if dialogue.language != "en":
+        if dialogue.language == "hi":
             greeting_text = "नमस्ते! आपके उपकरण में क्या दिक्कत आ रही है? आप हिंदी या इंग्लिश में बता सकते हैं।"
+        elif dialogue.language == "hinglish":
+            greeting_text = (
+                "Hi, I'm VoiceOps! आप English, Hindi, या Hinglish में बात कर सकते हैं। "
+                "बताइए, आपके appliance में क्या issue आ रहा है?"
+            )
         greeting = TTSSpeakFrame(greeting_text)
         greeting.metadata[RESPONSE_ID] = response_id
         await worker.queue_frame(greeting)

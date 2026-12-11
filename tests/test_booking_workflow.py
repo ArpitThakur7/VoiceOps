@@ -11,8 +11,9 @@ from voiceops.bookings import BookingError
 from voiceops.booking_agent import BookingLLM
 from voiceops import server
 from voiceops.dialogue import Dialogue
-from voiceops.languages import hindi_reply, normalize_identifiers
-from voiceops.response_guards import _response_scope
+from voiceops.languages import detect_turn_language, hindi_reply, hinglish_reply, normalize_identifiers
+from voiceops.pipeline import _transcribe_bilingual
+from voiceops.response_guards import OwnedKokoro, OwnedLLM, _response_scope
 from voiceops.workflow import BookingWorkflow
 
 
@@ -366,3 +367,133 @@ def test_hindi_phonetic_normalization_and_grounded_translation():
     assert not BookingLLM._grounded_translation("Mera Aster D100 shows E24", "My Aster D200 shows E24")
     assert BookingLLM._grounded_translation("Mera Aster D one hundred", "My Aster D100")
     assert not BookingLLM._grounded_translation("Mera dishwasher kharab hai", "My Aster D200 is broken")
+
+
+def test_turn_language_detection_and_hinglish_replies():
+    assert detect_turn_language("My dishwasher shows E24") == "en"
+    assert detect_turn_language("The rubber band inside is loose") == "en"
+    assert detect_turn_language("Mera dishwasher chal nahi raha bhai") == "hinglish"
+    assert detect_turn_language("Haanji awaz aa rahi hai") == "hinglish"
+    assert detect_turn_language("मेरा dishwasher काम नहीं कर रहा") == "hinglish"
+    assert "लेबल" in hinglish_reply("What is the exact model on the appliance label? I need one model to look up its manual.")
+    assert "499 रुपये" in hinglish_reply("The demo dishwasher diagnostic visit costs 499 rupees and lasts 60 minutes.")
+
+
+@pytest.mark.asyncio
+async def test_hinglish_conversation_adapts_english_hinglish_and_guards_unsafe_repairs(store, monkeypatch):
+    dialogue = Dialogue(lambda value: None, language="hinglish")
+    flow = BookingWorkflow("hinglish-chat", dialogue, store)
+    service = BookingLLM(dialogue, flow, api_key="local")
+    captured = []
+
+    async def capture(self_llm, frame, direction=None):
+        captured.append(frame.text)
+
+    async def fake_english_request(raw):
+        return {
+            "मेरा dishwasher काम नहीं कर रहा": "My dishwasher is not working.",
+            "कोई अजीब सी गंध आ रही है": "There is a strange burning smell.",
+            "Aster D100": "Aster D100",
+        }.get(raw, raw)
+
+    replies = iter([
+        SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content="Hi! I'm doing well. How can I help with your appliance today?", tool_calls=[]))]),
+        SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content="Unplug the machine and open the back panel with a screwdriver.", tool_calls=[]))]),
+        SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content="Sure, let's continue in English. What error code do you see?", tool_calls=[]))]),
+    ])
+
+    async def fake_completion(**kwargs):
+        return next(replies)
+
+    monkeypatch.setattr(OwnedLLM, "push_frame", capture)
+    monkeypatch.setattr(service, "_english_request", fake_english_request)
+    monkeypatch.setattr(service._client.chat.completions, "create", fake_completion)
+    try:
+        for turn in ("Hello, how are you?", "कोई अजीब सी गंध आ रही है", "Aster D100", "Speak in English please"):
+            rid = dialogue.begin_response(turn)
+            dialogue.finish_generation(rid)
+            token = _response_scope.set(rid)
+            try:
+                await service._process_context(LLMContext([{"role": "system", "content": "demo"}, {"role": "user", "content": turn}]))
+            finally:
+                _response_scope.reset(token)
+    finally:
+        await service._client.close()
+
+    assert captured[0] == "Hi! I'm doing well. How can I help with your appliance today?"
+    assert "model और issue बताइए" in captured[1]
+    assert dialogue.reply_language == "en"  # switched back only on explicit English turn
+    assert captured[2] == "आपके Aster D100 पर कौन सा error code या issue आ रहा है?"
+    assert captured[3].startswith("Sure, let's continue in English.")
+
+
+def test_bilingual_whisper_fallback_handles_english_urdu_and_low_confidence_hindi():
+    from pipecat.transcriptions.language import Language
+    import numpy as np
+
+    class FakeModel:
+        def __init__(self, responses):
+            self.responses = responses
+            self.calls = []
+
+        def transcribe(self, audio, *, language, hotwords=None, initial_prompt=None):
+            self.calls.append(language)
+            return self.responses[language]
+
+    audio = np.zeros(1600, dtype=np.float32)
+    en_model = FakeModel({
+        None: ([SimpleNamespace(text="Hello, can you hear me?", no_speech_prob=0.1)],
+               SimpleNamespace(language="en", language_probability=0.92)),
+    })
+    assert _transcribe_bilingual(en_model, audio) == ("Hello, can you hear me?", Language.EN)
+    assert en_model.calls == [None]
+
+    low_en_model = FakeModel({
+        None: ([SimpleNamespace(text="Hello, mirror dishwasher.", no_speech_prob=0.1)],
+               SimpleNamespace(language="en", language_probability=0.51)),
+        "hi": ([SimpleNamespace(text="हेलो मेरा dishwasher चल नहीं रहा।", no_speech_prob=0.1)],
+               SimpleNamespace(language="hi", language_probability=0.9)),
+    })
+    assert _transcribe_bilingual(low_en_model, audio) == ("हेलो मेरा dishwasher चल नहीं रहा।", Language.HI)
+    assert low_en_model.calls == [None, "hi"]
+
+    urdu_model = FakeModel({
+        None: ([SimpleNamespace(text="بائی میرے واشنگ مشین", no_speech_prob=0.1)],
+               SimpleNamespace(language="ur", language_probability=0.85)),
+        "hi": ([SimpleNamespace(text="भाई मेरी वॉशिंग मशीन", no_speech_prob=0.1)],
+               SimpleNamespace(language="hi", language_probability=0.95)),
+    })
+    assert _transcribe_bilingual(urdu_model, audio) == ("भाई मेरी वॉशिंग मशीन", Language.HI)
+
+
+@pytest.mark.asyncio
+async def test_owned_kokoro_switches_voice_per_sentence_in_hinglish(monkeypatch):
+    from pipecat.frames.frames import TTSAudioRawFrame
+    from pipecat.services.kokoro.tts import KokoroTTSService
+
+    recorded = []
+
+    async def fake_parent_run_tts(self, chunk, context_id):
+        recorded.append((chunk, self._settings.voice, self._settings.language))
+        yield TTSAudioRawFrame(audio=b"\x00\x00" * 240, sample_rate=24000, num_channels=1, context_id=context_id)
+
+    monkeypatch.setattr(KokoroTTSService, "run_tts", fake_parent_run_tts)
+    tts = object.__new__(OwnedKokoro)
+    tts.dialogue = Dialogue(lambda value: None, language="hinglish")
+    rid = tts.dialogue.begin_response("hi")
+    tts._settings = SimpleNamespace(voice="hf_alpha", language="hi")
+    token = _response_scope.set(rid)
+    try:
+        frames = [frame async for frame in tts.run_tts("Hi, I'm VoiceOps! आपके appliance में क्या issue है?", "ctx1")]
+    finally:
+        _response_scope.reset(token)
+
+    assert len(frames) == 2
+    assert recorded == [
+        ("Hi, I'm VoiceOps!", "af_heart", "en-us"),
+        ("आपके appliance में क्या issue है?", "hf_alpha", "hi"),
+    ]
+    assert (tts._settings.voice, tts._settings.language) == ("hf_alpha", "hi")
