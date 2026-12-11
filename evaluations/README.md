@@ -1,5 +1,9 @@
 # Held-out voice calls
 
+## Hindi and Hinglish calls
+
+With the local studio running and idle, run `.\.venv\Scripts\python.exe scripts\evaluate_languages.py`. A synthetic caller speaks through WebRTC, and the runner checks the reply and decoded audio. The output in `runtime/language-calls.json` includes each script, actual transcript, reply, and time to first decoded reply audio. These fixtures exercise model clarification and a fee lookup. They do not measure accuracy across human speakers or accents.
+
 ## Comparing the updated agent
 
 The local backend in the December 5 scored run corresponds to commit `755d407`.

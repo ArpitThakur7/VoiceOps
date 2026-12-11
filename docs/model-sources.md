@@ -9,9 +9,10 @@ prioritizes local operation within this laptop's memory and VRAM budget.
 | Pipecat | [pipecat-ai](https://github.com/pipecat-ai/pipecat), 1.17.0 | Audio frame pipeline and WebRTC |
 | faster-whisper | [SYSTRAN](https://github.com/SYSTRAN/faster-whisper), Python version in requirements.lock | CPU int8 transcription |
 | Whisper small.en | [model repository](https://huggingface.co/Systran/faster-whisper-small.en), revision d1d751a5f8271d482d14ca55d9e2deeebbae577f | English speech recognition |
+| Whisper small multilingual | [pinned model repository](https://huggingface.co/Systran/faster-whisper-small/tree/536b0662742c02347bc0e980a01041f333bce120) | Hindi and mixed Hindi-English speech recognition on CPU |
 | Qwen3 4B | [official GGUF repository](https://huggingface.co/Qwen/Qwen3-4B-GGUF), Q4_K_M, revision bc640142c66e1fdd12af0bd68f40445458f3869b | Local conversation generation |
 | llama.cpp | [official releases](https://github.com/ggml-org/llama.cpp/releases/tag/b12921), b12921 Windows CUDA 12.4 | GPU inference server |
-| Kokoro 82M | [model card](https://huggingface.co/hexgrad/Kokoro-82M), v1.0, af_heart voice | Speech synthesis |
+| Kokoro 82M | [model card](https://huggingface.co/hexgrad/Kokoro-82M), v1.0 | Local synthesis with af_heart for English and hf_alpha for Hindi and Hinglish |
 | Kokoro ONNX | [official conversion release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) | Local ONNX weights and voices |
 | Silero VAD | [upstream project](https://github.com/snakers4/silero-vad), model bundled by Pipecat | Voice activity detection |
 

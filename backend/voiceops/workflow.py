@@ -15,6 +15,7 @@ from voiceops.manual_support import ManualSupport, STILL_PRESENT
 from voiceops.manuals import ManualLibrary
 from voiceops.cases import CaseStore
 from voiceops.facts import update_appliance
+from voiceops.languages import confirmation_words
 
 
 class Lookup(BaseModel):
@@ -267,9 +268,10 @@ class BookingWorkflow:
             self.last_request = text
             phrase = normalise(text).removeprefix("yes ")
             confirmations = {"confirm booking": "book", "confirm cancellation": "cancel", "confirm reschedule": "reschedule"}
-            if phrase in confirmations:
+            consent = phrase if self.dialogue.language == "en" else confirmation_words(self.dialogue.latest_user_text)
+            if consent in confirmations:
                 if self.pending and self.dialogue.turn_id == self.pending["revision"] + 1:
-                    if self.pending["kind"] != confirmations[phrase]:
+                    if self.pending["kind"] != confirmations[consent]:
                         self.pending = None
                         await database_call(self.store.invalidate, self.session_id)
                         self.publish()

@@ -11,6 +11,7 @@ from voiceops.bookings import BookingError
 from voiceops.booking_agent import BookingLLM
 from voiceops import server
 from voiceops.dialogue import Dialogue
+from voiceops.languages import hindi_reply, normalize_identifiers
 from voiceops.response_guards import _response_scope
 from voiceops.workflow import BookingWorkflow
 
@@ -23,11 +24,45 @@ def workflow(store):
     return BookingWorkflow(uuid4().hex, dialogue, store)
 
 
+def test_bilingual_manuals_keep_the_reviewed_model_code_and_page(store):
+    from voiceops.manuals import ManualLibrary
+    library = ManualLibrary(store.connect)
+    for model in ("Aster D100", "Aster D200"):
+        for passage in library.active_passages(model):
+            for step in passage["steps"]:
+                rendered = hindi_reply(f"For {model}, page {passage['page']}. {step['text']} Did that help?")
+                assert f"{model} के मैनुअल का पन्ना {passage['page']}" in rendered
+                assert step["text"] not in rendered
+                if "E24" in step["text"]:
+                    assert "E24" in rendered
+    assert normalize_identifiers("एस्टर डी एक सौ पर ई चौबीस") == "Aster D100 पर E24"
+    assert normalize_identifiers("मेरे दिशवाशव की साविस्पी कितनी है") == "मेरे dishwasher की service fee कितनी है"
+    fallback = hindi_reply("For your dishwasher, tell me the model and the error code or symptom, or ask for a service visit.")
+    assert "dishwasher" in fallback and "मॉडल" in fallback
+    assert hindi_reply("Your dishwasher.") == "आपका dishwasher।"
+
+
 async def draft(workflow):
     rid = workflow.dialogue.response.id
     await workflow.execute("check_availability", {"appliance": "dishwasher", "area": "central"}, rid)
     await workflow.execute("prepare_booking", {"slot_number": 1}, rid)
     return dict(workflow.pending)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("raw", "expected"), [
+    ("बुकिंग पक्की करें।", True), ("बूकिंग पक्कि करें", True), ("booking confirm karo", True),
+    ("Yes confirm booking", True), ("अभी बुक मत करो", False),
+    ("बुकिंग पक्की करें?", False), ("अगर सस्ता है तो बुकिंग पक्की करें", False),
+    ("समय बदलने की पुष्टि करें", False),
+])
+async def test_hindi_consent_checks_original_transcript(workflow, raw, expected):
+    workflow.dialogue.language = "hinglish"
+    await draft(workflow)
+    rid = workflow.dialogue.begin_response(raw)
+    # Even an incorrect translation that drops a condition cannot authorize a write.
+    await workflow.begin_turn("confirm booking", rid)
+    assert bool(workflow.store.recent()) == expected
 
 
 @pytest.mark.asyncio

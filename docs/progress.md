@@ -424,3 +424,9 @@
 ## Section 46 — retrieval evaluation and language coverage
 
 - Published the three-outcome confusion matrix from the 40 recorded English manual queries and identified the missed Quiet mode paraphrase. Documented the English speech configuration and the scope of the voice evaluations.
+
+## Section 47 — Hindi and Hinglish speech support
+
+- Added a call language selector (`en`, `hi`, `hinglish`), pinned multilingual `whisper-small` asset setup, `Kokoro` `hf_alpha` synthesis with `HindiEnglishTokenizer` for mixed Hindi-English pronunciation, and bounded Qwen translation back into the English workflow.
+- Consent verification still inspects the original untranslated caller transcript so mistranslations or qualifiers cannot authorize a booking mutation. Added phonetic Devanagari term normalization, missing Hindi fallback replies, and regression tests covering bilingual manuals and consent gating.
+- Verified all 103 backend checks, 9 frontend checks, the production web build, `pip check`, and all three synthetic Hindi/Hinglish WebRTC calls (`4,467 ms`, `8,198 ms`, and `7,871 ms` to first decoded audio). Custom imported manual steps and human Hindi/Hinglish microphone trials remain unverified.

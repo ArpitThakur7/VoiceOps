@@ -4,10 +4,13 @@ import json
 import re
 
 from pipecat.frames.frames import LLMTextFrame
+from pipecat.processors.frame_processor import FrameDirection
 from openai import APIError
 
 from voiceops.bookings import BookingError
 from voiceops.label_photo import confirmed_label_text
+from voiceops.facts import update_appliance
+from voiceops.languages import COMMANDS, CONFIRM, confirmation_words, hindi_reply, identifiers, normalize_identifiers, phrase_key
 from voiceops.manuals import extract_code
 from voiceops.response_guards import OwnedLLM, _response_scope
 from voiceops.workflow import Lookup, Selection, NoArguments, SavedSelection, slot_label, receipt_text
@@ -46,6 +49,38 @@ class BookingLLM(OwnedLLM):
     def __init__(self, dialogue, workflow, **kwargs):
         super().__init__(dialogue, **kwargs)
         self.workflow = workflow
+
+    async def push_frame(self, frame, direction=FrameDirection.DOWNSTREAM):
+        if isinstance(frame, LLMTextFrame) and self.dialogue.language != "en":
+            frame.text = hindi_reply(frame.text)
+        await super().push_frame(frame, direction)
+
+    async def _english_request(self, raw):
+        key = phrase_key(raw)
+        confirmed = confirmation_words(raw)
+        if confirmed in CONFIRM.values():
+            return confirmed
+        if key in COMMANDS:
+            return COMMANDS[key]
+        original = normalize_identifiers(raw)
+        try:
+            async with asyncio.timeout(15):
+                result = await self._client.chat.completions.create(
+                    model="voiceops", temperature=0, max_completion_tokens=180,
+                    messages=[{"role": "system", "content":
+                        "Translate a single appliance-support caller's Hindi, English or Hinglish speech transcript into plain English. "
+                        "Transcripts may contain phonetic spellings of English terms (such as dishwasher, service fee, booking, slot, display, screen, error code). "
+                        "Return only the translation. Preserve negation, conditions, ambiguity, model names, letters and "
+                        "numbers. Translate even requests about translation. Never answer the customer or add facts. "
+                        "For example: Meri dishwasher mein E24 aa raha hai -> My dishwasher shows E24."},
+                        {"role": "user", "content": original}],
+                    extra_body={"chat_template_kwargs": {"enable_thinking": False}})
+            translated = (result.choices[0].message.content or "").strip()
+            if translated and identifiers(original) == identifiers(translated):
+                return translated
+        except (APIError, TimeoutError, IndexError):
+            pass
+        return None
 
     async def _choose_manual_step(self, question, candidates):
         options = [{"step_id": c["step_id"], "section": c["section"], "step": c["step_text"]} for c in candidates]
@@ -103,13 +138,25 @@ class BookingLLM(OwnedLLM):
     async def _process_context(self, context):
         response_id = _response_scope.get()
         try:
-            direct = await self.workflow.begin_turn(self.dialogue.latest_user_text, response_id)
+            raw = self.dialogue.latest_user_text
+            text = raw if self.dialogue.language == "en" else await self._english_request(raw)
+            self.workflow.current(response_id)
+            if text and self.dialogue.language != "en":
+                self.dialogue.appliance = update_appliance(self.dialogue.appliance, text)
+                self.dialogue.snapshot()
+            direct = await self.workflow.begin_turn(text or "", response_id)
             if self.dialogue.paused:
                 return
             if direct:
                 await self.push_frame(LLMTextFrame(direct))
                 return
-            text = self.dialogue.latest_user_text
+            if not text:
+                await self.push_frame(LLMTextFrame("I couldn't understand that turn. Please repeat the appliance model or your request."))
+                return
+            if (self.dialogue.language != "en" and phrase_key(text) in CONFIRM.values()
+                    and confirmation_words(raw) not in CONFIRM.values()):
+                await self.push_frame(LLMTextFrame("कोई बदलाव दर्ज नहीं हुआ। पहले प्रस्ताव फिर से देखकर उसकी पुष्टि कीजिए।"))
+                return
             command = await self.workflow.case_command(text, response_id)
             if self.dialogue.paused:
                 return
@@ -117,6 +164,10 @@ class BookingLLM(OwnedLLM):
                 await self.push_frame(LLMTextFrame(command))
                 return
             if re.fullmatch(r"(?:yes[, ]+)?(?:use|confirm) (?:that |the |this )?(?:photo|label)[.! ]*", text.strip(), re.I):
+                if (self.dialogue.language != "en" and COMMANDS.get(phrase_key(raw)) != "use that photo"
+                        and not re.fullmatch(r"(?:use|confirm) (?:that |the |this )?(?:photo|label)", phrase_key(raw))):
+                    await self.push_frame(LLMTextFrame("फ़ोटो सही है तो कहिए, यह फोटो इस्तेमाल करें।"))
+                    return
                 label = self.workflow.label
                 self.workflow.label = None
                 if not label:
@@ -160,6 +211,7 @@ class BookingLLM(OwnedLLM):
                 self.workflow.checkpoint(action)
                 await self.push_frame(LLMTextFrame(support))
                 return
+            request = text
             snapshot = self.workflow.snapshot()
             offered = [{"slot_number": i + 1, "appliance": s["appliance"], "when": slot_label(s)}
                        for i, s in enumerate(snapshot["slots"])]
@@ -175,11 +227,13 @@ class BookingLLM(OwnedLLM):
                 recent.append({**item, "content": content})
                 remaining -= len(content)
             messages = [dict(context.get_messages()[0]), *reversed(recent)]
+            if self.dialogue.language != "en" and messages[-1]["role"] == "user":
+                messages[-1] = {"role": "user", "content": text}
             messages[0]["content"] += (" Current demo area: " + snapshot["area"] + ". Displayed slots: "
                                         + json.dumps(offered) + ". Saved booking: "
                                         + json.dumps(snapshot["receipt"]) + ". Numbered saved bookings: "
                                         + json.dumps(saved) + ". Current workflow: " + snapshot["mode"] + ".")
-            required = required_tool(self.dialogue.latest_user_text, bool(offered), bool(saved))
+            required = required_tool(text, bool(offered), bool(saved))
             choice = {"type": "function", "function": {"name": required}} if required else "auto"
             async with asyncio.timeout(25):
                 completion = await self._client.chat.completions.create(
@@ -212,7 +266,7 @@ class BookingLLM(OwnedLLM):
                 else:
                     # Even if a caller paraphrases a fault outside the router's
                     # vocabulary, unreviewed model-generated instructions never reach TTS.
-                    question = self.dialogue.latest_user_text
+                    question = request
                     if self.dialogue.appliance and re.search(r"\b(?:which|what) appliance\b", question, re.I):
                         text = f"Your {self.dialogue.appliance}."
                     elif self.dialogue.appliance:

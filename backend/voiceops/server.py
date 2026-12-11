@@ -33,6 +33,7 @@ pipeline_logger.add(sys.stderr, level="INFO")
 
 
 class Offer(BaseModel):
+    language: Literal["en", "hi", "hinglish"] = "en"
     sdp: str = Field(min_length=10, max_length=64000)
     type: str = Field(pattern="^offer$")
 
@@ -166,22 +167,24 @@ async def status():
 
 @app.post("/api/offer")
 async def offer(body: Offer):
-    if missing_assets() or not await llm_ready() or not await asyncio.to_thread(database.healthy):
+    if body.language != "en" and missing_assets(body.language):
+        raise HTTPException(503, "Hindi speech assets are missing. Run setup.ps1 to install multilingual Whisper.")
+    if missing_assets(body.language) or not await llm_ready() or not await asyncio.to_thread(database.healthy):
         raise HTTPException(503, "Local models are unavailable. Run setup.ps1 and start.ps1.")
     session_id = await manager.reserve()
     try:
         from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
         from voiceops.pipeline import load_speech_services, run_voice_session
-        speech_services = await asyncio.to_thread(load_speech_services)
+        speech_services = await asyncio.to_thread(load_speech_services, body.language)
         connection = SmallWebRTCConnection(ice_servers=[])
         manager.connection = connection
         await database_call(timeline.start, session_id)
         recorder = TimelineRecorder(timeline, session_id, connection.send_app_message)
-        dialogue = Dialogue(recorder.send)
+        dialogue = Dialogue(recorder.send, language=body.language)
         manager.workflow = BookingWorkflow(session_id, dialogue)
         manager.recorder = recorder
         workflow = manager.workflow
-        dialogue.emit("session_started")
+        dialogue.emit("session_started", language=body.language)
         await connection.initialize(sdp=body.sdp, type=body.type)
 
         async def run():

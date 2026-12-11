@@ -105,9 +105,18 @@ def setup_kokoro():
         download(prefix + name, ROOT / "models" / name, checksum)
 
 
+def setup_multilingual_whisper():
+    revision = "536b0662742c02347bc0e980a01041f333bce120"
+    base = f"https://huggingface.co/Systran/faster-whisper-small/resolve/{revision}/"
+    files = {"model.bin": "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671",
+             "config.json": None, "tokenizer.json": None, "vocabulary.txt": None}
+    for name, digest in files.items():
+        download(base + name, ROOT / "models/whisper-small" / name, digest)
+
+
 if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=4) as pool:
-        futures = [pool.submit(fn) for fn in (setup_whisper, setup_kokoro, setup_llm, setup_runtime)]
+        futures = [pool.submit(fn) for fn in (setup_whisper, setup_multilingual_whisper, setup_kokoro, setup_llm, setup_runtime)]
         for future in futures:
             future.result()
     print("Local models and runtime are ready.", flush=True)

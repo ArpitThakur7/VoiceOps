@@ -7,6 +7,7 @@ MODELS = ROOT / "models"
 LLM_URL = "http://127.0.0.1:8081/v1"
 LLM_API_KEY = os.environ.get("VOICEOPS_LLM_API_KEY", "local")
 WHISPER_PATH = MODELS / "whisper-small.en"
+MULTILINGUAL_WHISPER_PATH = MODELS / "whisper-small"
 KOKORO_PATH = MODELS / "kokoro-v1.0.onnx"
 VOICES_PATH = MODELS / "voices-v1.0.bin"
 WEB_DIST = ROOT / "apps" / "web" / "dist"
@@ -38,6 +39,8 @@ SYSTEM_PROMPT = (
 )
 
 
-def missing_assets() -> list[str]:
-    required = [WHISPER_PATH / "model.bin", WHISPER_PATH / "config.json", KOKORO_PATH, VOICES_PATH]
+def missing_assets(language="en") -> list[str]:
+    model = WHISPER_PATH if language == "en" else MULTILINGUAL_WHISPER_PATH
+    required = [model / name for name in ("model.bin", "config.json", "tokenizer.json")]
+    required.extend((KOKORO_PATH, VOICES_PATH))
     return [str(path.relative_to(ROOT)) for path in required if not path.is_file()]

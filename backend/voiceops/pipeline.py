@@ -25,10 +25,11 @@ from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 
-from voiceops.config import KOKORO_PATH, VOICES_PATH, WHISPER_PATH, LLM_URL, LLM_API_KEY, SYSTEM_PROMPT
+from voiceops.config import KOKORO_PATH, VOICES_PATH, WHISPER_PATH, MULTILINGUAL_WHISPER_PATH, LLM_URL, LLM_API_KEY, SYSTEM_PROMPT
 from voiceops.dialogue import Dialogue
 from voiceops.response_guards import OwnedLLM, OwnedKokoro, OutputGuard, RESPONSE_ID
 from voiceops.turn_policy import FinalizedSpeechTimeout
+from voiceops.pronunciation import HindiEnglishTokenizer
 from voiceops.booking_agent import BookingLLM
 
 
@@ -118,18 +119,24 @@ class BrowserEvents(BaseObserver):
             self.dialogue.finish_generation(response_id)
 
 
-def load_speech_services():
+def load_speech_services(language="en"):
+    english = language == "en"
+    recognition_language = {"en": Language.EN, "hi": Language.HI, "hinglish": None}[language]
     stt = WhisperSTTService(
         device="cpu", compute_type="int8",
-        settings=WhisperSTTService.Settings(model=str(WHISPER_PATH), language=Language.EN),
+        settings=WhisperSTTService.Settings(model=str(WHISPER_PATH if english else MULTILINGUAL_WHISPER_PATH),
+                                            language=recognition_language),
     )
     tts = OwnedKokoro(
         model_path=str(KOKORO_PATH), voices_path=str(VOICES_PATH),
         # Cold CPU synthesis can exceed Pipecat's three-second audio queue timeout.
         # OwnedKokoro still cancels frames immediately when the caller interrupts.
         stop_frame_timeout_s=15.0,
-        settings=KokoroTTSService.Settings(voice="af_heart", language=Language.EN),
+        settings=KokoroTTSService.Settings(voice="af_heart" if english else "hf_alpha",
+                                          language=Language.EN if english else Language.HI),
     )
+    if not english:
+        tts._kokoro.tokenizer = HindiEnglishTokenizer(vocab=tts._kokoro.tokenizer.vocab)
     return stt, tts
 
 
@@ -169,6 +176,8 @@ async def run_voice_session(connection, speech_services, dialogue=None, workflow
         workflow.publish()
         response_id = dialogue.begin_response()
         greeting_text = "Hi, I'm VoiceOps. Tell me about your appliance problem."
+        if dialogue.language != "en":
+            greeting_text = "नमस्ते! आपके उपकरण में क्या दिक्कत आ रही है? आप हिंदी या इंग्लिश में बता सकते हैं।"
         dialogue.token(response_id, greeting_text)
         dialogue.finish_generation(response_id)
         greeting = TTSSpeakFrame(greeting_text)

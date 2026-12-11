@@ -45,6 +45,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", sync);
   }, []);
   const [phase, setPhase] = useState("idle");
+  const [language, setLanguage] = useState<"en" | "hi" | "hinglish">("en");
   const [error, setError] = useState("");
   const [session, setSession] = useState(emptySession);
   const messages = session.messages;
@@ -165,7 +166,7 @@ export function App() {
     }, setStream);
     connection.current = current;
     try {
-      await current.connect();
+      await current.connect(language);
     } catch (failure) {
       if (connection.current === current) {
         setError(
@@ -185,7 +186,8 @@ export function App() {
     thinking: "Finding the words…",
     speaking: "VoiceOps is speaking.",
   }[phase];
-  const models = status?.models ?? modelNames;
+  const defaults = status?.models ?? modelNames;
+  const models = language === "en" ? defaults : { ...defaults, stt: "Whisper small · multilingual", tts: "Kokoro 82M · hf_alpha" };
   const displayPhase = paused ? "paused" : muted && phase === "listening" ? "muted" : phase;
   return (
     <div className="shell" data-motion={moving ? "on" : "off"}>
@@ -247,6 +249,11 @@ export function App() {
               </button>
             )}
             <div className="call-controls">
+              {!active && <label>Call language <select value={language} onChange={e => setLanguage(e.target.value as typeof language)}>
+                <option value="en">English</option>
+                <option value="hi">हिन्दी · Hindi</option>
+                <option value="hinglish">Hinglish · Hindi + English</option>
+              </select></label>}
               {active ? (
                 <>
                   <button
@@ -310,7 +317,7 @@ export function App() {
           >
             <div className="panel-top">
               <span className="panel-name"><Icon name="chat"/> Live transcript</span>
-              <span className="subtle">English{session.appliance ? ` · ${session.appliance}` : ""}</span>
+              <span className="subtle">{{en: "English", hi: "हिन्दी", hinglish: "Hinglish"}[language]}{session.appliance ? ` · ${session.appliance}` : ""}</span>
             </div>
             <div className="messages" aria-live="polite" ref={transcriptList} tabIndex={0}
               role="region" aria-label="Transcript messages"

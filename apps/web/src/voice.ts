@@ -120,7 +120,7 @@ export class VoiceConnection {
     this.audio.autoplay = true;
   }
 
-  async connect() {
+  async connect(language = "en") {
     window.addEventListener("pagehide", this.onPageHide);
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -217,7 +217,7 @@ export class VoiceConnection {
     const response = await fetch("/api/offer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sdp: peer.localDescription?.sdp, type: "offer" }),
+      body: JSON.stringify({ sdp: peer.localDescription?.sdp, type: "offer", language }),
       signal: AbortSignal.timeout(120_000),
     });
     const answer = await response.json();

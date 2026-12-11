@@ -85,9 +85,15 @@ cd VoiceOps
 
 For later launches, run `.\start.ps1` from the project folder. In the studio, wait for **System online**, select **Start conversation**, and allow microphone access. Select **Enable audio** if prompted. **End session** releases the microphone. **Ctrl+C** in the launcher stops the servers. [Open the local studio](http://127.0.0.1:8080)
 
-**Demo scope.** One local identity can make one English call at a time, up to 10 minutes. Live audio and photos are processed in memory. Transcripts, replies, cases, and bookings are stored in local PostgreSQL. The appliances and service areas are fictional, and demo visits carry no charge or dispatch.
+**Demo scope.** One local identity can make one call at a time, up to 10 minutes. Live audio and photos are processed in memory. Transcripts, replies, cases, and bookings are stored in local PostgreSQL. The appliances and service areas are fictional, and demo visits carry no charge or dispatch.
 
-**Language support.** The voice pipeline uses English-only Whisper small.en and English speech synthesis. Hindi-English code-switching (Hinglish) is unsupported in this release. The recorded voice evaluations use English callers. [Speech configuration](backend/voiceops/pipeline.py) · [Voice evaluation protocol](evaluations/README.md)
+### Call in Hindi or Hinglish
+
+Choose **हिन्दी · Hindi** or **Hinglish · Hindi + English** under **Call language**, then start the conversation. Try **“मेरे dishwasher की service fee कितनी है?”** or **“मेरे डिशवॉशर का डिस्प्ले खाली है।”** The transcript shows what Whisper heard. Hindi mode sets the recognition language to Hindi. Hinglish lets multilingual Whisper detect the language on each turn. Both modes use a local Hindi voice for the common support and booking replies.
+
+After reviewing a proposed visit, say **“बुकिंग पक्की करें”** to confirm, or **“अभी बुक मत करो”** to defer. VoiceOps checks the original transcript for confirmation. Manual citations retain their original English text. Custom manual steps and some less common replies also use English.
+
+Existing installations can add the multilingual recognizer by running `.\setup.ps1` again. New installations include it. The retrieval confusion matrix and the original booking benchmarks above used English queries and calls. [Speech configuration](backend/voiceops/pipeline.py) · [Reproduce the language checks](evaluations/README.md#hindi-and-hinglish-calls)
 
 <details>
 <summary><strong>Developer commands and troubleshooting</strong></summary>

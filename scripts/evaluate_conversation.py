@@ -85,7 +85,8 @@ class Microphone(AudioStreamTrack):
 
 
 class Peer:
-    def __init__(self, audio_sink=None):
+    def __init__(self, audio_sink=None, *, language="en"):
+        self.language = language
         self.pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
         self.mic = Microphone()
         self.pc.addTrack(self.mic)
@@ -138,7 +139,8 @@ class Peer:
     async def __aenter__(self):
         try:
             await self.pc.setLocalDescription(await self.pc.createOffer())
-            reply = await self.client.post("/api/offer", json={"sdp": self.pc.localDescription.sdp, "type": "offer"})
+            reply = await self.client.post("/api/offer", json={"sdp": self.pc.localDescription.sdp,
+                                                              "type": "offer", "language": self.language})
             reply.raise_for_status()
             answer = reply.json()
             self.session_id = answer["session_id"]
