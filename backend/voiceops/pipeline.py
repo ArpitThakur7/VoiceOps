@@ -1,7 +1,16 @@
 """Pipecat speech pipeline and browser event bridge."""
 import asyncio
 from collections import deque
+from contextlib import suppress
+import logging
+import os
+import threading
 
+import ctranslate2
+from faster_whisper import WhisperModel
+from kokoro_onnx import Kokoro
+import numpy as np
+import onnxruntime as ort
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import (
@@ -25,12 +34,97 @@ from pipecat.transports.base_transport import TransportParams
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 
-from voiceops.config import KOKORO_PATH, VOICES_PATH, WHISPER_PATH, MULTILINGUAL_WHISPER_PATH, LLM_URL, LLM_API_KEY, SYSTEM_PROMPT
+from voiceops.config import ROOT, KOKORO_PATH, VOICES_PATH, WHISPER_PATH, MULTILINGUAL_WHISPER_PATH, LLM_URL, LLM_API_KEY, SYSTEM_PROMPT
 from voiceops.dialogue import Dialogue
 from voiceops.response_guards import OwnedLLM, OwnedKokoro, OutputGuard, RESPONSE_ID
 from voiceops.turn_policy import FinalizedSpeechTimeout
 from voiceops.pronunciation import HindiEnglishTokenizer
 from voiceops.booking_agent import BookingLLM
+
+logger = logging.getLogger(__name__)
+_MODEL_LOCK = threading.Lock()
+_WHISPER_CACHE: dict[str, tuple[WhisperModel, str, str]] = {}
+_KOKORO_SESSIONS: dict[str, ort.InferenceSession] = {}
+_KOKORO_ENGINES: dict[bool, Kokoro] = {}
+_DLL_HANDLES: list[object] = []
+
+
+def _ensure_cuda_dlls():
+    dll_dir = ROOT / "runtime" / "llama"
+    if not dll_dir.is_dir():
+        return
+    dll_str = str(dll_dir)
+    current_path = os.environ.get("PATH", "")
+    if dll_str.lower() not in current_path.lower():
+        os.environ["PATH"] = f"{dll_str};{current_path}" if current_path else dll_str
+    if not _DLL_HANDLES and hasattr(os, "add_dll_directory"):
+        with suppress(OSError):
+            _DLL_HANDLES.append(os.add_dll_directory(dll_str))
+
+
+def _get_whisper_engine(model_path: str, english: bool) -> tuple[WhisperModel, str, str]:
+    with _MODEL_LOCK:
+        cached = _WHISPER_CACHE.get(model_path)
+        if cached is not None:
+            return cached
+        requested = os.environ.get("VOICEOPS_WHISPER_DEVICE", "auto").strip().lower()
+        probe_lang = "en" if english else None
+        if requested in {"auto", "cuda"}:
+            _ensure_cuda_dlls()
+            if ctranslate2.get_cuda_device_count() > 0:
+                try:
+                    model = WhisperModel(model_path, device="cuda", compute_type="int8_float16")
+                    list(model.transcribe(np.zeros(8000, dtype=np.float32), language=probe_lang)[0])
+                    entry = (model, "cuda", "int8_float16")
+                    _WHISPER_CACHE[model_path] = entry
+                    logger.info("Loaded Whisper (%s) on CUDA int8_float16", model_path)
+                    return entry
+                except (RuntimeError, OSError, ValueError) as exc:
+                    if requested == "cuda":
+                        raise
+                    logger.info("Whisper CUDA unavailable (%s); using CPU int8", exc)
+        threads = min(8, os.cpu_count() or 4)
+        model = WhisperModel(model_path, device="cpu", compute_type="int8", cpu_threads=threads)
+        list(model.transcribe(np.zeros(8000, dtype=np.float32), language=probe_lang)[0])
+        entry = (model, "cpu", "int8")
+        _WHISPER_CACHE[model_path] = entry
+        logger.info("Loaded Whisper (%s) on CPU int8 (%s threads)", model_path, threads)
+        return entry
+
+
+def _get_kokoro_engine(english: bool) -> Kokoro:
+    with _MODEL_LOCK:
+        cached = _KOKORO_ENGINES.get(english)
+        if cached is not None:
+            return cached
+        model_key = str(KOKORO_PATH)
+        session = _KOKORO_SESSIONS.get(model_key)
+        if session is None:
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = min(8, os.cpu_count() or 4)
+            session = ort.InferenceSession(model_key, sess_options=opts, providers=["CPUExecutionProvider"])
+            _KOKORO_SESSIONS[model_key] = session
+        kokoro = Kokoro.from_session(session, str(VOICES_PATH))
+        if not english:
+            kokoro.tokenizer = HindiEnglishTokenizer(vocab=kokoro.tokenizer.vocab)
+        kokoro.create("Ready.", voice="af_heart" if english else "hf_alpha", lang="en-us" if english else "hi")
+        _KOKORO_ENGINES[english] = kokoro
+        return kokoro
+
+
+class _CachedWhisperSTT(WhisperSTTService):
+    def __init__(self, *, cached_model=None, **kwargs):
+        self._cached_model = cached_model
+        super().__init__(**kwargs)
+
+    def _load(self):
+        if self._cached_model is not None:
+            self._model = self._cached_model
+            unsupported = self._unsupported_language()
+            if unsupported:
+                raise ValueError(unsupported)
+            return
+        super()._load()
 
 
 def bounded_messages(messages: list[dict]) -> list[dict]:
@@ -119,24 +213,36 @@ class BrowserEvents(BaseObserver):
             self.dialogue.finish_generation(response_id)
 
 
+def warm_speech_services(language="en"):
+    """Pre-load and warm Whisper and Kokoro engines into process memory."""
+    english = language == "en"
+    model_path = str(WHISPER_PATH if english else MULTILINGUAL_WHISPER_PATH)
+    _get_whisper_engine(model_path, english)
+    _get_kokoro_engine(english)
+    SileroVADAnalyzer()
+
+
 def load_speech_services(language="en"):
     english = language == "en"
     recognition_language = {"en": Language.EN, "hi": Language.HI, "hinglish": None}[language]
-    stt = WhisperSTTService(
-        device="cpu", compute_type="int8",
-        settings=WhisperSTTService.Settings(model=str(WHISPER_PATH if english else MULTILINGUAL_WHISPER_PATH),
-                                            language=recognition_language),
+    model_path = str(WHISPER_PATH if english else MULTILINGUAL_WHISPER_PATH)
+    whisper_model, device, compute_type = _get_whisper_engine(model_path, english)
+    stt = _CachedWhisperSTT(
+        cached_model=whisper_model,
+        device=device,
+        compute_type=compute_type,
+        ttfs_p99_latency=0.35 if device == "cuda" else 1.5,
+        settings=WhisperSTTService.Settings(model=model_path, language=recognition_language),
     )
+    kokoro_engine = _get_kokoro_engine(english)
     tts = OwnedKokoro(
-        model_path=str(KOKORO_PATH), voices_path=str(VOICES_PATH),
+        cached_kokoro=kokoro_engine,
         # Cold CPU synthesis can exceed Pipecat's three-second audio queue timeout.
         # OwnedKokoro still cancels frames immediately when the caller interrupts.
         stop_frame_timeout_s=15.0,
         settings=KokoroTTSService.Settings(voice="af_heart" if english else "hf_alpha",
                                           language=Language.EN if english else Language.HI),
     )
-    if not english:
-        tts._kokoro.tokenizer = HindiEnglishTokenizer(vocab=tts._kokoro.tokenizer.vocab)
     return stt, tts
 
 

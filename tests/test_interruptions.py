@@ -189,3 +189,68 @@ def test_reported_word_error_rate_counts_edits_and_normalizes_punctuation():
 ])
 def test_appliance_corrections_negation_and_ambiguity(previous, text, expected):
     assert update_appliance(previous, text) == expected
+
+
+def test_tts_sentence_splitter_streams_clean_chunks_without_breaking_decimals():
+    from voiceops.response_guards import _split_sentences
+    assert _split_sentences("") == []
+    assert _split_sentences("For Aster D100, page 2. E24 means delay start is enabled. Did that help?") == [
+        "For Aster D100, page 2.",
+        "E24 means delay start is enabled.",
+        "Did that help?",
+    ]
+    assert _split_sentences("Aster D100 Rev. 1.1 costs Rs. 500. Book tomorrow?") == [
+        "Aster D100 Rev. 1.1 costs Rs. 500.",
+        "Book tomorrow?",
+    ]
+    assert _split_sentences("नमस्ते। यह पहली जाँच है।") == ["नमस्ते। यह पहली जाँच है।"]
+    assert _split_sentences("नमस्ते! आपके उपकरण में क्या दिक्कत आ रही है? आप बता सकते हैं।") == [
+        "नमस्ते! आपके उपकरण में क्या दिक्कत आ रही है?",
+        "आप बता सकते हैं।",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_owned_kokoro_streams_sentences_and_cancels_remaining_on_interrupt(monkeypatch):
+    dialogue = Dialogue(lambda event: None)
+    rid = dialogue.begin_response("My D100 shows E24")
+    service = object.__new__(OwnedKokoro)
+    service.dialogue = dialogue
+    synthesized = []
+
+    async def fake_run_tts(self, chunk, context_id):
+        synthesized.append(chunk)
+        yield TTSAudioRawFrame(b"\x01\x00" * 120, 24000, 1)
+        dialogue.interrupt()
+
+    monkeypatch.setattr(KokoroTTSService, "run_tts", fake_run_tts)
+
+    from voiceops.response_guards import _response_scope
+    token = _response_scope.set(rid)
+    try:
+        frames = [item async for item in service.run_tts("First complete sentence. Second sentence never runs.", "ctx")]
+    finally:
+        _response_scope.reset(token)
+    assert len(frames) == 1
+    assert synthesized == ["First complete sentence."]
+
+
+@pytest.mark.asyncio
+async def test_single_exact_error_code_step_skips_redundant_llm_choice():
+    from voiceops.booking_agent import BookingLLM
+    agent = object.__new__(BookingLLM)
+    calls = []
+
+    async def fail_if_called(*args, **kwargs):
+        calls.append(args)
+        return "chosen-by-llm"
+
+    agent._choose_option = fail_if_called
+    single = [{"step_id": "s1", "section": "Delay start", "step_text": "E24 means delay start."}]
+    assert await agent._choose_manual_step("My Aster D100 shows E24", single) == "s1"
+    assert calls == []
+
+    # Without an explicit error code or when multiple candidates exist, still consult LLM.
+    assert await agent._choose_manual_step("The display shows delay", single) == "chosen-by-llm"
+    assert await agent._choose_manual_step("E24 error", single * 2) == "chosen-by-llm"
+    assert len(calls) == 2

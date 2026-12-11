@@ -117,17 +117,31 @@ async def llm_ready():
         return False
 
 
+async def _prewarm_speech():
+    if missing_assets("en"):
+        return
+    try:
+        from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection  # noqa: F401
+        from voiceops.pipeline import warm_speech_services
+        await asyncio.to_thread(warm_speech_services, "en")
+    except Exception:
+        logger.warning("Background speech prewarm skipped", exc_info=True)
+
+
 @asynccontextmanager
 async def lifespan(app):
-    recovery = asyncio.create_task(RecoveryWorker().run()) if getattr(app.state, "recovery_enabled", True) else None
+    enabled = getattr(app.state, "recovery_enabled", True)
+    recovery = asyncio.create_task(RecoveryWorker().run()) if enabled else None
+    prewarm = asyncio.create_task(_prewarm_speech()) if enabled else None
     try:
         yield
     finally:
         await manager.stop(manager.session_id)
-        if recovery:
-            recovery.cancel()
-            with suppress(asyncio.CancelledError):
-                await recovery
+        for task in (recovery, prewarm):
+            if task:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
 
 
 app = FastAPI(title="VoiceOps", lifespan=lifespan)

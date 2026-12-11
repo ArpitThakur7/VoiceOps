@@ -203,15 +203,25 @@ export class VoiceConnection {
     if (peer.iceGatheringState !== "complete") {
       await new Promise<void>((resolve) => {
         const timer = window.setTimeout(done, 5000);
+        let settle = 0;
         function done() {
           window.clearTimeout(timer);
+          window.clearTimeout(settle);
           peer.removeEventListener("icegatheringstatechange", check);
+          peer.removeEventListener("icecandidate", onCandidate);
           resolve();
         }
         function check() {
           if (peer.iceGatheringState === "complete") done();
         }
+        function onCandidate(event: RTCPeerConnectionIceEvent) {
+          if (!event.candidate) { done(); return; }
+          if (event.candidate.type === "host" && !settle) {
+            settle = window.setTimeout(done, 150);
+          }
+        }
         peer.addEventListener("icegatheringstatechange", check);
+        peer.addEventListener("icecandidate", onCandidate);
       });
     }
     if (this.closed) return;

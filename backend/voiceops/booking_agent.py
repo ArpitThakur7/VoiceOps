@@ -83,6 +83,8 @@ class BookingLLM(OwnedLLM):
         return None
 
     async def _choose_manual_step(self, question, candidates):
+        if len(candidates) == 1 and extract_code(question):
+            return candidates[0]["step_id"]
         options = [{"step_id": c["step_id"], "section": c["section"], "step": c["step_text"]} for c in candidates]
         return await self._choose_option("select_manual_step", "step_id", question, options,
                                          "Select the reviewed first step that best fits the reported issue.")
