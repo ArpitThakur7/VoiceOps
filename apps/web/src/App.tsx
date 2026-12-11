@@ -82,6 +82,10 @@ export function App() {
   }
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [mics, setMics] = useState<{ deviceId: string; label: string }[]>([]);
+  const [micId, setMicId] = useState("");
+  const [micLevel, setMicLevel] = useState(0);
+  const [peakMic, setPeakMic] = useState(0);
   const [healthOpen, setHealthOpen] = useState(false);
   const [scenarioCue, setScenarioCue] = useState("");
   const [copied, setCopied] = useState<"" | "scenario" | "transcript">("");
@@ -93,6 +97,35 @@ export function App() {
   const transcriptList = useRef<HTMLDivElement>(null);
   const [following, setFollowing] = useState(true);
   const active = phase !== "idle";
+
+  function handleMicLevel(level: number) {
+    setMicLevel(level);
+    if (level > 0) setPeakMic(prev => (level > prev ? level : prev));
+  }
+
+  useEffect(() => {
+    const media = navigator.mediaDevices;
+    if (!media?.enumerateDevices) return;
+    let cancelled = false;
+    const syncDevices = () => {
+      void media.enumerateDevices()
+        .then((devices) => {
+          if (cancelled) return;
+          setMics(
+            devices
+              .filter((d) => d.kind === "audioinput" && d.deviceId)
+              .map((d) => ({ deviceId: d.deviceId, label: d.label })),
+          );
+        })
+        .catch(() => {});
+    };
+    syncDevices();
+    media.addEventListener?.("devicechange", syncDevices);
+    return () => {
+      cancelled = true;
+      media.removeEventListener?.("devicechange", syncDevices);
+    };
+  }, [stream]);
 
   function markCopied(kind: "scenario" | "transcript") {
     if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
@@ -185,6 +218,8 @@ export function App() {
     await current?.close();
     setStream(null);
     setRemoteStream(null);
+    setMicLevel(0);
+    setPeakMic(0);
     setPhase("idle");
     setMuted(false);
     setPaused(false);
@@ -200,6 +235,8 @@ export function App() {
     setEvents([]);
     setHandoffQuestion("");
     setSeconds(0);
+    setMicLevel(0);
+    setPeakMic(0);
     setPhase("connecting");
     setBlockedAudio(false);
     const current = new VoiceConnection((event) => {
@@ -248,7 +285,7 @@ export function App() {
     }, setStream, setRemoteStream);
     connection.current = current;
     try {
-      await current.connect(language);
+      await current.connect(language, micId || undefined);
     } catch (failure) {
       if (connection.current === current) {
         setError(
@@ -331,7 +368,7 @@ export function App() {
               <time><Icon name="clock" size={14}/>{String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}</time></div>
             <div className="signal-field" ref={field} data-phase={displayPhase}>
               <span className="mode-tag"><i/>{displayPhase === "idle" ? "STANDBY" : displayPhase.toUpperCase()}</span>
-              <VoiceVisual stream={muted || paused ? null : stream} remoteStream={paused ? null : remoteStream} phase={displayPhase} moving={moving} visual={visual}/>
+              <VoiceVisual stream={muted || paused ? null : stream} remoteStream={paused ? null : remoteStream} phase={displayPhase} moving={moving} visual={visual} onMicLevel={handleMicLevel}/>
               <div className="visual-picker" role="group" aria-label="Waveform style">
                 {(["ribbon", "orbit"] as const).map(style => <button type="button" key={style}
                   aria-pressed={visual === style} onClick={() => setVisual(style)}>
@@ -347,6 +384,20 @@ export function App() {
                 ? "Ask about your appliance or a service visit."
                 : "Try “My Aster D100 dishwasher shows E24” to explore a fictional demo manual."}</p>
               {active && <TurnProgress turn={turn} />}
+              {active && !paused && phase !== "connecting" && (
+                <div className="mic-meter" aria-label="Live microphone input">
+                  <span className="mic-meter-label">{muted ? "Mic muted" : "Mic input"}</span>
+                  <div className="mic-meter-track" aria-hidden="true">
+                    <span className="mic-meter-fill" style={{ width: `${muted ? 0 : micLevel}%` }} />
+                  </div>
+                  <span className="mono">{muted ? "OFF" : `${micLevel}%`}</span>
+                </div>
+              )}
+              {active && !muted && !paused && phase !== "connecting" && seconds >= 5 && peakMic < 2 && (
+                <div className="setup-note">
+                  No microphone audio detected yet. Check browser mic permission or end and switch Microphone below.
+                </div>
+              )}
             {error && (
               <div className="error" role="alert">
                 {error}
@@ -372,6 +423,14 @@ export function App() {
                 <option value="en">English</option>
                 <option value="hi">हिन्दी · Hindi</option>
                 <option value="hinglish">Hinglish · Hindi + English</option>
+              </select></label>}
+              {!active && mics.length > 0 && <label>Microphone <select className="mic-select" value={micId} onChange={e => setMicId(e.target.value)}>
+                <option value="">System default</option>
+                {mics.map((mic, i) => (
+                  <option key={mic.deviceId || i} value={mic.deviceId}>
+                    {mic.label || `Microphone ${i + 1}`}
+                  </option>
+                ))}
               </select></label>}
               {active ? (
                 <>

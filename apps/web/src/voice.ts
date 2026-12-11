@@ -121,10 +121,11 @@ export class VoiceConnection {
     this.audio.autoplay = true;
   }
 
-  async connect(language = "en") {
+  async connect(language = "en", deviceId?: string) {
     window.addEventListener("pagehide", this.onPageHide);
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
+        ...(deviceId ? { deviceId: { ideal: deviceId } } : {}),
         echoCancellation: true,
         noiseSuppression: true,
         autoGainControl: true,

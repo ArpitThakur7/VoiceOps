@@ -14,7 +14,7 @@ import onnxruntime as ort
 from pipecat.audio.vad.silero import SileroVADAnalyzer
 from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import (
-    BotStartedSpeakingFrame, BotStoppedSpeakingFrame, ErrorFrame,
+    BotStartedSpeakingFrame, BotStoppedSpeakingFrame, ErrorFrame, InputAudioRawFrame,
     LLMContextFrame, LLMFullResponseStartFrame, LLMFullResponseEndFrame,
     LLMTextFrame, UserStartedSpeakingFrame, TranscriptionFrame,
     UserStoppedSpeakingFrame, TTSSpeakFrame, InterruptionFrame, VADUserStoppedSpeakingFrame,
@@ -42,6 +42,7 @@ from voiceops.pronunciation import HindiEnglishTokenizer
 from voiceops.booking_agent import BookingLLM
 
 logger = logging.getLogger(__name__)
+VOICE_VAD_PARAMS = VADParams(confidence=0.5, min_volume=0.20, start_secs=0.16, stop_secs=0.2)
 _MODEL_LOCK = threading.Lock()
 _WHISPER_CACHE: dict[str, tuple[WhisperModel, str, str]] = {}
 _KOKORO_SESSIONS: dict[str, ort.InferenceSession] = {}
@@ -173,12 +174,21 @@ class BrowserEvents(BaseObserver):
         self.connection = connection
         self.seen = deque(maxlen=512)
         self.dialogue = dialogue or Dialogue(connection.send_app_message)
+        self._audio_verified = False
+        self._audio_frames = 0
 
     def emit(self, event: str, **payload):
         self.dialogue.emit(event, **payload)
 
     async def on_push_frame(self, data):
         frame = data.frame
+        if not self._audio_verified and isinstance(frame, InputAudioRawFrame):
+            self._audio_frames += 1
+            if np.any(np.frombuffer(frame.audio, dtype=np.int16)):
+                self._audio_verified = True
+            elif self._audio_frames == 150:
+                logger.warning("Browser audio track is active but sending silence for the first 3s")
+            return
         events = {
             UserStartedSpeakingFrame: "user_started", UserStoppedSpeakingFrame: "user_stopped",
             BotStartedSpeakingFrame: "bot_started", BotStoppedSpeakingFrame: "bot_stopped",
@@ -232,7 +242,7 @@ def load_speech_services(language="en"):
         device=device,
         compute_type=compute_type,
         ttfs_p99_latency=0.35 if device == "cuda" else 1.5,
-        settings=WhisperSTTService.Settings(model=model_path, language=recognition_language),
+        settings=WhisperSTTService.Settings(model=model_path, language=recognition_language, no_speech_prob=0.55),
     )
     kokoro_engine = _get_kokoro_engine(english)
     tts = OwnedKokoro(
@@ -257,7 +267,7 @@ async def run_voice_session(connection, speech_services, dialogue=None, workflow
     transport = SmallWebRTCTransport(connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True))
     context = LLMContext([{"role": "system", "content": SYSTEM_PROMPT}])
     aggregators = LLMContextAggregatorPair(context, user_params=LLMUserAggregatorParams(
-        vad_analyzer=SileroVADAnalyzer(params=VADParams(start_secs=0.18, stop_secs=0.2)),
+        vad_analyzer=SileroVADAnalyzer(params=VOICE_VAD_PARAMS),
         user_turn_strategies=UserTurnStrategies(stop=[FinalizedSpeechTimeout(user_speech_timeout=0.65)]),
         user_turn_stop_timeout=10.0,
     ))

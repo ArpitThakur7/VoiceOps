@@ -254,3 +254,31 @@ async def test_single_exact_error_code_step_skips_redundant_llm_choice():
     assert await agent._choose_manual_step("The display shows delay", single) == "chosen-by-llm"
     assert await agent._choose_manual_step("E24 error", single * 2) == "chosen-by-llm"
     assert len(calls) == 2
+
+
+def test_vad_detects_quiet_microphone_speech_and_rejects_background_noise():
+    import numpy as np
+    from kokoro_onnx import Kokoro
+    from pipecat.audio.vad.silero import SileroVADAnalyzer
+    from pipecat.audio.vad.vad_analyzer import VADState
+    from voiceops.config import KOKORO_PATH, VOICES_PATH
+    from voiceops.pipeline import VOICE_VAD_PARAMS
+
+    if not KOKORO_PATH.is_file():
+        pytest.skip("Kokoro model assets are not installed")
+    kokoro = Kokoro(str(KOKORO_PATH), str(VOICES_PATH))
+    samples, rate = kokoro.create("My Aster D100 dishwasher shows E24.", voice="af_heart", lang="en-us")
+    s16k = np.interp(np.linspace(0, len(samples) - 1, int(len(samples) * 16000 / rate)), np.arange(len(samples)), samples)
+    s16k = s16k / (np.max(np.abs(s16k)) + 1e-6)
+
+    quiet_vad = SileroVADAnalyzer(params=VOICE_VAD_PARAMS)
+    quiet_vad.set_sample_rate(16000)
+    quiet_pcm = (np.clip(s16k * 0.02, -1, 1) * 32767).astype(np.int16).tobytes()
+    quiet_states = [quiet_vad._run_analyzer(quiet_pcm[i:i + 1024]) for i in range(0, len(quiet_pcm) - 1024, 1024)]
+    assert VADState.SPEAKING in quiet_states
+
+    noise_vad = SileroVADAnalyzer(params=VOICE_VAD_PARAMS)
+    noise_vad.set_sample_rate(16000)
+    noise_pcm = (np.clip(np.random.default_rng(0).normal(0, 0.004, len(s16k)), -1, 1) * 32767).astype(np.int16).tobytes()
+    noise_states = [noise_vad._run_analyzer(noise_pcm[i:i + 1024]) for i in range(0, len(noise_pcm) - 1024, 1024)]
+    assert VADState.SPEAKING not in noise_states

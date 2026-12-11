@@ -49,14 +49,33 @@ function readEnergy(analyser: AnalyserNode | null, bins: Uint8Array<ArrayBuffer>
   return bins.reduce((sum, value) => sum + value, 0) / bins.length / 100;
 }
 
-export function VoiceVisual({ stream, remoteStream, phase, moving, visual }: {
+export function VoiceVisual({ stream, remoteStream, phase, moving, visual, onMicLevel }: {
   stream: MediaStream | null; remoteStream?: MediaStream | null; phase: string; moving: boolean; visual: "ribbon" | "orbit";
+  onMicLevel?: (level: number) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const microphone = useRef<AnalyserNode | null>(null);
   const remote = useRef<AnalyserNode | null>(null);
+  const micCallback = useRef(onMicLevel);
+  micCallback.current = onMicLevel;
   useEffect(() => attachAnalyser(stream, microphone), [stream]);
   useEffect(() => attachAnalyser(remoteStream, remote), [remoteStream]);
+  useEffect(() => {
+    if (!stream) { micCallback.current?.(0); return; }
+    const timeBins = new Uint8Array(128);
+    const timer = window.setInterval(() => {
+      const analyser = microphone.current;
+      if (!analyser) return;
+      analyser.getByteTimeDomainData(timeBins);
+      let peak = 0;
+      for (let i = 0; i < timeBins.length; i++) {
+        const dev = Math.abs(timeBins[i] - 128);
+        if (dev > peak) peak = dev;
+      }
+      micCallback.current?.(Math.min(100, Math.round((peak / 48) * 100)));
+    }, 120);
+    return () => { window.clearInterval(timer); micCallback.current?.(0); };
+  }, [stream]);
   useEffect(() => {
     const canvas = ref.current!;
     const ctx = canvas.getContext("2d");

@@ -206,6 +206,11 @@ footer { display:flex; justify-content:space-between; margin-top:28px; color:#c2
 .scenario-cue { margin-top:9px; padding:7px 10px; border-radius:8px; background:#1d2840; border:1px solid #6b7a944d; font-size:12px; color:#f6ede2; display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .copied-pill { font:10px var(--mono); padding:2px 6px; border-radius:999px; background:#9bdfad2e; color:#b9f0c7; white-space:nowrap; }
 .setup-note code { display:inline; color:inherit; background:#ffffff1f; padding:1px 5px; border-radius:4px; }
+.mic-select { max-width:240px; }
+.mic-meter { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:10px; margin:10px 0 12px; font-size:11px; color:#d7cbd0; }
+.mic-meter-label { white-space:nowrap; }
+.mic-meter-track { height:6px; border-radius:999px; background:#29334b; overflow:hidden; }
+.mic-meter-fill { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#7cd5b9,#ffb48d); transition:width .1s linear; }
 .stage-telemetry { border-top:1px solid var(--line); padding:8px 22px; display:flex; flex-wrap:wrap; align-items:center; gap:6px; background:#f5f0e7; font-size:11px; color:var(--muted); }
 .telemetry-pill { background:#ebe5da; border-radius:6px; padding:2px 7px; color:var(--ink); }
 .telemetry-pill strong { font-weight:600; }
