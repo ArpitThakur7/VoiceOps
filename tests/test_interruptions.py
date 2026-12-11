@@ -282,3 +282,96 @@ def test_vad_detects_quiet_microphone_speech_and_rejects_background_noise():
     noise_pcm = (np.clip(np.random.default_rng(0).normal(0, 0.004, len(s16k)), -1, 1) * 32767).astype(np.int16).tobytes()
     noise_states = [noise_vad._run_analyzer(noise_pcm[i:i + 1024]) for i in range(0, len(noise_pcm) - 1024, 1024)]
     assert VADState.SPEAKING not in noise_states
+
+
+def test_align_spoken_slices_places_leading_audio_before_first_word_and_preserves_text():
+    import numpy as np
+    from voiceops.response_guards import align_spoken_slices
+
+    rate = 24000
+    chunk_samples = rate // 25  # 960 samples = 40ms
+    quiet = np.zeros(chunk_samples * 3, dtype=np.int16)
+    voiced = (np.sin(np.linspace(0, 40 * np.pi, chunk_samples * 20)) * 8000).astype(np.int16)
+    trailing = np.zeros(chunk_samples * 2, dtype=np.int16)
+    pcm = np.concatenate([quiet, voiced, trailing]).tobytes()
+
+    for text in (
+        "Hi, I'm VoiceOps. Check E24.",
+        " नमस्ते! आपके उपकरण में क्या दिक्कत है?",
+    ):
+        slices = align_spoken_slices(text, pcm, rate, 1)
+        assert slices[0][1] is None
+        assert len(slices[0][0]) >= chunk_samples * 2 * 3  # Leading silence precedes first word
+        assert "".join(tok for _, tok in slices if tok) == text
+        for audio_part, _ in slices:
+            if audio_part:
+                assert len(audio_part) % (chunk_samples * 2) == 0
+
+
+@pytest.mark.asyncio
+async def test_spoken_aligner_and_sync_emit_words_in_order_and_drop_unspoken_on_interrupt():
+    import numpy as np
+    from types import SimpleNamespace
+    from pipecat.frames.frames import TTSStoppedFrame
+    from voiceops.response_guards import (
+        SPOKEN_TEXT,
+        SpokenDeltaFrame,
+        SpokenEndFrame,
+        SpokenTextAligner,
+        attach_spoken_sync,
+    )
+
+    events = []
+    dialogue = Dialogue(events.append)
+    rid = dialogue.begin_response("My D100 shows E24")
+    dialogue.attach_sources(rid, [{"passage_id": "delay-start", "model_id": "Aster D100"}], None)
+    dialogue.mark_generation_started(rid)
+    assert [e for e in events if e["event"] == "response_delta"] == []
+
+    rate = 24000
+    samples = (np.sin(np.linspace(0, 60 * np.pi, rate)) * 6000).astype(np.int16).tobytes()
+    audio_frame = TTSAudioRawFrame(samples, rate, 1)
+    audio_frame.metadata[RESPONSE_ID] = rid
+    audio_frame.metadata[SPOKEN_TEXT] = "Delay start is enabled."
+
+    aligner = SpokenTextAligner(dialogue)
+    fallback_calls = []
+
+    async def original_write(frame):
+        fallback_calls.append(frame)
+
+    transport_out = SimpleNamespace(write_transport_frame=original_write)
+    attach_spoken_sync(transport_out, dialogue)
+    queued = []
+
+    async def capture_aligner(frame, direction):
+        queued.append(frame)
+
+    aligner.push_frame = capture_aligner
+
+    await aligner.process_frame(audio_frame, FrameDirection.DOWNSTREAM)
+    await aligner.process_frame(TTSStoppedFrame(), FrameDirection.DOWNSTREAM)
+
+    assert isinstance(queued[0], TTSAudioRawFrame)
+    assert any(isinstance(f, SpokenDeltaFrame) for f in queued)
+    assert isinstance(queued[-2], SpokenEndFrame)
+    assert isinstance(queued[-1], TTSStoppedFrame)
+
+    # Simulate partial playback: deliver first two words, then interrupt before remaining words play.
+    spoken_count = 0
+    for item in queued:
+        if isinstance(item, SpokenDeltaFrame):
+            await transport_out.write_transport_frame(item)
+            spoken_count += 1
+            if spoken_count == 2:
+                dialogue.interrupt()
+        elif isinstance(item, SpokenEndFrame):
+            await transport_out.write_transport_frame(item)
+
+    deltas = [e for e in events if e["event"] == "response_delta"]
+    assert "".join(e["text"] for e in deltas) == "Delay start "
+    assert deltas[0]["sources"][0]["passage_id"] == "delay-start"
+    interrupted = next(e for e in events if e["event"] == "response_interrupted")
+    assert interrupted["generated_text"] == "Delay start "
+    assert [e for e in events if e["event"] == "response_finished"] == []
+    assert fallback_calls == []

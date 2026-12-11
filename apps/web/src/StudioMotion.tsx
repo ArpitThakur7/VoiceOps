@@ -37,7 +37,7 @@ export function TurnProgress({ turn }: { turn: typeof emptyTurn }) {
   </ol>;
 }
 
-/** Sample the visible waveform before ending the session, then release its pixels. */
+/** Sample the visible waveform before ending the session, then release glowing embers. */
 export function disperseRibbon(field: HTMLElement | null) {
   if (!field || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const source = field.querySelector<HTMLCanvasElement>(".signal-art");
@@ -52,31 +52,66 @@ export function disperseRibbon(field: HTMLElement | null) {
   if (!painter) return;
   const { width, height } = overlay;
   const pixels = ctx.getImageData(0, 0, width, height).data;
-  const grains: { x: number; y: number; dx: number; dy: number; color: string }[] = [];
-  const stride = Math.max(4, Math.round(width / 140));
+  const grains: {
+    x: number;
+    y: number;
+    dx: number;
+    dy: number;
+    size: number;
+    phase: number;
+    color: string;
+  }[] = [];
+  const stride = Math.max(4, Math.round(width / 148));
   for (let y = 0; y < height; y += stride) {
     for (let x = 0; x < width; x += stride) {
       const offset = (y * width + x) * 4;
       if (pixels[offset + 3] < 18) continue;
-      grains.push({ x, y, dx: (x / width - .45) * width * .2, dy: -height * (.12 + Math.random() * .55),
-        color: `rgb(${pixels[offset]} ${pixels[offset+1]} ${pixels[offset+2]})` });
+      const spread = (x / width - 0.5) * width * (0.28 + Math.random() * 0.16);
+      const lift = -height * (0.14 + Math.random() * 0.62);
+      grains.push({
+        x,
+        y,
+        dx: spread,
+        dy: lift,
+        size: stride * (0.45 + Math.random() * 0.55),
+        phase: Math.random() * Math.PI * 2,
+        color: `rgb(${pixels[offset]} ${pixels[offset + 1]} ${pixels[offset + 2]})`,
+      });
     }
   }
   if (!grains.length) return;
   field.append(overlay);
   const start = performance.now();
-  const duration = 720;
-  const fade = source.animate([{ opacity: .12 }, { opacity: .12, offset: .48 }, { opacity: 1 }], duration);
+  const duration = 840;
+  const fade = source.animate([{ opacity: 0.1 }, { opacity: 0.1, offset: 0.52 }, { opacity: 1 }], duration);
   function draw(now: number) {
     const t = Math.min(1, (now - start) / duration);
-    if (t >= 1 || !overlay.isConnected || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches
-        || field?.closest('[data-motion="off"]')) { overlay.remove(); fade.cancel(); return; }
-    painter!.clearRect(0, 0, width, height);
-    painter!.globalAlpha = 1 - t;
-    for (const grain of grains) {
-      painter!.fillStyle = grain.color;
-      painter!.fillRect(grain.x + grain.dx * t, grain.y + grain.dy * t * t, stride * .6, stride * .6);
+    if (
+      t >= 1 ||
+      !overlay.isConnected ||
+      document.hidden ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      field?.closest('[data-motion="off"]')
+    ) {
+      overlay.remove();
+      fade.cancel();
+      return;
     }
+    const ease = 1 - (1 - t) * (1 - t);
+    painter!.clearRect(0, 0, width, height);
+    painter!.save();
+    painter!.globalCompositeOperation = "lighter";
+    for (const grain of grains) {
+      const shimmer = 0.65 + 0.35 * Math.sin(t * 14 + grain.phase);
+      painter!.globalAlpha = (1 - t) * shimmer;
+      painter!.fillStyle = grain.color;
+      const px = grain.x + grain.dx * ease + Math.sin(t * 6 + grain.phase) * 4;
+      const py = grain.y + grain.dy * ease;
+      painter!.beginPath();
+      painter!.arc(px, py, grain.size * (1 - t * 0.35), 0, Math.PI * 2);
+      painter!.fill();
+    }
+    painter!.restore();
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);

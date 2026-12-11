@@ -96,16 +96,23 @@ class Dialogue:
             self.response.sources = [dict(source) for source in sources]
             self.response.on_first_text = on_first_text
 
-    def token(self, response_id, text):
-        if not text or not self.accepts(response_id):
+    def mark_generation_started(self, response_id):
+        """Record first-token synthesis readiness without exposing unspoken text yet."""
+        if not self.accepts(response_id):
             return
         response = self.response
-        first = not response.text
         if response.first_token_at is None:
             response.first_token_at = self.clock()
             if self.turn_ready_at is not None:
                 self.stage("Decision and tools to first reply text", round((response.first_token_at - self.turn_ready_at) * 1000))
             self.timing("vad_stop_to_first_token_ms", response.first_token_at)
+
+    def token(self, response_id, text):
+        if not text or not self.accepts(response_id):
+            return
+        response = self.response
+        first = not response.text
+        self.mark_generation_started(response_id)
         response.text += text
         if first and response.on_first_text:
             response.on_first_text()

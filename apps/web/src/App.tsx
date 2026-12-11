@@ -8,7 +8,7 @@ import { CasePanel, LabelPhoto } from "./CasePanel";
 import { KnowledgePanel } from "./KnowledgePanel";
 import { HandoffRoom, OperatorQueue } from "./OperatorPanel";
 
-import { VoiceVisual } from "./VoiceVisual";
+import { VoiceVisual, type VisualStyle } from "./VoiceVisual";
 import { Icon, Pipeline } from "./StudioGraphics";
 import { StudioHeading, TurnProgress, emptyTurn, observeTurn, disperseRibbon } from "./StudioMotion";
 import "./motion.css";
@@ -49,9 +49,10 @@ const modelNames = {
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [moving, setMoving] = useState(true);
-  const [visual, setVisual] = useState<"ribbon" | "orbit">("ribbon");
+  const [visual, setVisual] = useState<VisualStyle>("ribbon");
   const [turn, setTurn] = useState(emptyTurn);
   const field = useRef<HTMLDivElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const [section, setSection] = useState("studio");
   useEffect(() => {
     const sync = () => {
@@ -169,10 +170,6 @@ export function App() {
     return () => clearInterval(timer);
   }, [active]);
   useEffect(() => {
-    const list = transcriptList.current;
-    if (following && list) list.scrollTop = list.scrollHeight;
-  }, [messages, following]);
-  useEffect(() => {
     if (!active || paused) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -261,6 +258,9 @@ export function App() {
         case "user_stopped":
           setPhase("thinking");
           break;
+        case "response_started":
+          setPhase((prev) => (prev === "speaking" ? prev : "thinking"));
+          break;
         case "bot_started":
           setPhase("speaking");
           break;
@@ -308,6 +308,16 @@ export function App() {
   const defaults = status?.models ?? modelNames;
   const models = language === "en" ? defaults : { ...defaults, stt: "Whisper small · multilingual", tts: "Kokoro 82M · hf_alpha" };
   const displayPhase = paused ? "paused" : muted && phase === "listening" ? "muted" : phase;
+  const preparingVoice =
+    active &&
+    !paused &&
+    session.responseId !== null &&
+    !session.interrupted.includes(session.responseId) &&
+    !messages.some((message) => message.id === "r" + session.responseId);
+  useEffect(() => {
+    const list = transcriptList.current;
+    if (following && list) list.scrollTop = list.scrollHeight;
+  }, [messages, following, preparingVoice]);
   return (
     <div className="shell" data-motion={moving ? "on" : "off"}>
       <div className="studio-sky" aria-hidden="true"><div className="horizon-light" />
@@ -362,17 +372,17 @@ export function App() {
       </div></header>
       <main id="studio">
         <StudioHeading />
-        <div className="workspace">
+        <div className="workspace" ref={workspaceRef}>
           <section className="voice-panel" aria-label="Voice controls">
             <div className="panel-top"><span className="panel-name"><Icon name="wave"/> Session console</span>
               <time><Icon name="clock" size={14}/>{String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}</time></div>
             <div className="signal-field" ref={field} data-phase={displayPhase}>
               <span className="mode-tag"><i/>{displayPhase === "idle" ? "STANDBY" : displayPhase.toUpperCase()}</span>
-              <VoiceVisual stream={muted || paused ? null : stream} remoteStream={paused ? null : remoteStream} phase={displayPhase} moving={moving} visual={visual} onMicLevel={handleMicLevel}/>
+              <VoiceVisual stream={muted || paused ? null : stream} remoteStream={paused ? null : remoteStream} phase={displayPhase} moving={moving} visual={visual} onMicLevel={handleMicLevel} energyTarget={workspaceRef}/>
               <div className="visual-picker" role="group" aria-label="Waveform style">
-                {(["ribbon", "orbit"] as const).map(style => <button type="button" key={style}
+                {(["ribbon", "orbit", "aurora"] as const).map(style => <button type="button" key={style}
                   aria-pressed={visual === style} onClick={() => setVisual(style)}>
-                  {style === "ribbon" ? "Ribbon" : "Orbit"}
+                  {style === "ribbon" ? "Ribbon" : style === "orbit" ? "Orbit" : "Aurora"}
                 </button>)}
               </div>
               <button type="button" className="motion-toggle" aria-label={moving ? "Pause animation" : "Resume animation"}
@@ -523,6 +533,7 @@ export function App() {
           </section>
           <section
             className="transcript-panel"
+            data-speaking={active && !paused && displayPhase === "speaking"}
             aria-label="Conversation transcript"
           >
             <div className="panel-top">
@@ -535,22 +546,67 @@ export function App() {
                 const list = event.currentTarget;
                 setFollowing(list.scrollHeight - list.scrollTop - list.clientHeight < 24);
               }}>
-              {messages.length ? (
-                messages.map((message) => (
-                  <div key={message.id} className={"message " + message.role}
-                    data-writing={active && !paused && message.status === "generating" && message.id === "r" + session.responseId}>
-                    <div className="message-label">
-                      {message.role === "user" ? "YOU" : "VOICEOPS"}
+              {messages.length || preparingVoice ? (
+                <>
+                  {messages.map((message) => {
+                    const isWriting = active && !paused && message.status === "generating" && message.id === "r" + session.responseId;
+                    const isSpeakingNow = isWriting && displayPhase === "speaking";
+                    return (
+                      <div
+                        key={message.id}
+                        className={"message " + message.role}
+                        data-writing={isWriting}
+                        data-speaking={isSpeakingNow}
+                        data-status={message.status}
+                      >
+                        <div className="message-label">
+                          <span>{message.role === "user" ? "YOU" : "VOICEOPS"}</span>
+                          {isWriting && (
+                            <>
+                              <span className="voice-eq" aria-hidden="true"><i/><i/><i/><i/></span>
+                              <span className="voice-tag">{isSpeakingNow ? "Speaking live" : "Streaming"}</span>
+                            </>
+                          )}
+                          {message.status === "interrupted" && (
+                            <span className="voice-tag interrupted">Cut mid-speech</span>
+                          )}
+                        </div>
+                        <p>
+                          {message.role === "assistant" && message.chunks?.length
+                            ? message.chunks.map((chunk, idx) => (
+                                <span
+                                  key={chunk.id}
+                                  className="spoken-word"
+                                  data-latest={isWriting && idx === message.chunks!.length - 1}
+                                >
+                                  {chunk.text}
+                                </span>
+                              ))
+                            : message.text}
+                          {isWriting && <span className="speaking-caret" aria-hidden="true" />}
+                        </p>
+                        <ManualSources sources={message.sources} />
+                        {message.status === "interrupted" && (
+                          <small className="interrupted-label">
+                            Interrupted · remaining speech cancelled
+                          </small>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {preparingVoice && (
+                    <div className="message assistant message-preparing">
+                      <div className="message-label">
+                        <span>VOICEOPS</span>
+                        <span className="voice-eq thinking" aria-hidden="true"><i/><i/><i/><i/></span>
+                        <span className="voice-tag">Preparing voice</span>
+                      </div>
+                      <div className="preparing-wave" aria-hidden="true">
+                        <span /><span /><span />
+                      </div>
                     </div>
-                    <p>{message.text}</p>
-                    <ManualSources sources={message.sources} />
-                    {message.status === "interrupted" && (
-                      <small className="interrupted-label">
-                        Interrupted · remaining speech cancelled
-                      </small>
-                    )}
-                  </div>
-                ))
+                  )}
+                </>
               ) : (
                 <div className="empty">
                   <div className="transcript-art" aria-hidden="true"><i/><i/><i/></div>

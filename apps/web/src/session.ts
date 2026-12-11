@@ -1,9 +1,15 @@
 import type { VoiceEvent, BookingState, ManualSource } from "./voice";
 
+export type SpokenChunk = {
+  id: number;
+  text: string;
+};
+
 export type Message = {
   id: string;
   role: "user" | "assistant";
   text: string;
+  chunks?: SpokenChunk[];
   status: "generated" | "generating" | "interrupted";
   sources?: ManualSource[];
 };
@@ -21,6 +27,7 @@ export type SessionView = {
   stageTurn: number;
   booking: BookingState;
   speechPending: boolean;
+  nextChunkId: number;
 };
 
 export function emptySession(): SessionView {
@@ -38,6 +45,7 @@ export function emptySession(): SessionView {
     booking: { version: -1, area: "central", slots: [], proposal: null, receipt: null,
       saved: [], selected_booking: null, mode: "book", operation: null },
     speechPending: false,
+    nextChunkId: 1,
   };
 }
 
@@ -94,13 +102,22 @@ export function reduceSession(
         state.interrupted.includes(event.response_id!)
       )
         return state;
+      const delta = event.text ?? "";
+      const chunk = delta ? { id: state.nextChunkId, text: delta } : null;
+      const nextChunkId = chunk ? state.nextChunkId + 1 : state.nextChunkId;
       const exists = state.messages.some((message) => message.id === id);
       return {
         ...state,
+        nextChunkId,
         messages: exists
           ? state.messages.map((message) =>
               message.id === id
-                ? { ...message, text: message.text + (event.text ?? ""), sources: message.sources ?? event.sources }
+                ? {
+                    ...message,
+                    text: message.text + delta,
+                    chunks: chunk ? [...(message.chunks ?? []), chunk] : message.chunks,
+                    sources: message.sources ?? event.sources,
+                  }
                 : message,
             )
           : [
@@ -108,7 +125,8 @@ export function reduceSession(
               {
                 id,
                 role: "assistant",
-                text: event.text ?? "",
+                text: delta,
+                chunks: chunk ? [chunk] : [],
                 status: "generating",
                 sources: event.sources,
               },

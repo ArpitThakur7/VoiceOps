@@ -36,7 +36,7 @@ from pipecat.turns.user_turn_strategies import UserTurnStrategies
 
 from voiceops.config import ROOT, KOKORO_PATH, VOICES_PATH, WHISPER_PATH, MULTILINGUAL_WHISPER_PATH, LLM_URL, LLM_API_KEY, SYSTEM_PROMPT
 from voiceops.dialogue import Dialogue
-from voiceops.response_guards import OwnedLLM, OwnedKokoro, OutputGuard, RESPONSE_ID
+from voiceops.response_guards import OwnedLLM, OwnedKokoro, OutputGuard, SpokenTextAligner, attach_spoken_sync, RESPONSE_ID
 from voiceops.turn_policy import FinalizedSpeechTimeout
 from voiceops.pronunciation import HindiEnglishTokenizer
 from voiceops.booking_agent import BookingLLM
@@ -192,7 +192,7 @@ class BrowserEvents(BaseObserver):
         events = {
             UserStartedSpeakingFrame: "user_started", UserStoppedSpeakingFrame: "user_stopped",
             BotStartedSpeakingFrame: "bot_started", BotStoppedSpeakingFrame: "bot_stopped",
-            LLMFullResponseStartFrame: "response_started", LLMFullResponseEndFrame: "response_finished",
+            LLMFullResponseStartFrame: "response_started",
         }
         relevant = isinstance(frame, (LLMTextFrame, TranscriptionFrame, ErrorFrame, InterruptionFrame, VADUserStoppedSpeakingFrame)) or type(frame) in events
         frame_key = min(frame.id, frame.broadcast_sibling_id or frame.id)
@@ -201,7 +201,7 @@ class BrowserEvents(BaseObserver):
         self.seen.append(frame_key)
         response_id = frame.metadata.get(RESPONSE_ID)
         if isinstance(frame, LLMTextFrame):
-            self.dialogue.token(response_id, frame.text)
+            self.dialogue.mark_generation_started(response_id)
         elif isinstance(frame, ErrorFrame):
             self.emit("error", message=frame.error)
         elif isinstance(frame, UserStartedSpeakingFrame):
@@ -219,8 +219,6 @@ class BrowserEvents(BaseObserver):
             self.dialogue.bot_changed(True)
         elif isinstance(frame, BotStoppedSpeakingFrame):
             self.dialogue.bot_changed(False)
-        elif isinstance(frame, LLMFullResponseEndFrame):
-            self.dialogue.finish_generation(response_id)
 
 
 def warm_speech_services(language="en"):
@@ -277,9 +275,12 @@ async def run_voice_session(connection, speech_services, dialogue=None, workflow
                                           extra={"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}),
     )
     observer = BrowserEvents(connection, dialogue)
+    output_transport = transport.output()
+    attach_spoken_sync(output_transport, dialogue)
     worker = PipelineWorker(
-        Pipeline([transport.input(), stt, aggregators.user(), ContextWindow(dialogue), llm, tts, OutputGuard(dialogue),
-                  transport.output(), aggregators.assistant()]),
+        Pipeline([transport.input(), stt, aggregators.user(), ContextWindow(dialogue), llm, tts,
+                  OutputGuard(dialogue), SpokenTextAligner(dialogue), output_transport,
+                  aggregators.assistant()]),
         params=PipelineParams(audio_in_sample_rate=16000, audio_out_sample_rate=24000, enable_metrics=True),
         observers=[observer],
         enable_rtvi=False,
@@ -294,8 +295,6 @@ async def run_voice_session(connection, speech_services, dialogue=None, workflow
         greeting_text = "Hi, I'm VoiceOps. Tell me about your appliance problem."
         if dialogue.language != "en":
             greeting_text = "नमस्ते! आपके उपकरण में क्या दिक्कत आ रही है? आप हिंदी या इंग्लिश में बता सकते हैं।"
-        dialogue.token(response_id, greeting_text)
-        dialogue.finish_generation(response_id)
         greeting = TTSSpeakFrame(greeting_text)
         greeting.metadata[RESPONSE_ID] = response_id
         await worker.queue_frame(greeting)

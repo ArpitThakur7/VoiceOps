@@ -200,8 +200,8 @@ footer { display:flex; justify-content:space-between; margin-top:28px; color:#c2
 .scenario-heading { display:block; font:10px var(--mono); letter-spacing:.09em; text-transform:uppercase; color:#baabb2; margin-bottom:7px; }
 .scenario-chips { display:flex; flex-wrap:wrap; gap:6px; }
 .scenario-chip { background:#232d45; color:#ece4df; border:1px solid #66738c66; border-radius:999px; padding:5px 11px; font-size:12px; transition:background-color .16s, border-color .16s; }
-.scenario-chip:hover:enabled { background:#313d59; border-color:#f4a895; }
-.scenario-chip[aria-pressed="true"] { background:var(--cream); color:var(--navy); border-color:var(--cream); font-weight:560; }
+.scenario-chip:not([aria-pressed="true"]):hover:enabled { background:#313d59; border-color:#f4a895; }
+.scenario-chip[aria-pressed="true"], .scenario-chip[aria-pressed="true"]:hover:enabled { background:var(--cream); color:var(--navy); border-color:var(--cream); font-weight:560; }
 .scenario-chip:disabled { opacity:.48; cursor:not-allowed; }
 .scenario-cue { margin-top:9px; padding:7px 10px; border-radius:8px; background:#1d2840; border:1px solid #6b7a944d; font-size:12px; color:#f6ede2; display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .copied-pill { font:10px var(--mono); padding:2px 6px; border-radius:999px; background:#9bdfad2e; color:#b9f0c7; white-space:nowrap; }

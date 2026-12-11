@@ -108,3 +108,19 @@ test("latency_stage tracks live turn timings and resets on newer turns", () => {
   state = reduceSession(state, { ...event(5, "latency_stage"), turn_id: 1, name: "Late turn 1", value_ms: 999 });
   assert.equal(state.stages["Late turn 1"], undefined);
 });
+
+test("response_delta assigns stable monotonic word chunks for spoken animation", () => {
+  let state = reduceSession(emptySession(), event(1, "response_started", 1));
+  state = reduceSession(state, event(2, "response_delta", 1, "Hi, "));
+  state = reduceSession(state, event(3, "response_delta", 1, "I'm "));
+  state = reduceSession(state, event(4, "response_delta", 1, "VoiceOps."));
+  state = reduceSession(state, event(5, "response_finished", 1));
+  const msg = state.messages[0];
+  assert.equal(msg.text, "Hi, I'm VoiceOps.");
+  assert.equal(msg.status, "generated");
+  assert.deepEqual(msg.chunks, [
+    { id: 1, text: "Hi, " },
+    { id: 2, text: "I'm " },
+    { id: 3, text: "VoiceOps." },
+  ]);
+});

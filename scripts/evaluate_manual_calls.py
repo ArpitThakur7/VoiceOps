@@ -49,7 +49,7 @@ def hold_passages():
             conn.rollback()
 
 
-def validate_citation(event, model, section, library):
+def validate_citation(event, model, section, library, *, partial=False):
     cards = event.get("sources") or []
     assert len(cards) == 1, f"Expected one manual citation; got {cards}"
     card = cards[0]
@@ -58,7 +58,10 @@ def validate_citation(event, model, section, library):
     assert row and row["sha256"] == card["checksum"] and row["page"] == card["page"]
     assert row["revision"] == card["revision"] and row["model_id"] == model
     assert {"id": card["step_id"], "text": card["step_text"]} in row["steps"]
-    assert card["step_text"] in event["text"], event["text"]
+    if partial:
+        assert card["model_id"] in event["text"], event["text"]
+    else:
+        assert card["step_text"] in event["text"], event["text"]
 
 
 def record(folder, sid, incoming, outgoing, responses, events, trace):
@@ -136,7 +139,7 @@ async def run_case(name, samples, folder):
                 else:
                     old = next(e for e in peer.events[after:] if e["event"] == "response_delta"
                                and e.get("response_id") == first and e.get("sources"))
-                    validate_citation({**old, "text": peer.response(first)}, "Aster D100", "Delay start", lib)
+                    validate_citation({**old, "text": peer.response(first)}, "Aster D100", "Delay start", lib, partial=True)
                     recordings.append({"at": first_audio, "text": peer.response(first),
                                        "sources": old["sources"], "interrupted": True})
                 new, reply, latency = await peer.finish_response(correction_index, corrected)
