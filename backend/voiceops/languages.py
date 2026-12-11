@@ -40,34 +40,46 @@ COMMANDS = {
     "पहला स्लॉट चुनें": "prepare the first slot", "pehla slot chuno": "prepare the first slot",
     "पहला स्लॉट चुनो": "prepare the first slot",
     "ऑपरेटर से बात करनी है": "I want to speak to an operator",
+    "operator से बात करनी है": "I want to speak to an operator",
     "operator se baat karni hai": "I want to speak to an operator",
     "मेरी बुकिंग दिखाओ": "list my bookings", "meri booking dikhao": "list my bookings",
     "यह फोटो इस्तेमाल करें": "use that photo", "ye photo use karo": "use that photo",
 }
 
 
+def clean_hindi_transcript(text):
+    """Collapse repeated Devanagari combining mark loops emitted on trailing noise."""
+    return re.sub(r"([\u0900-\u0903\u093a-\u094f\u0951-\u0957])\1+", r"\1", text)
+
+
 def normalize_identifiers(text):
     """Normalize common Whisper renderings of demo identifiers and phonetic appliance terms."""
+    text = clean_hindi_transcript(text)
     text = text.translate(str.maketrans("०१२३४५६७८९", "0123456789"))
-    text = re.sub(r"एस्टर|ऐस्टर|अस्टर", "Aster", text)
-    for spoken, digits in (("एक सौ", "100"), ("दो सौ", "200"), ("चौबीस", "24"), ("ग्यारह", "11")):
-        text = re.sub(r"(डी|ई)[\s-]+" + spoken, lambda m: m[1] + digits, text)
-    for spoken, code in ((r"(?:डी|d|dee)[ -]+(?:one hundred|वन हंड्रेड|ek sau)", "D100"),
-                         (r"(?:डी|d|dee)[ -]+(?:two hundred|टू हंड्रेड|do sau)", "D200"),
-                         (r"(?:ई|e|ee)[ -]+(?:twenty[ -]four|ट्वेंटी फोर|chaubis|chaubees)", "E24")):
+    text = re.sub(r"एस्टर|ऐस्टर|अस्टर|आस्तर|आस्टर|एस्तार", "Aster", text)
+    for spoken, digits in (("एक सौ", "100"), ("सौ", "100"), ("दो सौ", "200"), ("चौबीस", "24"), ("ग्यारह", "11")):
+        text = re.sub(r"(डी|दी|ई|एद|एे|ऐ)[\s-]+" + spoken, lambda m: ("D" if m[1] in {"डी", "दी"} else "E") + digits, text)
+    for spoken, code in ((r"(?:डी|दी|d|dee)[ -]+(?:one hundred|वन हंड्रेड|ek sau)", "D100"),
+                         (r"(?:डी|दी|d|dee)[ -]+(?:two hundred|टू हंड्रेड|do sau)", "D200"),
+                         (r"(?:ई|एद|एे|ऐ|e|ee)[ -]+(?:twenty[ -]?four|ट्वेंटी फोर|chaubis|chaubees)", "E24"),
+                         (r"(?:ई|एद|एे|ऐ|e|ee)[ -]+(?:eleven|इलेवन|gyarah|gyaarah)", "E11")):
         text = re.sub(r"(?<!\w)" + spoken + r"(?!\w)", code, text, flags=re.I)
-    text = re.sub(r"(डी|ई)[ -]*(\d+)", lambda m: ("D" if m[1] == "डी" else "E") + m[2], text)
+    text = re.sub(r"(?<![A-Za-z0-9\u0900-\u097F])(डी|दी|ई|एद|एे|ऐ)[ -]*(\d+)",
+                  lambda m: ("D" if m[1] in {"डी", "दी"} else "E") + m[2], text)
     phonetic_terms = (
-        (r"(?:डिश|दिश|दिष्|औइश)व[ॉा][शस][रव]|दिश्वाशाव", "dishwasher"),
-        (r"व[ॉा]शिंग\s+मशीन", "washing machine"),
+        (r"(?:डिश|दिश|दिष्|औइश)\s*(?:[्]?व[ॉा][शस][रव]|वाश[्]?[रवय\u093e]+)|दिश्वाश[्]?[रवय\u093e]+|दिश्वाशा[वर]?", "dishwasher"),
+        (r"(?:व[ॉा]शिंग|वाशिंग)\s*मश[ीि]न", "washing machine"),
         (r"माइक्रोवेव", "microwave"),
-        (r"रेफ्रिजरेटर|फ्रिज", "refrigerator"),
+        (r"रेफ[़्]?रिजरेटर|फ[़्]?रिज", "refrigerator"),
         (r"ड्रायर", "dryer"),
         (r"ओवन", "oven"),
-        (r"[डद]िस्पले", "display"),
-        (r"स्क्रीन|इंश्क्रीन", "screen"),
-        (r"(?:एरर|एरे|ऐरे|एड़)\s*(?:कोड|कोद|को)", "error code"),
-        (r"(?:सर्विस|सरविस|सर्फ़िस)\s*(?:फीस|फी|पी)|सरविस्पी|साविस्पी", "service fee"),
+        (r"[डद]ि[सश][्]?पले", "display"),
+        (r"स्क्रीन|इंश्क्रीन|स्क्रिन|इसक्रिन", "screen"),
+        (r"(?:एरर|एरे|ऐरे|एड़|ऐरर)\s*(?:कोड|कोद|को)", "error code"),
+        (r"(?:सर्विस|सरविस|सर्फ़िस|सर्विस्)\s*(?:फीस|फी|पी|फ़ीस)|सरविस्पी|साविस्पी", "service fee"),
+        (r"(?:ऑपरेटर|आपरेटर|आपर\s*ए[़र]+)", "operator"),
+        (r"अप[ॉा][इय]?ंट्?म[ेंे]?ट|अपाविंट्मन|अपाव्ट्मन", "appointment"),
+        (r"संट्रल|सेंट्रल", "Central"),
     )
     for pattern, replacement in phonetic_terms:
         text = re.sub(pattern, replacement, text)

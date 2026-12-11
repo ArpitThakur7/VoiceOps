@@ -74,3 +74,26 @@ async def test_speech_events_are_unique_across_pipeline_directions():
                   BotStoppedSpeakingFrame(), BotStoppedSpeakingFrame()):
         await observer.on_push_frame(SimpleNamespace(frame=frame))
     assert [event["event"] for event in events] == ["bot_started", "bot_stopped"]
+
+
+def test_whisper_cache_keeps_single_model_on_language_switch(monkeypatch):
+    from voiceops import pipeline
+    loaded = []
+
+    class FakeWhisper:
+        def __init__(self, path, **kwargs):
+            self.path = path
+            self.supported_languages = {"en", "hi"}
+            loaded.append(path)
+
+        def transcribe(self, *args, **kwargs):
+            return ([], None)
+
+    monkeypatch.setattr(pipeline, "WhisperModel", FakeWhisper)
+    monkeypatch.setattr(pipeline, "_WHISPER_CACHE", {})
+    monkeypatch.setenv("VOICEOPS_WHISPER_DEVICE", "cpu")
+    pipeline._get_whisper_engine("model-en", True)
+    assert list(pipeline._WHISPER_CACHE) == ["model-en"]
+    pipeline._get_whisper_engine("model-multi", False)
+    assert list(pipeline._WHISPER_CACHE) == ["model-multi"]
+    assert loaded == ["model-en", "model-multi"]

@@ -430,7 +430,7 @@ export function App() {
             )}
             <div className="call-controls">
               {!active && <label>Call language <select value={language} onChange={e => setLanguage(e.target.value as typeof language)}>
-                <option value="en">English</option>
+                <option value="en">English (English only)</option>
                 <option value="hi">हिन्दी · Hindi</option>
                 <option value="hinglish">Hinglish · Hindi + English</option>
               </select></label>}
@@ -516,7 +516,16 @@ export function App() {
             <p className="control-note">
               {paused ? "You can end the voice session and continue messaging." : active
                 ? "Use headphones for the clearest conversation."
-                : "Microphone audio stays on-device. Transcripts and actions are saved locally."}
+                : <>
+                    Microphone audio stays on-device. Transcripts and actions are saved locally.
+                    {language === "en" && status?.multilingual_ready !== false && (
+                      <> Speaking Hindi or Hinglish?{" "}
+                        <button type="button" className="inline-link" onClick={() => setLanguage("hinglish")}>
+                          Switch to Hinglish
+                        </button>.
+                      </>
+                    )}
+                  </>}
             </p>
             {!status?.ready && (
               <div className="setup-note">

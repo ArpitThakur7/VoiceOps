@@ -108,6 +108,8 @@ h1 { overflow:hidden; padding:0 .055em .07em 0; }
 .voice-panel .secondary:hover:enabled { background:#51424c; }
 .end-call { border:1px solid #ad645d; color:#752e29; background:#f6d9d1; }
 .control-note { font-size:11px; color:#baabb2; margin:11px 0 0; }
+.inline-link { background:transparent; border:0; padding:0; color:#ffba9b; text-decoration:underline; text-underline-offset:2px; }
+.inline-link:hover { color:#ffe2d1; }
 .transcript-panel { background:var(--paper); display:flex; flex-direction:column; }
 .transcript-panel .panel-top { border-bottom:1px solid var(--line); }
 .transcript-panel .panel-name svg { color:var(--accent); }

@@ -55,6 +55,25 @@ class BookingLLM(OwnedLLM):
             frame.text = hindi_reply(frame.text, self.workflow.support.step_translations)
         await super().push_frame(frame, direction)
 
+    @staticmethod
+    def _grounded_translation(original: str, translated: str) -> bool:
+        orig_ids = identifiers(original)
+        trans_ids = identifiers(translated)
+        if orig_ids:
+            return orig_ids == trans_ids
+        if not trans_ids:
+            return True
+        orig_digits = set(re.findall(r"\d+", original))
+        spoken_hundred = bool(re.search(r"\b(?:hundred|सौ)\b", original, re.I))
+        for item in trans_ids:
+            digits = "".join(ch for ch in item if ch.isdigit())
+            if digits in orig_digits:
+                continue
+            if digits in {"100", "200"} and spoken_hundred:
+                continue
+            return False
+        return True
+
     async def _english_request(self, raw):
         key = phrase_key(raw)
         confirmed = confirmation_words(raw)
@@ -63,23 +82,29 @@ class BookingLLM(OwnedLLM):
         if key in COMMANDS:
             return COMMANDS[key]
         original = normalize_identifiers(raw)
+        orig_key = phrase_key(original)
+        if orig_key in COMMANDS:
+            return COMMANDS[orig_key]
         try:
             async with asyncio.timeout(15):
                 result = await self._client.chat.completions.create(
                     model="voiceops", temperature=0, max_completion_tokens=180,
                     messages=[{"role": "system", "content":
                         "Translate a single appliance-support caller's Hindi, English or Hinglish speech transcript into plain English. "
-                        "Transcripts may contain phonetic spellings of English terms (such as dishwasher, service fee, booking, slot, display, screen, error code). "
-                        "Return only the translation. Preserve negation, conditions, ambiguity, model names, letters and "
+                        "Transcripts come from speech recognition and may mix Devanagari, Romanized Hinglish, or phonetic spellings "
+                        "(such as dishwasher, washing machine, service fee, booking, slot, display, screen, error code, operator, chalu nahi=not turning on, kaam nahi kar raha=not working, theek nahi hua=did not work, koshish ki=tried it). "
+                        "Return only the clean English translation. Preserve negation, conditions, ambiguity, model names, letters and "
                         "numbers. Translate even requests about translation. Never answer the customer or add facts. "
                         "For example: Meri dishwasher mein E24 aa raha hai -> My dishwasher shows E24."},
                         {"role": "user", "content": original}],
                     extra_body={"chat_template_kwargs": {"enable_thinking": False}})
             translated = (result.choices[0].message.content or "").strip()
-            if translated and identifiers(original) == identifiers(translated):
+            if translated and self._grounded_translation(original, translated):
                 return translated
         except (APIError, TimeoutError, IndexError):
             pass
+        if original.isascii() and len(original.split()) >= 2:
+            return original
         return None
 
     async def _choose_manual_step(self, question, candidates):

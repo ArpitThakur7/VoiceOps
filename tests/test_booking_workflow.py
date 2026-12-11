@@ -356,3 +356,13 @@ async def test_database_failure_never_emits_a_success_receipt(workflow, monkeypa
     assert workflow.operation["status"] == "pending"
     assert workflow.receipt is None
     assert workflow.store.recent() == []
+
+
+def test_hindi_phonetic_normalization_and_grounded_translation():
+    assert normalize_identifiers("मेरे दिष्वाशर का दिसपले खाली हूँँँँ") == "मेरे dishwasher का display खाली हूँ"
+    assert normalize_identifiers("मेरा आस्तर दी 100 दिष्वाश्या एद 24 दिखा रहा है") == "मेरा Aster D100 dishwasher E24 दिखा रहा है"
+    assert normalize_identifiers("मुझे आपर एर से बात करनी है") == "मुझे operator से बात करनी है"
+    assert BookingLLM._grounded_translation("Mera Aster D100 shows E24", "My Aster D100 shows E24")
+    assert not BookingLLM._grounded_translation("Mera Aster D100 shows E24", "My Aster D200 shows E24")
+    assert BookingLLM._grounded_translation("Mera Aster D one hundred", "My Aster D100")
+    assert not BookingLLM._grounded_translation("Mera dishwasher kharab hai", "My Aster D200 is broken")

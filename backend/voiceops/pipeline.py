@@ -2,6 +2,7 @@
 import asyncio
 from collections import deque
 from contextlib import suppress
+import gc
 import logging
 import os
 import threading
@@ -40,9 +41,15 @@ from voiceops.response_guards import OwnedLLM, OwnedKokoro, OutputGuard, SpokenT
 from voiceops.turn_policy import FinalizedSpeechTimeout
 from voiceops.pronunciation import HindiEnglishTokenizer
 from voiceops.booking_agent import BookingLLM
+from voiceops.languages import clean_hindi_transcript
 
 logger = logging.getLogger(__name__)
 VOICE_VAD_PARAMS = VADParams(confidence=0.5, min_volume=0.20, start_secs=0.16, stop_secs=0.2)
+HINGLISH_HOTWORDS = (
+    "Aster D100 Aster D200 E24 E11 dishwasher washing machine refrigerator fridge "
+    "microwave oven dryer display screen error code service fee booking appointment "
+    "Central North South operator confirm cancel reschedule"
+)
 _MODEL_LOCK = threading.Lock()
 _WHISPER_CACHE: dict[str, tuple[WhisperModel, str, str]] = {}
 _KOKORO_SESSIONS: dict[str, ort.InferenceSession] = {}
@@ -68,8 +75,12 @@ def _get_whisper_engine(model_path: str, english: bool) -> tuple[WhisperModel, s
         cached = _WHISPER_CACHE.get(model_path)
         if cached is not None:
             return cached
+        # Keep only one Whisper model resident on 6 GB GPUs so Qwen KV cache stays in VRAM.
+        if _WHISPER_CACHE:
+            _WHISPER_CACHE.clear()
+            gc.collect()
         requested = os.environ.get("VOICEOPS_WHISPER_DEVICE", "auto").strip().lower()
-        probe_lang = "en" if english else None
+        probe_lang = "en" if english else "hi"
         if requested in {"auto", "cuda"}:
             _ensure_cuda_dlls()
             if ctranslate2.get_cuda_device_count() > 0:
@@ -156,7 +167,10 @@ class ContextWindow(FrameProcessor):
             latest = next((message for message in reversed(context.get_messages())
                            if message.get("role") == "user"), None)
             if latest:
-                frame.metadata[RESPONSE_ID] = self.dialogue.begin_response(str(latest["content"]))
+                user_text = str(latest["content"])
+                if self.dialogue.language != "en":
+                    user_text = clean_hindi_transcript(user_text)
+                frame.metadata[RESPONSE_ID] = self.dialogue.begin_response(user_text)
                 # Only a validated enum enters the system instruction. Raw customer
                 # utterances remain user messages, never instructions from the app.
                 fact = self.dialogue.appliance or "unknown; ask a short clarification if needed"
@@ -230,9 +244,14 @@ def warm_speech_services(language="en"):
     SileroVADAnalyzer()
 
 
+def warm_bilingual_tts():
+    """Pre-warm CPU Hindi/Hinglish Kokoro tokenizer and voices without extra GPU VRAM."""
+    _get_kokoro_engine(False)
+
+
 def load_speech_services(language="en"):
     english = language == "en"
-    recognition_language = {"en": Language.EN, "hi": Language.HI, "hinglish": None}[language]
+    recognition_language = Language.EN if english else Language.HI
     model_path = str(WHISPER_PATH if english else MULTILINGUAL_WHISPER_PATH)
     whisper_model, device, compute_type = _get_whisper_engine(model_path, english)
     stt = _CachedWhisperSTT(
@@ -240,7 +259,12 @@ def load_speech_services(language="en"):
         device=device,
         compute_type=compute_type,
         ttfs_p99_latency=0.35 if device == "cuda" else 1.5,
-        settings=WhisperSTTService.Settings(model=model_path, language=recognition_language, no_speech_prob=0.55),
+        settings=WhisperSTTService.Settings(
+            model=model_path,
+            language=recognition_language,
+            no_speech_prob=0.55,
+            hotwords=None if english else HINGLISH_HOTWORDS,
+        ),
     )
     kokoro_engine = _get_kokoro_engine(english)
     tts = OwnedKokoro(
@@ -264,9 +288,10 @@ async def run_voice_session(connection, speech_services, dialogue=None, workflow
     tts.dialogue = dialogue
     transport = SmallWebRTCTransport(connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True))
     context = LLMContext([{"role": "system", "content": SYSTEM_PROMPT}])
+    speech_timeout = 0.65 if dialogue.language == "en" else 0.9
     aggregators = LLMContextAggregatorPair(context, user_params=LLMUserAggregatorParams(
         vad_analyzer=SileroVADAnalyzer(params=VOICE_VAD_PARAMS),
-        user_turn_strategies=UserTurnStrategies(stop=[FinalizedSpeechTimeout(user_speech_timeout=0.65)]),
+        user_turn_strategies=UserTurnStrategies(stop=[FinalizedSpeechTimeout(user_speech_timeout=speech_timeout)]),
         user_turn_stop_timeout=10.0,
     ))
     llm = BookingLLM(dialogue, workflow,

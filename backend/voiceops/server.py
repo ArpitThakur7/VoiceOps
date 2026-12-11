@@ -122,8 +122,10 @@ async def _prewarm_speech():
         return
     try:
         from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection  # noqa: F401
-        from voiceops.pipeline import warm_speech_services
+        from voiceops.pipeline import warm_speech_services, warm_bilingual_tts
         await asyncio.to_thread(warm_speech_services, "en")
+        if not missing_assets("hinglish"):
+            await asyncio.to_thread(warm_bilingual_tts)
     except Exception:
         logger.warning("Background speech prewarm skipped", exc_info=True)
 
