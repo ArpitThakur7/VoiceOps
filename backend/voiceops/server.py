@@ -126,6 +126,10 @@ async def _prewarm_speech():
         await asyncio.to_thread(warm_speech_services, "en")
         if not missing_assets("hinglish"):
             await asyncio.to_thread(warm_bilingual_tts)
+        from voiceops.manual_semantic import live_manual_library
+        library = live_manual_library(database.connect)
+        if hasattr(library, "warm"):
+            await asyncio.to_thread(library.warm)
     except Exception:
         logger.warning("Background speech prewarm skipped", exc_info=True)
 

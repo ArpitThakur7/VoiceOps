@@ -50,7 +50,7 @@ def required_tool(text, has_slots, has_saved=False):
 
 
 _UNVERIFIED_OFFER_RE = re.compile(
-    r"\b\d+\s*rupees?\b|\b(?:costs?|fees?|prices?)\s+(?:are|is)\b"
+    r"\b\d+\s*(?:rupees?|rs\.?)\b|\d+\s*(?:रुपये|रुपए)|\b(?:costs?|fees?|prices?)\s+(?:are|is)\b"
     r"|\b(?:slots?\s+(?:are|is)|policy\s+(?:is|covers|includes)|warranty\s+covers)\b"
     r"|\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow)\b",
     re.I,
@@ -71,10 +71,41 @@ _CONVERSATIONAL_TURN_RE = re.compile(
 )
 
 
+_SUPPORTED_APPLIANCES = ("washing machine", "dishwasher", "refrigerator", "microwave", "oven", "dryer")
+_BILINGUAL_RESPONSE_SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "bilingual_turn",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "properties": {
+                "english": {"type": "string"},
+                "intent": {
+                    "type": "string",
+                    "enum": [
+                        "chat", "lookup_service", "check_availability",
+                        "prepare_booking", "list_bookings", "select_booking",
+                        "manual_support", "handoff",
+                    ],
+                },
+                "appliance": {"type": ["string", "null"], "enum": [*_SUPPORTED_APPLIANCES, None]},
+                "area": {"type": ["string", "null"], "enum": ["central", "north", "south", None]},
+                "slot_or_booking_number": {"type": ["integer", "null"]},
+                "reply": {"type": ["string", "null"]},
+            },
+            "required": ["english", "intent", "appliance", "area", "slot_or_booking_number", "reply"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
 class BookingLLM(OwnedLLM):
     def __init__(self, dialogue, workflow, **kwargs):
         super().__init__(dialogue, **kwargs)
         self.workflow = workflow
+        self._pending_analysis: tuple[str, dict] | None = None
 
     async def push_frame(self, frame, direction=FrameDirection.DOWNSTREAM):
         if isinstance(frame, LLMTextFrame):
@@ -120,6 +151,7 @@ class BookingLLM(OwnedLLM):
         return True
 
     async def _english_request(self, raw):
+        self._pending_analysis = None
         if not raw or not raw.strip():
             return None
         key = phrase_key(raw)
@@ -134,29 +166,102 @@ class BookingLLM(OwnedLLM):
         orig_key = phrase_key(original)
         if orig_key in COMMANDS:
             return COMMANDS[orig_key]
+        reply_lang = "hi" if self.dialogue.language == "hi" else getattr(self.dialogue, "reply_language", "hinglish")
+        lang_hint = (
+            "Devanagari Hindi"
+            if reply_lang == "hi"
+            else ("English" if reply_lang == "en" else "Devanagari Hindi mixed with simple English nouns")
+        )
+        workflow = getattr(self, "workflow", None)
+        context_note = json.dumps({
+            "current_appliance": self.dialogue.appliance,
+            "current_area": getattr(workflow, "area", "central"),
+            "has_displayed_slots": bool(getattr(workflow, "slots", None)),
+            "has_saved_bookings": bool(getattr(workflow, "saved", None)),
+            "reply_language": lang_hint,
+        })
         try:
             async with asyncio.timeout(15):
                 result = await self._client.chat.completions.create(
-                    model="voiceops", temperature=0, max_completion_tokens=180,
+                    model="voiceops", temperature=0, max_completion_tokens=200,
+                    response_format=_BILINGUAL_RESPONSE_SCHEMA,
                     messages=[{"role": "system", "content":
-                        "Translate a single appliance-support caller's Hindi, English or Hinglish speech transcript into plain English. "
+                        "Analyze a single appliance-support caller's Hindi, English or Hinglish speech transcript. "
                         "Transcripts come from speech recognition and may mix Devanagari, Romanized Hinglish, or phonetic approximations "
                         "(such as kal=tomorrow, subah/subha=morning, thanda/tanda=cold or cooling, gadbad/kadbad=problem or issue, "
                         "samajhte/samachte=understand, poochhna/puchna=ask, aawaz=noise, service fee, booking, slot, display, screen, "
                         "error code, operator, chalu nahi=not turning on, kaam nahi kar raha=not working, theek nahi hua=did not work, koshish ki=tried it). "
-                        "Return only the clean English translation. Preserve negation, conditions, ambiguity, model names, letters and numbers. "
-                        "Translate even questions or requests about language. Never answer the customer, add facts, or invent or substitute "
-                        "an appliance type (such as dishwasher, oven, fridge) or model name that was not spoken. "
-                        "For example: Kya kal koi slot available hai? -> Is any slot available tomorrow?"},
+                        "Return JSON: "
+                        "1) english: clean faithful English translation preserving negation, conditions, ambiguity, model names, letters and numbers, "
+                        "without answering the caller or inventing any unmentioned appliance (such as dishwasher, oven, fridge) or model; "
+                        "2) intent: choose lookup_service for fees/policy, check_availability for booking/slots, prepare_booking when picking a numbered slot, "
+                        "list_bookings for listing saved bookings, select_booking for cancelling/rescheduling a booking, manual_support for troubleshooting/error codes/models, "
+                        "handoff for operator requests, or chat for greetings/general talk/unspecified problems; "
+                        "3) appliance/area/slot_or_booking_number: extract ONLY if explicitly stated (else null); "
+                        f"4) reply: ONLY when intent is 'chat', write 1-2 short sentences in {lang_hint} without inventing prices, slots, bookings, DIY repair steps, or unmentioned appliances/models; otherwise null. "
+                        f"Session context: {context_note}"},
                         {"role": "user", "content": original}],
                     extra_body={"chat_template_kwargs": {"enable_thinking": False}})
-            translated = (result.choices[0].message.content or "").strip()
-            if translated and self._grounded_translation(original, translated):
-                return translated
-        except (APIError, TimeoutError, IndexError):
+            raw_content = (result.choices[0].message.content or "").strip()
+            if raw_content.startswith("{"):
+                parsed = json.loads(raw_content)
+                translated = (parsed.get("english") or "").strip()
+                if translated and self._grounded_translation(original, translated):
+                    self._pending_analysis = (raw, parsed)
+                    return translated
+            elif raw_content and self._grounded_translation(original, raw_content):
+                return raw_content
+        except (APIError, TimeoutError, IndexError, ValueError, TypeError):
             pass
         if original.isascii() and len(original.split()) >= 2:
             return original
+        return None
+
+    def _guard_freeform_reply(self, text: str, request: str) -> str:
+        text = text.strip() or "Please name your appliance or ask for available visits."
+        if re.search(r"\b(booked|confirmed|reserved|scheduled|rescheduled|cancelled|canceled)\b|बुक हो गई|पक्की हो गई", text, re.I):
+            return receipt_text(self.workflow.receipt) if self.workflow.receipt else (
+                "No booking has been saved. Check availability, review a proposal, then say confirm booking.")
+        if self.dialogue.appliance and re.search(r"\b(?:which|what) appliance\b", request, re.I):
+            return f"Your {self.dialogue.appliance}."
+        if _UNVERIFIED_OFFER_RE.search(text):
+            return "Ask me to check the service policy or available slots, and I will read them from the demo database."
+        if _UNREVIEWED_REPAIR_RE.search(text):
+            # Block unreviewed DIY repair instructions when no reviewed manual step matched.
+            if self.dialogue.appliance:
+                return f"For your {self.dialogue.appliance}, tell me the model and the error code or symptom, or ask for a service visit."
+            return "Tell me your appliance model and symptom, or ask for a service visit."
+        return text or "Tell me your appliance model and symptom, or ask for a service visit."
+
+    async def _resolve_single_pass(self, analysis, request, offered, snapshot, required, response_id):
+        if not isinstance(analysis, dict):
+            return None
+        intent = analysis.get("intent")
+        if intent in {"lookup_service", "check_availability"} and (not required or required == intent):
+            appliance = analysis.get("appliance") or self.dialogue.appliance
+            if appliance in _SUPPORTED_APPLIANCES:
+                area = analysis.get("area") or snapshot["area"]
+                reply, _ = await self.workflow.execute(intent, {"appliance": appliance, "area": area}, response_id)
+                return reply
+        elif intent == "list_bookings" and (not required or required == "list_bookings"):
+            reply, _ = await self.workflow.execute("list_bookings", {}, response_id)
+            return reply
+        elif intent == "prepare_booking" and offered and (not required or required == "prepare_booking"):
+            num = analysis.get("slot_or_booking_number")
+            if isinstance(num, int) and 1 <= num <= len(offered):
+                reply, _ = await self.workflow.execute("prepare_booking", {"slot_number": num}, response_id)
+                return reply
+        elif intent == "chat" and not required:
+            reply = (analysis.get("reply") or "").strip()
+            if not reply:
+                return None
+            needs_devanagari = (
+                self.dialogue.language == "hi"
+                or (self.dialogue.language == "hinglish" and getattr(self.dialogue, "reply_language", "hinglish") != "en")
+            )
+            if needs_devanagari and not re.search(r"[\u0900-\u097F]", reply):
+                return None
+            return self._guard_freeform_reply(reply, request)
         return None
 
     async def _choose_manual_step(self, question, candidates):
@@ -221,6 +326,8 @@ class BookingLLM(OwnedLLM):
             if self.dialogue.language == "hinglish" and raw and raw.strip():
                 self._update_reply_language(raw)
             text = raw if self.dialogue.language == "en" else await self._english_request(raw)
+            pending = self._pending_analysis[1] if (self._pending_analysis and self._pending_analysis[0] == raw) else None
+            self._pending_analysis = None
             self.workflow.current(response_id)
             if text and self.dialogue.language != "en":
                 self.dialogue.appliance = update_appliance(self.dialogue.appliance, text)
@@ -320,6 +427,10 @@ class BookingLLM(OwnedLLM):
                                         + json.dumps(snapshot["receipt"]) + ". Numbered saved bookings: "
                                         + json.dumps(saved) + ". Current workflow: " + snapshot["mode"] + ".")
             required = required_tool(text, bool(offered), bool(saved))
+            single_pass_reply = await self._resolve_single_pass(pending, request, offered, snapshot, required, response_id)
+            if single_pass_reply is not None:
+                await self.push_frame(LLMTextFrame(single_pass_reply))
+                return
             if self.dialogue.language == "hi" and not required:
                 messages[0]["content"] = messages[0]["content"].replace(
                     "Reply in plain spoken English,",
@@ -374,22 +485,7 @@ class BookingLLM(OwnedLLM):
             else:
                 if required:
                     raise BookingError("missing_tool", "That booking step was not completed. Please use its on-screen button or try again.")
-                text = message.content or "Please name your appliance or ask for available visits."
-                if re.search(r"\b(booked|confirmed|reserved|scheduled|rescheduled|cancelled|canceled)\b", text, re.I):
-                    text = receipt_text(self.workflow.receipt) if self.workflow.receipt else (
-                        "No booking has been saved. Check availability, review a proposal, then say confirm booking.")
-                elif self.dialogue.appliance and re.search(r"\b(?:which|what) appliance\b", request, re.I):
-                    text = f"Your {self.dialogue.appliance}."
-                elif _UNVERIFIED_OFFER_RE.search(text):
-                    text = "Ask me to check the service policy or available slots, and I will read them from the demo database."
-                elif _UNREVIEWED_REPAIR_RE.search(text):
-                    # Block unreviewed DIY repair instructions when no reviewed manual step matched.
-                    if self.dialogue.appliance:
-                        text = f"For your {self.dialogue.appliance}, tell me the model and the error code or symptom, or ask for a service visit."
-                    else:
-                        text = "Tell me your appliance model and symptom, or ask for a service visit."
-                else:
-                    text = text.strip() or "Tell me your appliance model and symptom, or ask for a service visit."
+                text = self._guard_freeform_reply(message.content or "", request)
             # Tool facts and write acknowledgments use application-rendered speech.
             # Buffer the model decision so speculative pre-tool text is never spoken.
             await self.push_frame(LLMTextFrame(text))

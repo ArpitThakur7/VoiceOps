@@ -32,3 +32,53 @@ def test_shared_code_requires_one_known_model(store):
     for model, section in [("Aster D100", "Delay start"), ("Aster D200", "Rinse aid reminder")]:
         assert library.search_manual(model, "E twenty four")["sources"][0]["section"] == section
         assert library.search_manual(model, "E99") == {"status": "unsupported", "sources": []}
+
+
+def test_hybrid_manual_library_proxy_and_revision_cache(store):
+    import numpy as np
+    from voiceops.manual_semantic import HybridManualLibrary
+
+    class FakeEncoder:
+        def __init__(self):
+            self.passage_calls = 0
+
+        def encode_passages(self, texts):
+            self.passage_calls += 1
+            rows = []
+            for text in texts:
+                if "quiet" in text.lower():
+                    rows.append([1.0, 0.0])
+                elif "timer display" in text.lower():
+                    rows.append([0.0, 1.0])
+                else:
+                    rows.append([0.0, 0.0])
+            return np.asarray(rows, dtype=np.float32)
+
+        def encode_queries(self, texts):
+            rows = [[1.0, 0.0] if "awaz" in t.lower() or "noise" in t.lower() else [0.0, 1.0] for t in texts]
+            return np.asarray(rows, dtype=np.float32)
+
+    base = ManualLibrary(store.connect)
+    encoder = FakeEncoder()
+    hybrid = HybridManualLibrary(base, encoder, min_similarity=0.80)
+    assert hybrid.models() == base.models()
+    found = hybrid.search_manual("Aster D100", "awaz kam kaise kare")
+    assert found["status"] == "found"
+    assert found["sources"][0]["section"] == "Quiet mode"
+    assert encoder.passage_calls == 1
+    hybrid.search_manual("Aster D100", "reduce noise")
+    assert encoder.passage_calls == 1
+    assert hybrid.search_manual(None, "E11")["status"] == "clarify"
+
+
+def test_live_multilingual_e5_retrieves_hindi_paraphrase(store):
+    from voiceops.config import MODELS
+    from voiceops.manual_semantic import live_manual_library
+
+    if not (MODELS / "manual-multilingual-e5/onnx/model_quantized.onnx").is_file():
+        pytest.skip("Optional multilingual-e5 model not downloaded.")
+    hybrid = live_manual_library(store.connect)
+    res = hybrid.search_manual("Aster D100", "मशीन चलते समय आवाज़ कम कैसे करें?")
+    assert res["status"] == "found"
+    assert any(src["section"] == "Quiet mode" for src in res["sources"])
+

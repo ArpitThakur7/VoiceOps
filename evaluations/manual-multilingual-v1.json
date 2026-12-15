@@ -1,0 +1,14 @@
+[
+  {"id":"ml-e24-d100","kind":"exact","model_id":"Aster D100","question":"E24 error code ka matlab kya hai?","error_code":"E24","section":"Delay start"},
+  {"id":"ml-e24-d200","kind":"exact","model_id":"Aster D200","question":"E24 कोड क्या बताता है?","error_code":"E24","section":"Rinse aid reminder"},
+  {"id":"ml-quiet-hi","kind":"paraphrase","model_id":"Aster D100","question":"मशीन चलते समय आवाज़ कम कैसे करें?","section":"Quiet mode"},
+  {"id":"ml-lock-hinglish","kind":"paraphrase","model_id":"Aster D100","question":"bacche button na dabaye iske liye lock kaise lagaye","section":"Control lock"},
+  {"id":"ml-done-hi","kind":"paraphrase","model_id":"Aster D100","question":"कैसे पता चलेगा कि बर्तन धुलने का काम पूरा हो गया है?","section":"Cycle complete light"},
+  {"id":"ml-delay-hi","kind":"paraphrase","model_id":"Aster D100","question":"बाद में शुरू करने के लिए टाइमर कैसे सेट करें?","section":"Delay start"},
+  {"id":"ml-bright-hi","kind":"paraphrase","model_id":"Aster D200","question":"स्क्रीन की रोशनी बहुत तेज लग रही है","section":"Display brightness"},
+  {"id":"ml-demo-hinglish","kind":"paraphrase","model_id":"Aster D200","question":"showroom demo mode kaise on karte hain?","section":"Demo mode"},
+  {"id":"ml-ambig-hinglish","kind":"ambiguous","model_id":null,"question":"E11 error aa raha hai kya karun","error_code":"E11"},
+  {"id":"ml-ambig-hi","kind":"ambiguous","model_id":null,"question":"आवाज कम करने की सेटिंग कहाँ है?"},
+  {"id":"ml-unsup-weight-hi","kind":"unsupported","model_id":"Aster D100","question":"इस मशीन का कुल वजन और साइज कितना है?"},
+  {"id":"ml-unsup-door-hinglish","kind":"unsupported","model_id":"Aster D200","question":"kya iska door hinge ulta kar sakte hain?"}
+]

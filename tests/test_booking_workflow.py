@@ -640,3 +640,67 @@ async def test_owned_kokoro_uses_hindi_voice_for_romanized_hinglish(monkeypatch)
         _response_scope.reset(token)
 
     assert recorded == [("Aapka fridge check karte hain.", "hf_alpha", "hi")]
+
+
+@pytest.mark.asyncio
+async def test_single_pass_constrained_json_executes_tool_and_guards_chat(store, monkeypatch):
+    import json
+    dialogue = Dialogue(lambda value: None, language="hinglish")
+    flow = BookingWorkflow("single-pass", dialogue, store)
+    service = BookingLLM(dialogue, flow, api_key="local")
+    captured = []
+    llm_calls = []
+
+    async def capture(self_llm, frame, direction=None):
+        captured.append(frame.text)
+
+    responses = iter([
+        json.dumps({
+            "english": "What is the service fee for my oven?",
+            "intent": "lookup_service",
+            "appliance": "oven",
+            "area": None,
+            "slot_or_booking_number": None,
+            "reply": None,
+        }),
+        json.dumps({
+            "english": "My fridge is not cooling.",
+            "intent": "chat",
+            "appliance": "refrigerator",
+            "area": None,
+            "slot_or_booking_number": None,
+            "reply": "आपके refrigerator की कीमत 150 रुपये है।",
+        }),
+        json.dumps({
+            "english": "Hello, how are you?",
+            "intent": "chat",
+            "appliance": None,
+            "area": None,
+            "slot_or_booking_number": None,
+            "reply": "नमस्ते! मैं ठीक हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?",
+        }),
+    ])
+
+    async def fake_create(**kwargs):
+        llm_calls.append(kwargs.get("response_format"))
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=next(responses), tool_calls=[]))])
+
+    monkeypatch.setattr(OwnedLLM, "push_frame", capture)
+    monkeypatch.setattr(service._client.chat.completions, "create", fake_create)
+    try:
+        for turn in ("मेरे oven का service fee कितना है?", "मेरा फ्रिज ठंडा नहीं कर रहा है", "नमस्ते आप कैसे हैं?"):
+            rid = dialogue.begin_response(turn)
+            dialogue.finish_generation(rid)
+            token = _response_scope.set(rid)
+            try:
+                await service._process_context(LLMContext([{"role": "system", "content": "Reply in plain spoken English, demo."}, {"role": "user", "content": turn}]))
+            finally:
+                _response_scope.reset(token)
+    finally:
+        await service._client.close()
+
+    # Each turn took strictly 1 LLM call using response_format JSON schema (zero second round-trips).
+    assert len(llm_calls) == 3 and all(fmt and fmt["type"] == "json_schema" for fmt in llm_calls)
+    assert "499 रुपये" in captured[0] and "oven" in captured[0]
+    assert "150" not in captured[1]  # Unverified price in single-pass chat is blocked by safety guard
+    assert captured[2] == "नमस्ते! मैं ठीक हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?"

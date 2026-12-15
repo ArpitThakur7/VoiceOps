@@ -21,6 +21,7 @@ from voiceops.manuals import ManualLibrary
 
 DEV = ROOT / "evaluations/manual-dev-v1.json"
 FROZEN = ROOT / "evaluations/manual-heldout-v1.json"
+MULTILINGUAL = ROOT / "evaluations/manual-multilingual-v1.json"
 OUTPUT = ROOT / "runtime/manual-evaluation/retrieval.json"
 
 
@@ -96,7 +97,7 @@ def release_quality(stats):
     counts, hits = stats["counts"], stats["passed_by_kind"]
     return (stats["answerable"] > 0 and stats["top3"] / stats["answerable"] >= 0.90
             and stats["wrong_model"] == stats["stale"] == stats["unapproved"] == 0
-            and all(hits.get(k, 0) == counts[k] for k in ("ambiguous", "unsupported", "revision")))
+            and all(hits.get(k, 0) == counts.get(k, 0) for k in ("ambiguous", "unsupported", "revision")))
 
 
 def select_engine(lexical, hybrid):
@@ -113,14 +114,15 @@ def approved_rows(library):
     return {s["passage_id"]: s for model in library.models() for s in library.active_passages(model)}
 
 
-def tune(hybrid, cases, approved):
+def tune(hybrid, cases, approved, thresholds=(0.35, 0.45, 0.55, 0.65)):
     trials = []
-    for threshold in (0.35, 0.45, 0.55, 0.65):
+    for threshold in thresholds:
         hybrid.min_similarity = threshold
         rows = run_queries(hybrid, cases, approved)
         refused = sum(r["pass"] for r in rows if r["expected"] != "found")
         trials.append({"threshold": threshold, "passed": sum(r["pass"] for r in rows), "safe_refusals": refused})
-    best = max(trials, key=lambda row: (row["safe_refusals"], row["passed"], -abs(row["threshold"] - 0.45)))
+    mid = round(sum(thresholds) / len(thresholds), 6)
+    best = max(trials, key=lambda row: (row["safe_refusals"], row["passed"], -abs(row["threshold"] - mid)))
     hybrid.min_similarity = best["threshold"]
     return {"selected_threshold": best["threshold"], "trials": trials}
 
@@ -141,7 +143,7 @@ def publish_revision(library):
         raise AssertionError("An archived E24 citation changed after revision activation.")
 
 
-def evaluate(with_hybrid):
+def evaluate(with_hybrid, encoder_name="minilm"):
     corpus = read_cases(FROZEN)
     if Counter(c["kind"] for c in corpus) != {"exact": 10, "paraphrase": 10, "ambiguous": 8, "unsupported": 8, "revision": 4}:
         raise ValueError("Unexpected held-out category counts")
@@ -155,10 +157,17 @@ def evaluate(with_hybrid):
         engines = {"lexical": library}
         active = approved_rows(library)
         if with_hybrid:
-            from voiceops.manual_semantic import HybridManualSearch, LocalMiniLM
-            hybrid = HybridManualSearch(library, LocalMiniLM(), 0.45)
+            from voiceops.manual_semantic import HybridManualSearch, LocalMiniLM, MultilingualE5Encoder
+            if encoder_name == "multilingual-e5":
+                encoder = MultilingualE5Encoder()
+                thresholds = (0.76, 0.79, 0.82, 0.85, 0.88)
+            else:
+                encoder = LocalMiniLM()
+                thresholds = (0.35, 0.45, 0.55, 0.65)
+            hybrid = HybridManualSearch(library, encoder, thresholds[1])
             hybrid.warm()
-            report["dev_calibration"] = tune(hybrid, dev, active)
+            report["encoder"] = encoder_name
+            report["dev_calibration"] = tune(hybrid, dev, active, thresholds=thresholds)
             engines["hybrid"] = hybrid
         for name, searcher in engines.items():
             searcher.search_manual("Aster D100", "quiet operation")
@@ -176,13 +185,42 @@ def evaluate(with_hybrid):
     return report
 
 
+def evaluate_multilingual(encoder_name="multilingual-e5"):
+    corpus = read_cases(MULTILINGUAL)
+    dev = read_cases(DEV)
+    report = {"created_utc": datetime.now(timezone.utc).isoformat(), "corpus_sha256": sha(MULTILINGUAL),
+              "dev_sha256": sha(DEV), "conditions": "Single local process, warm CPU retrieval, synthetic Hindi/Hinglish queries."}
+    with isolated_library() as library:
+        active = approved_rows(library)
+        from voiceops.manual_semantic import HybridManualSearch, LocalMiniLM, MultilingualE5Encoder
+        if encoder_name == "multilingual-e5":
+            encoder, thresholds = MultilingualE5Encoder(), (0.76, 0.79, 0.82, 0.85, 0.88)
+        else:
+            encoder, thresholds = LocalMiniLM(), (0.35, 0.45, 0.55, 0.65)
+        hybrid = HybridManualSearch(library, encoder, thresholds[1])
+        hybrid.warm()
+        report["encoder"] = encoder_name
+        report["dev_calibration"] = tune(hybrid, dev, active, thresholds=thresholds)
+        for name, searcher in (("lexical", library), ("hybrid", hybrid)):
+            searcher.search_manual("Aster D100", "quiet operation")
+            rows = run_queries(searcher, corpus, active)
+            report[name] = {"cases": rows, "summary": summarize(rows)}
+    report["selected"] = select_engine(report["lexical"]["summary"], report["hybrid"]["summary"])
+    report["quality_gate_passed"] = release_quality(report["hybrid"]["summary"])
+    return report
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--hybrid", action="store_true", help="Compare with the separately installed MiniLM encoder")
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--hybrid", action="store_true", help="Compare with an optional local ONNX encoder")
+    parser.add_argument("--encoder", choices=("minilm", "multilingual-e5"), default=None)
+    parser.add_argument("--multilingual", action="store_true", help="Evaluate Hindi/Hinglish cross-lingual retrieval")
+    parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
-    result = evaluate(args.hybrid)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    encoder = args.encoder or ("multilingual-e5" if args.multilingual else "minilm")
+    output = args.output or (ROOT / "runtime/manual-evaluation/multilingual.json" if args.multilingual else OUTPUT)
+    result = evaluate_multilingual(encoder) if args.multilingual else evaluate(args.hybrid, encoder)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v["summary"] if k in {"lexical", "hybrid"} else v for k, v in result.items()}, indent=2))
     raise SystemExit(0 if result["quality_gate_passed"] else 1)

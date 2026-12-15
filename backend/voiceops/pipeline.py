@@ -42,8 +42,9 @@ from pipecat.utils.types import assert_given, is_given
 from voiceops.config import ROOT, KOKORO_PATH, VOICES_PATH, WHISPER_PATH, MULTILINGUAL_WHISPER_PATH, LLM_URL, LLM_API_KEY, SYSTEM_PROMPT
 from voiceops.dialogue import Dialogue
 from voiceops.response_guards import OwnedLLM, OwnedKokoro, OutputGuard, SpokenTextAligner, attach_spoken_sync, RESPONSE_ID
-from voiceops.turn_policy import FinalizedSpeechTimeout
+from voiceops.turn_policy import SmartTurnTimeout
 from voiceops.pronunciation import HindiEnglishTokenizer
+from voiceops.audio_dsp import AudioDenoiserGate
 from voiceops.booking_agent import BookingLLM
 from voiceops.languages import clean_hindi_transcript, detect_turn_language
 
@@ -489,15 +490,30 @@ async def run_voice_session(connection, speech_services, dialogue=None, workflow
     tts.dialogue = dialogue
     transport = SmallWebRTCTransport(connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True))
     context = LLMContext([{"role": "system", "content": SYSTEM_PROMPT}])
-    speech_timeout = 0.65 if dialogue.language == "en" else 0.9
+    speech_timeout = 0.65 if dialogue.language == "en" else 0.85
     vad_params = (
         VOICE_VAD_PARAMS
         if dialogue.language == "en"
         else VADParams(confidence=0.5, min_volume=0.20, start_secs=0.16, stop_secs=0.35)
     )
+
+    async def _speculative_prefetch(partial_text: str):
+        with suppress(Exception):
+            if re.search(r"\b(?:aster|d\s*100|d\s*200)\b|डी\s*100|डी\s*200|एक\s*सौ|दो\s*सौ", partial_text, re.I):
+                models = await asyncio.to_thread(workflow.support.library.resolve_models, partial_text)
+                if len(models) == 1:
+                    await asyncio.to_thread(workflow.support.library.active_passages, models[0])
+            elif re.search(r"\b(?:fee|price|slot|book|availability)\b|फीस|सरविस|स्लॉट|सलोट|बुकिंग", partial_text, re.I):
+                await asyncio.to_thread(workflow.store.services)
+
     aggregators = LLMContextAggregatorPair(context, user_params=LLMUserAggregatorParams(
         vad_analyzer=SileroVADAnalyzer(params=vad_params),
-        user_turn_strategies=UserTurnStrategies(stop=[FinalizedSpeechTimeout(user_speech_timeout=speech_timeout)]),
+        user_turn_strategies=UserTurnStrategies(stop=[SmartTurnTimeout(
+            user_speech_timeout=speech_timeout,
+            complete_timeout=0.55 if dialogue.language == "en" else 0.70,
+            incomplete_timeout=1.15 if dialogue.language == "en" else 1.35,
+            on_transcript=_speculative_prefetch,
+        )]),
         user_turn_stop_timeout=10.0,
     ))
     llm = BookingLLM(dialogue, workflow,
@@ -509,7 +525,7 @@ async def run_voice_session(connection, speech_services, dialogue=None, workflow
     output_transport = transport.output()
     attach_spoken_sync(output_transport, dialogue)
     worker = PipelineWorker(
-        Pipeline([transport.input(), stt, aggregators.user(), ContextWindow(dialogue), llm, tts,
+        Pipeline([transport.input(), AudioDenoiserGate(dialogue), stt, aggregators.user(), ContextWindow(dialogue), llm, tts,
                   OutputGuard(dialogue), SpokenTextAligner(dialogue), output_transport,
                   aggregators.assistant()]),
         params=PipelineParams(audio_in_sample_rate=16000, audio_out_sample_rate=24000, enable_metrics=True),

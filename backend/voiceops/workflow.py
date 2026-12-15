@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from voiceops.bookings import BookingError, BookingStore, LOCAL_ZONE
 from voiceops.handoffs import HandoffStore, wants_operator
 from voiceops.manual_support import ManualSupport, STILL_PRESENT
-from voiceops.manuals import ManualLibrary
+from voiceops.manual_semantic import live_manual_library
 from voiceops.cases import CaseStore
 from voiceops.facts import update_appliance
 from voiceops.languages import confirmation_words
@@ -88,7 +88,7 @@ class BookingWorkflow:
         self.handoff = None
         self.last_request = ""
         self.handoffs = HandoffStore(self.store.connect)
-        self.support = ManualSupport(dialogue, self.current, manual_library or ManualLibrary(self.store.connect))
+        self.support = ManualSupport(dialogue, self.current, manual_library or live_manual_library(self.store.connect))
         self.cases = CaseStore(self.store.connect)
         self.case_id = None
         self.case_version = 0
