@@ -123,6 +123,13 @@ async def llm_ready():
         return False
 
 
+def _prewarm_manuals():
+    from voiceops.manual_semantic import live_manual_library
+    library = live_manual_library(database.connect)
+    if hasattr(library, "warm"):
+        library.warm()
+
+
 async def _prewarm_speech():
     if missing_assets("en"):
         return
@@ -132,10 +139,7 @@ async def _prewarm_speech():
         await asyncio.to_thread(warm_speech_services, "en")
         if not missing_assets("hinglish"):
             await asyncio.to_thread(warm_bilingual_tts)
-        from voiceops.manual_semantic import live_manual_library
-        library = live_manual_library(database.connect)
-        if hasattr(library, "warm"):
-            await asyncio.to_thread(library.warm)
+        await asyncio.to_thread(_prewarm_manuals)
     except Exception:
         logger.warning("Background speech prewarm skipped", exc_info=True)
 
@@ -213,8 +217,10 @@ async def offer(body: Offer):
         manager.connection = connection
         await database_call(timeline.start, session_id)
         recorder = TimelineRecorder(timeline, session_id, connection.send_app_message)
+        from voiceops.manual_semantic import live_manual_library
+        manual_library = await asyncio.to_thread(live_manual_library, database.connect)
         dialogue = Dialogue(recorder.send, language=body.language)
-        manager.workflow = BookingWorkflow(session_id, dialogue)
+        manager.workflow = BookingWorkflow(session_id, dialogue, manual_library=manual_library)
         manager.recorder = recorder
         workflow = manager.workflow
         dialogue.emit("session_started", language=body.language)

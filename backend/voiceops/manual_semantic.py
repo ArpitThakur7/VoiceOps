@@ -163,6 +163,9 @@ class HybridManualSearch:
         lexical = self.library.search_manual(model_id, question, error_code)
         if lexical["status"] == "clarify" or error_code or extract_code(question) or not question.strip():
             return lexical
+        # Preserve unambiguous single-passage FTS matches instead of diluting them into multi-choice prompts.
+        if lexical["status"] == "found" and len(lexical["sources"]) == 1:
+            return lexical
         rows = self.library.active_passages(model_id)
         if not rows:
             return lexical

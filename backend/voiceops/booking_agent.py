@@ -80,7 +80,6 @@ _BILINGUAL_RESPONSE_SCHEMA = {
         "schema": {
             "type": "object",
             "properties": {
-                "english": {"type": "string"},
                 "intent": {
                     "type": "string",
                     "enum": [
@@ -92,9 +91,10 @@ _BILINGUAL_RESPONSE_SCHEMA = {
                 "appliance": {"type": ["string", "null"], "enum": [*_SUPPORTED_APPLIANCES, None]},
                 "area": {"type": ["string", "null"], "enum": ["central", "north", "south", None]},
                 "slot_or_booking_number": {"type": ["integer", "null"]},
+                "english": {"type": "string"},
                 "reply": {"type": ["string", "null"]},
             },
-            "required": ["english", "intent", "appliance", "area", "slot_or_booking_number", "reply"],
+            "required": ["intent", "appliance", "area", "slot_or_booking_number", "english", "reply"],
             "additionalProperties": False,
         },
     },
@@ -183,23 +183,17 @@ class BookingLLM(OwnedLLM):
         try:
             async with asyncio.timeout(15):
                 result = await self._client.chat.completions.create(
-                    model="voiceops", temperature=0, max_completion_tokens=200,
+                    model="voiceops", temperature=0, max_completion_tokens=120,
                     response_format=_BILINGUAL_RESPONSE_SCHEMA,
                     messages=[{"role": "system", "content":
-                        "Analyze a single appliance-support caller's Hindi, English or Hinglish speech transcript. "
-                        "Transcripts come from speech recognition and may mix Devanagari, Romanized Hinglish, or phonetic approximations "
-                        "(such as kal=tomorrow, subah/subha=morning, thanda/tanda=cold or cooling, gadbad/kadbad=problem or issue, "
-                        "samajhte/samachte=understand, poochhna/puchna=ask, aawaz=noise, service fee, booking, slot, display, screen, "
-                        "error code, operator, chalu nahi=not turning on, kaam nahi kar raha=not working, theek nahi hua=did not work, koshish ki=tried it). "
+                        "Analyze an appliance-support transcript (Hindi Devanagari, Hinglish, or English ASR; "
+                        "e.g. kal=tomorrow, subha=morning, tanda=cooling, gadbad=problem, koshish ki=tried it, aawaz=noise). "
                         "Return JSON: "
-                        "1) english: clean faithful English translation preserving negation, conditions, ambiguity, model names, letters and numbers, "
-                        "without answering the caller or inventing any unmentioned appliance (such as dishwasher, oven, fridge) or model; "
-                        "2) intent: choose lookup_service for fees/policy, check_availability for booking/slots, prepare_booking when picking a numbered slot, "
-                        "list_bookings for listing saved bookings, select_booking for cancelling/rescheduling a booking, manual_support for troubleshooting/error codes/models, "
-                        "handoff for operator requests, or chat for greetings/general talk/unspecified problems; "
-                        "3) appliance/area/slot_or_booking_number: extract ONLY if explicitly stated (else null); "
-                        f"4) reply: ONLY when intent is 'chat', write 1-2 short sentences in {lang_hint} without inventing prices, slots, bookings, DIY repair steps, or unmentioned appliances/models; otherwise null. "
-                        f"Session context: {context_note}"},
+                        "intent (lookup_service/check_availability/prepare_booking/list_bookings/select_booking/manual_support/handoff/chat); "
+                        "appliance/area/slot_or_booking_number ONLY if explicitly stated else null; "
+                        "english: concise faithful English translation without guessing unmentioned appliances/models; "
+                        f"reply: MUST be null unless intent=='chat', and if 'chat' at most 15 words in {lang_hint} without inventing prices/slots/repairs. "
+                        f"Context: {context_note}"},
                         {"role": "user", "content": original}],
                     extra_body={"chat_template_kwargs": {"enable_thinking": False}})
             raw_content = (result.choices[0].message.content or "").strip()
