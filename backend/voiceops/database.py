@@ -53,6 +53,10 @@ def connect():
 
 def start_database():
     """Return whether this call started the project-owned cluster."""
+    if os.environ.get("VOICEOPS_EXTERNAL_POSTGRES", "").strip() == "1":
+        with connect() as conn:
+            conn.execute("SELECT 1")
+        return False
     # Another local process may own pg_ctl's OS handles. Verify the authenticated
     # cluster over its normal connection before trying to launch a second server.
     if CREDENTIALS.exists():
