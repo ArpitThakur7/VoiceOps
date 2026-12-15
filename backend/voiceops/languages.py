@@ -13,8 +13,14 @@ CONFIRM = {
     "बूकिंग पक्की करें": "confirm booking",
     "बूकिंग पक्कि करें": "confirm booking",
     "बुकिंग पक्की करे": "confirm booking",
-    "बुकिंग कन्फर्म करो": "confirm booking", "booking pakki karein": "confirm booking",
-    "booking confirm karo": "confirm booking", "बुकिंग confirm करो": "confirm booking",
+    "बुकिंग कन्फर्म करो": "confirm booking",
+    "बुकिंग कन्फ़र्म करो": "confirm booking",
+    "बुकिंग कन्फर्म करें": "confirm booking",
+    "बुकिंग कन्फ़र्म करें": "confirm booking",
+    "booking pakki karein": "confirm booking",
+    "booking confirm karo": "confirm booking",
+    "बुकिंग confirm करो": "confirm booking",
+    "बुकिंग confirm करें": "confirm booking",
     "रद्द करने की पुष्टि करें": "confirm cancellation", "radd karne ki pushti karein": "confirm cancellation",
     "समय बदलने की पुष्टि करें": "confirm reschedule", "samay badalne ki pushti karein": "confirm reschedule",
 }
@@ -43,7 +49,9 @@ COMMANDS = {
     "operator से बात करनी है": "I want to speak to an operator",
     "operator se baat karni hai": "I want to speak to an operator",
     "मेरी बुकिंग दिखाओ": "list my bookings", "meri booking dikhao": "list my bookings",
-    "यह फोटो इस्तेमाल करें": "use that photo", "ye photo use karo": "use that photo",
+    "यह फोटो इस्तेमाल करें": "use that photo", "यह फ़ोटो इस्तेमाल करें": "use that photo",
+    "ye photo use karo": "use that photo", "yeh photo use karo": "use that photo",
+    "ye photo istemal karo": "use that photo",
 }
 
 
@@ -67,17 +75,21 @@ def normalize_identifiers(text):
     text = re.sub(r"(?<![A-Za-z0-9\u0900-\u097F])(डी|दी|ई|एद|एे|ऐ)[ -]*(\d+)",
                   lambda m: ("D" if m[1] in {"डी", "दी"} else "E") + m[2], text)
     phonetic_terms = (
-        (r"(?:डिश|दिश|दिष्|औइश)\s*(?:[्]?व[ॉा][शस][रव]|वाश[्]?[रवय\u093e]+)|दिश्वाश[्]?[रवय\u093e]+|दिश्वाशा[वर]?", "dishwasher"),
-        (r"(?:व[ॉा]शिंग|वाशिंग)\s*मश[ीि]न", "washing machine"),
-        (r"माइक्रोवेव", "microwave"),
-        (r"रेफ[़्]?रिजरेटर|फ[़्]?रिज", "refrigerator"),
-        (r"ड्रायर", "dryer"),
-        (r"ओवन", "oven"),
-        (r"[डद]ि[सश][्]?पले", "display"),
+        (r"(?:डिश|दिश|दिष्|औइश)\s*(?:[्]?व[ॉा][शस][रव]|वाश[्]?[रवय\u093e]+)|दिश्वाश[्]?[रवय\u093e]*|दिश्वाशा[वर]?", "dishwasher"),
+        (r"(?:व[ॉा]शिंग|वाशिंग|वाशि[ँंग])\s*मश[ीि]न", "washing machine"),
+        (r"माइक्रोवेव|माएक्रोवेव|मैक्रोवेव", "microwave"),
+        (r"रेफ[़्]?रिजरेटर|फ[़्]?र[ीि]ज|(?<![\u0900-\u097FA-Za-z0-9])प्रिज(?![\u0900-\u097FA-Za-z0-9])", "refrigerator"),
+        (r"(?<![\u0900-\u097FA-Za-z0-9])(?:ड्रायर|द्रायर)(?![\u0900-\u097FA-Za-z0-9])", "dryer"),
+        (r"(?<![\u0900-\u097FA-Za-z0-9])(?:ओवन|अवन)(?![\u0900-\u097FA-Za-z0-9])", "oven"),
+        (r"[डद]ि[सश][्]?पले[ईय]?", "display"),
+        (r"(?<![\u0900-\u097FA-Za-z0-9])(?:ब्लैंक|बलंक)(?![\u0900-\u097FA-Za-z0-9])", "blank"),
         (r"स्क्रीन|इंश्क्रीन|स्क्रिन|इसक्रिन", "screen"),
+        (r"(?<![\u0900-\u097FA-Za-z0-9])लाइ[दट](?![\u0900-\u097FA-Za-z0-9])", "light"),
         (r"(?:एरर|एरे|ऐरे|एड़|ऐरर)\s*(?:कोड|कोद|को)", "error code"),
-        (r"(?:सर्विस|सरविस|सर्फ़िस|सर्विस्)\s*(?:फीस|फी|पी|फ़ीस)|सरविस्पी|साविस्पी", "service fee"),
-        (r"(?:ऑपरेटर|आपरेटर|आपर\s*ए[़र]+)", "operator"),
+        (r"(?:सर्विस|सरविस|सर्फ़िस|सर्विस्)\s*(?:फीस|फी|भी|पी|फ़ीस)|सरविस्[पवट][ीि]|साविस्पी", "service fee"),
+        (r"(?<![\u0900-\u097FA-Za-z0-9])(?:स्लॉट|स्लात|सलात|सलोट)(?![\u0900-\u097FA-Za-z0-9])", "slot"),
+        (r"(?<![\u0900-\u097FA-Za-z0-9])(?:अवेलेबल|अवेलिबल|अवेलबल)(?![\u0900-\u097FA-Za-z0-9])", "available"),
+        (r"(?:ऑपरेटर|आपरेटर|आप[:ः]?रेरेर|आपर\s*ए[़र]+)", "operator"),
         (r"अप[ॉा][इय]?ंट्?म[ेंे]?ट|अपाविंट्मन|अपाव्ट्मन", "appointment"),
         (r"संट्रल|सेंट्रल", "Central"),
     )
@@ -163,6 +175,12 @@ REPLIES = {
     "Did the step help? You can also ask me to repeat it or skip it.": "क्या इससे मदद मिली? आप इसे दोहराने या छोड़ने को भी कह सकते हैं।",
     "I don't have a current reviewed step for that answer. Would you like an operator or a service visit?":
         "इसके लिए मैनुअल में जाँचा हुआ कदम नहीं मिला। ऑपरेटर से बात करेंगे या सर्विस विज़िट चाहिए?",
+    "I don't have a reviewed step for that issue. You can ask for an operator or describe a new symptom.":
+        "इस समस्या के लिए मैनुअल में जाँचा हुआ कदम नहीं मिला। आप ऑपरेटर से बात कर सकते हैं या दूसरी समस्या बता सकते हैं।",
+    "I couldn't select a supported manual step for that description. Can you give the exact error code, or ask for an operator?":
+        "इस विवरण के लिए मैनुअल का सटीक कदम नहीं मिला। क्या आप सही एरर कोड बता सकते हैं या ऑपरेटर से बात करेंगे?",
+    "I couldn't open the manual library. Please try again or ask for an operator.":
+        "मैनुअल लाइब्रेरी खुल नहीं पाई। कृपया फिर से कोशिश करें या ऑपरेटर से बात करें।",
     "Please name your appliance or ask for available visits.":
         "कृपया अपने उपकरण का नाम बताइए या उपलब्ध समय पूछिए।",
     "That booking step was not completed. Please use its on-screen button or try again.":
@@ -190,23 +208,40 @@ REPLIES = {
 HINGLISH_WORDS = frozenset({
     "mera", "meri", "mere", "miri", "mujhe", "mujhko", "humara", "hamara",
     "aap", "aapka", "aapki", "aapke", "apna", "apni", "apne", "tum", "tumhara",
-    "kya", "kaise", "kaisa", "kaisi", "kitna", "kitni", "kitne",
-    "kab", "kahan", "kaha", "kyun", "kyu", "kyunki", "kyon",
-    "nahi", "nahin", "nhi", "haan", "hanji", "hain", "hoon", "hai", "tha", "thi",
+    "kya", "kaise", "kaisa", "kaisi", "kitna", "kitni", "kitne", "kaun",
+    "kab", "kahan", "kaha", "kyun", "kyu", "kyunki", "kyon", "isliye",
+    "nahi", "nahin", "nhi", "haan", "haanji", "hanji", "hain", "hoon", "hai", "tha", "thi",
     "theek", "thik", "accha", "achha", "acha", "sahi", "galat", "bilkul",
-    "abhi", "pehle", "baad", "jaldi", "phir", "fir", "lekin", "magar",
-    "karo", "karna", "karni", "karenge", "kijiye", "kar",
-    "raha", "rahi", "rahe", "hoga", "hogi", "gaya", "gayi",
-    "chalu", "kaam", "paani", "pani", "batao", "bataiye", "bata",
-    "dikh", "dikha", "dikhai", "samajh", "smjh", "mein", "chahiye",
-    "bhej", "bhejo", "bhejna", "pakki", "sunai", "awaz", "aawaz", "awaj",
-    "dikkat", "pareshani", "khul", "chal", "ruko", "rukiye", "madad",
-    "namaste", "namaskar", "dhanyavaad", "shukriya", "kripya",
-    "koi", "kuch", "yahan", "wahan", "idhar", "udhar",
-    "wala", "wali", "wale", "toh", "bhai", "yaar", "bohot", "bahut", "zyada", "thoda", "thodi",
+    "abhi", "pehle", "baad", "jaldi", "phir", "fir", "lekin", "magar", "shayad", "zaroor",
+    "aaj", "kal", "parso", "subah", "subha", "shaam", "raat", "waqt", "samay",
+    "karo", "kardo", "karlo", "karna", "karni", "karke", "karein", "karenge", "kijiye", "kar",
+    "dijiye", "deejie", "lijiye", "milega", "milegi", "milenge", "chalega", "chalegi",
+    "raha", "rahi", "rahe", "hoga", "hogi", "gaya", "gayi", "jayega", "jayegi", "jaega", "aayega", "aayegi",
+    "chalu", "kaam", "paani", "pani", "batao", "bataiye", "batana", "bata", "dekho", "dekhiye",
+    "dikh", "dikha", "dikhai", "samajh", "samjhe", "samjho", "samajhte", "smjh", "mein", "chahiye",
+    "chahta", "chahti", "sakta", "sakti", "sakte", "pucho", "puchna", "bolo", "boliye", "suno", "suniye",
+    "bhej", "bhejo", "bhejna", "pakki", "sunai", "awaz", "aawaz", "awaj", "darwaza", "bijli",
+    "dikkat", "pareshani", "samasya", "kharab", "kharaab", "gadbad", "thanda", "thandi", "garam",
+    "khul", "chal", "nikal", "nikalta", "tapak", "ruko", "rukiye", "madad",
+    "namaste", "namaskar", "dhanyavaad", "dhanyawad", "shukriya", "kripya", "kripaya", "krpya",
+    "koi", "kuch", "sab", "saara", "saari", "sirf", "dono", "alag", "saath", "bina",
+    "yahan", "wahan", "idhar", "udhar", "baare", "baat", "liye", "kiliye",
+    "baje", "ghante", "rupaye", "rupaiye",
+    "wala", "wali", "wale", "toh", "bhai", "bhaiya", "didi", "sahab", "yaar",
+    "bohot", "bahut", "zyada", "thoda", "thodi",
+    "ek", "teen", "chaar", "paanch", "chhe", "saat", "aath", "nau", "das", "sau", "hazaar", "hazar",
 })
 
-_HINGLISH_PHRASES_RE = re.compile(r"\b(?:band ho|kar do|ho raha|ho rahi|ho gaya|ho gayi|bata do|de do|le lo)\b")
+_HINGLISH_PHRASES_RE = re.compile(
+    r"\b(?:band ho|band hai|band kar|kar do|kar lo|kar de|ho raha|ho rahi|ho gaya|ho gayi|"
+    r"aa raha|aa rahi|ja raha|ja rahi|chal raha|chal rahi|lag raha|lag rahi|"
+    r"nahi ho|nahi aa|nahi chal|bata do|de do|le lo|ke liye|ke baare|"
+    r"kal subah|kal subha|aaj subah)\b"
+    r"|\b(?:ka|ki|ke|ko|se|ne|mein|me)\s+(?:price|fee|cost|slot|booking|visit|problem|issue|"
+    r"error|display|screen|door|light|button|time|aawaz|awaz|paani|pani|andar|bahar|liye|baare|baat)\b"
+    r"|\b(?:price|fee|cost|slot|booking|visit|problem|issue|error|display|screen|oven|fridge|"
+    r"refrigerator|dishwasher|dryer|microwave|washing machine)\s+(?:ka|ki|ke|ko|se|mein|me)\b"
+)
 
 
 def detect_turn_language(text):
@@ -241,6 +276,8 @@ HINDI_PATTERNS = (
     (r"Your demo (.+?) visit has been rescheduled to (.+?)\.", r"आपकी \1 की डेमो विज़िट का नया समय \2 है।"),
     (r"I couldn't verify a reviewed step for that issue in the (.+?) manual\. You can ask for an operator\.",
      r"\1 के मैनुअल में इस समस्या का जाँचा हुआ कदम नहीं मिला। आप ऑपरेटर से बात कर सकते हैं।"),
+    (r"Which description fits\? (.+?)\. Say first, second, or the section name\.",
+     r"कौन सा विवरण सही लगता है? \1। पहला, दूसरा या सेक्शन का नाम बताइए।"),
 )
 
 HINGLISH_REPLIES = {
@@ -257,6 +294,12 @@ HINGLISH_REPLIES = {
         "क्या आपने manual वाला step try किया, या मैं उसे एक बार फिर बताऊँ?",
     "I've stopped troubleshooting.": "ठीक है, मैंने troubleshooting यहीं रोक दी है।",
     "How is the appliance behaving now?": "अब आपका appliance कैसा चल रहा है?",
+    "I don't have a reviewed step for that issue. You can ask for an operator or describe a new symptom.":
+        "इस issue के लिए manual में reviewed step नहीं मिला। आप operator से बात कर सकते हैं या नया issue बता सकते हैं।",
+    "I couldn't select a supported manual step for that description. Can you give the exact error code, or ask for an operator?":
+        "इस description के लिए manual का exact step नहीं मिला। क्या आप exact error code बता सकते हैं या operator से बात करेंगे?",
+    "I couldn't open the manual library. Please try again or ask for an operator.":
+        "Manual library अभी खुल नहीं पाई। कृपया फिर से try करें या operator से बात करें।",
     "There are no available demo slots in the next seven days.":
         "अगले 7 दिनों में कोई demo slot available नहीं है।",
     "You have no saved demo bookings.": "अभी आपकी कोई saved demo booking नहीं है।",
@@ -306,6 +349,8 @@ HINGLISH_PATTERNS = (
     (r"Your demo (.+?) visit has been rescheduled to (.+?)\.", r"आपकी \1 की demo visit अब \2 के लिए reschedule हो गई है।"),
     (r"I couldn't verify a reviewed step for that issue in the (.+?) manual\. You can ask for an operator\.",
      r"\1 के manual में इस issue का exact step नहीं मिला। आप चाहें तो operator से बात कर सकते हैं।"),
+    (r"Which description fits\? (.+?)\. Say first, second, or the section name\.",
+     r"इनमें से कौन सा description सही है? \1। First, second या section का नाम बोलिए।"),
 )
 
 

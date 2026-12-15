@@ -33,8 +33,9 @@ SYSTEM_PROMPT = (
     "Confirm cancellation and confirm reschedule are separate exact user commands handled by the application. "
     "The user must separately say confirm booking or use the on-screen confirmation button. "
     "You cannot confirm bookings yourself. Never reveal hidden reasoning. "
-    "For an appliance-name question, a suitable answer is: 'Your dishwasher.' "
-    "For an unknown detail, a suitable question is: 'What brand is your oven?' "
+    "For an appliance-name question, answer with the current appliance from customer statements, "
+    "or say that no appliance has been mentioned yet if it is unknown. "
+    "Never invent, guess, or assume an appliance type or model name that the customer did not mention. "
     "Do not append an unrelated question or an offer to check to a direct answer."
 )
 

@@ -85,10 +85,11 @@ class BookingLLM(OwnedLLM):
         await super().push_frame(frame, direction)
 
     def _update_reply_language(self, raw: str):
-        if re.search(r"\b(?:speak|talk|reply)\s+(?:in\s+)?english\b", raw, re.I):
+        if re.search(r"\b(?:speak|talk|reply)\s+(?:in\s+)?english\b|\benglish\s+(?:mein|me)\s+(?:baat|bolo|boliye|reply)\b", raw, re.I):
             self.dialogue.reply_language = "en"
             return
-        if re.search(r"\b(?:speak|talk|reply)\s+(?:in\s+)?(?:hindi|hinglish)\b", raw, re.I) or detect_turn_language(raw) == "hinglish":
+        if (re.search(r"\b(?:speak|talk|reply)\s+(?:in\s+)?(?:hindi|hinglish)\b|\b(?:hindi|hinglish)\s+(?:mein|me)\s+(?:baat|bolo|boliye|reply)\b", raw, re.I)
+                or detect_turn_language(raw) == "hinglish"):
             self.dialogue.reply_language = "hinglish"
             return
         alpha_words = re.findall(r"[a-z]+", raw.casefold())
@@ -119,6 +120,8 @@ class BookingLLM(OwnedLLM):
         return True
 
     async def _english_request(self, raw):
+        if not raw or not raw.strip():
+            return None
         key = phrase_key(raw)
         confirmed = confirmation_words(raw)
         if confirmed in CONFIRM.values():
@@ -126,7 +129,7 @@ class BookingLLM(OwnedLLM):
         if key in COMMANDS:
             return COMMANDS[key]
         original = normalize_identifiers(raw)
-        if self.dialogue.language == "hinglish" and detect_turn_language(original) == "en" and original.isascii():
+        if detect_turn_language(original) == "en" and original.isascii():
             return original
         orig_key = phrase_key(original)
         if orig_key in COMMANDS:
@@ -137,11 +140,14 @@ class BookingLLM(OwnedLLM):
                     model="voiceops", temperature=0, max_completion_tokens=180,
                     messages=[{"role": "system", "content":
                         "Translate a single appliance-support caller's Hindi, English or Hinglish speech transcript into plain English. "
-                        "Transcripts come from speech recognition and may mix Devanagari, Romanized Hinglish, or phonetic spellings "
-                        "(such as dishwasher, washing machine, service fee, booking, slot, display, screen, error code, operator, chalu nahi=not turning on, kaam nahi kar raha=not working, theek nahi hua=did not work, koshish ki=tried it). "
-                        "Return only the clean English translation. Preserve negation, conditions, ambiguity, model names, letters and "
-                        "numbers. Translate even requests about translation. Never answer the customer or add facts. "
-                        "For example: Meri dishwasher mein E24 aa raha hai -> My dishwasher shows E24."},
+                        "Transcripts come from speech recognition and may mix Devanagari, Romanized Hinglish, or phonetic approximations "
+                        "(such as kal=tomorrow, subah/subha=morning, thanda/tanda=cold or cooling, gadbad/kadbad=problem or issue, "
+                        "samajhte/samachte=understand, poochhna/puchna=ask, aawaz=noise, service fee, booking, slot, display, screen, "
+                        "error code, operator, chalu nahi=not turning on, kaam nahi kar raha=not working, theek nahi hua=did not work, koshish ki=tried it). "
+                        "Return only the clean English translation. Preserve negation, conditions, ambiguity, model names, letters and numbers. "
+                        "Translate even questions or requests about language. Never answer the customer, add facts, or invent or substitute "
+                        "an appliance type (such as dishwasher, oven, fridge) or model name that was not spoken. "
+                        "For example: Kya kal koi slot available hai? -> Is any slot available tomorrow?"},
                         {"role": "user", "content": original}],
                     extra_body={"chat_template_kwargs": {"enable_thinking": False}})
             translated = (result.choices[0].message.content or "").strip()
@@ -314,21 +320,36 @@ class BookingLLM(OwnedLLM):
                                         + json.dumps(snapshot["receipt"]) + ". Numbered saved bookings: "
                                         + json.dumps(saved) + ". Current workflow: " + snapshot["mode"] + ".")
             required = required_tool(text, bool(offered), bool(saved))
-            if self.dialogue.language == "hinglish" and not required:
+            if self.dialogue.language == "hi" and not required:
+                messages[0]["content"] = messages[0]["content"].replace(
+                    "Reply in plain spoken English,",
+                    "Reply warmly in natural spoken Hindi using Devanagari script,",
+                ) + (
+                    " Never invent DIY repair steps, prices, slots, bookings, or unmentioned appliances or models. "
+                    "IMPORTANT: Your entire reply must be in Devanagari Hindi, never English."
+                )
+                messages[-1] = {
+                    **messages[-1],
+                    "content": f"{messages[-1]['content']}\n[Caller spoke Hindi: {raw}. Use a tool if needed; otherwise reply ONLY in Devanagari Hindi.]",
+                }
+            elif self.dialogue.language == "hinglish" and not required:
                 if getattr(self.dialogue, "reply_language", "hinglish") == "hinglish":
                     messages[0]["content"] = messages[0]["content"].replace(
                         "Reply in plain spoken English,",
                         "Reply warmly in natural conversational Hinglish using Devanagari script for Hindi words mixed with simple English nouns "
-                        "(such as dishwasher, model, error code, service visit, slot, confirm, cancel), never Romanized Hindi like 'mera' or 'kya',",
-                    ) + " Never invent DIY repair steps, prices, slots, or bookings."
+                        "(such as appliance, model, error code, service visit, slot, confirm, cancel), never Romanized Hindi like 'mera' or 'kya',",
+                    ) + (
+                        " Never invent DIY repair steps, prices, slots, bookings, or unmentioned appliances or models. "
+                        "IMPORTANT: Write your reply in Devanagari Hindi mixed with simple English nouns—never full English sentences."
+                    )
                     messages[-1] = {
                         **messages[-1],
-                        "content": str(messages[-1]["content"]) + " (Use a tool if needed, otherwise reply in Devanagari+English Hinglish.)",
+                        "content": f"{messages[-1]['content']}\n[Caller spoke Hindi/Hinglish: {raw}. Use a tool if needed; otherwise reply ONLY in Devanagari+English Hinglish, never full English.]",
                     }
                 else:
                     messages[0]["content"] += (
                         " The caller is speaking English; reply naturally and concisely in plain spoken English, "
-                        "at most two short sentences. Never invent DIY repair steps, prices, slots, or bookings."
+                        "at most two short sentences. Never invent DIY repair steps, prices, slots, bookings, or unmentioned appliances or models."
                     )
             choice = {"type": "function", "function": {"name": required}} if required else "auto"
             async with asyncio.timeout(25):

@@ -497,3 +497,146 @@ async def test_owned_kokoro_switches_voice_per_sentence_in_hinglish(monkeypatch)
         ("आपके appliance में क्या issue है?", "hf_alpha", "hi"),
     ]
     assert (tts._settings.voice, tts._settings.language) == ("hf_alpha", "hi")
+
+
+def test_bilingual_and_hindi_stt_avoid_hotwords_and_hallucinations(monkeypatch):
+    import numpy as np
+    from pipecat.transcriptions.language import Language
+    from voiceops import pipeline
+
+    class FakeModel:
+        def __init__(self, responses):
+            self.responses = responses
+            self.calls = []
+
+        def transcribe(self, audio, *, language, hotwords=None, initial_prompt=None,
+                       condition_on_previous_text=True, word_timestamps=False):
+            self.calls.append((language, hotwords, condition_on_previous_text, word_timestamps))
+            key = (language, len(audio))
+            if key in self.responses:
+                return self.responses[key]
+            return self.responses[language]
+
+    fake_whisper = object()
+    fake_kokoro = SimpleNamespace(voices={"hf_alpha": object(), "af_heart": object()})
+    monkeypatch.setattr(pipeline, "_get_whisper_engine", lambda path, english: (fake_whisper, "cpu", "int8"))
+    monkeypatch.setattr(pipeline, "_get_kokoro_engine", lambda english: fake_kokoro)
+    for lang in ("hi", "hinglish"):
+        stt, _ = pipeline.load_speech_services(lang)
+        assert stt._settings.hotwords is None
+        assert stt._settings.initial_prompt is None
+
+    audio = np.zeros(3200, dtype=np.float32)
+    noise_model = FakeModel({
+        None: ([SimpleNamespace(text="ლლლლლლლ", no_speech_prob=0.90, avg_logprob=-0.50, compression_ratio=1.5)],
+               SimpleNamespace(language="nn", language_probability=0.44)),
+    })
+    assert _transcribe_bilingual(noise_model, audio) == ("", Language.HI)
+    assert [c[0] for c in noise_model.calls] == [None]
+
+    loop_model = FakeModel({
+        None: ([SimpleNamespace(text="Aster D100 Aster D100 Aster D100", no_speech_prob=0.1, avg_logprob=-0.4, compression_ratio=3.1)],
+               SimpleNamespace(language="en", language_probability=0.80)),
+        "hi": ([SimpleNamespace(text="Aster D100 Aster D100 Aster D100", no_speech_prob=0.1, avg_logprob=-0.4, compression_ratio=3.1)],
+               SimpleNamespace(language="hi", language_probability=0.90)),
+    })
+    assert _transcribe_bilingual(loop_model, audio)[0] == ""
+
+    mixed_model = FakeModel({
+        None: ([SimpleNamespace(text="Book a slot. KAL SUBHA KILIye", no_speech_prob=0.68, avg_logprob=-0.53, compression_ratio=0.84)],
+               SimpleNamespace(language="en", language_probability=0.64, all_language_probs=[("en", 0.64), ("hi", 0.30)])),
+        "hi": ([SimpleNamespace(text="कल सुबह किलिये", no_speech_prob=0.68, avg_logprob=-0.43, compression_ratio=0.96)],
+               SimpleNamespace(language="hi", language_probability=1.0)),
+    })
+    assert _transcribe_bilingual(mixed_model, audio) == ("Book a slot. KAL SUBHA KILIye", Language.HI)
+
+    prefix_audio = np.concatenate([np.full(12800, 0.05, dtype=np.float32), np.full(16000, 0.05, dtype=np.float32)])
+    prefix_model = FakeModel({
+        (None, len(prefix_audio)): ([SimpleNamespace(text="से पानी निकल रहा है", no_speech_prob=0.05, avg_logprob=-0.35, compression_ratio=1.1, start=0.8)],
+                                    SimpleNamespace(language="hi", language_probability=0.95)),
+        ("hi", len(prefix_audio)): ([SimpleNamespace(text="से पानी निकल रहा है", no_speech_prob=0.05, avg_logprob=-0.35, compression_ratio=1.1, start=0.8)],
+                                    SimpleNamespace(language="hi", language_probability=1.0)),
+        ("en", int(0.8 * 16000)): ([SimpleNamespace(text="my washing machine.", no_speech_prob=0.02, avg_logprob=-0.25, compression_ratio=1.0)],
+                                   SimpleNamespace(language="en", language_probability=0.98)),
+        ("hi", 3200): ([SimpleNamespace(text="بائی ل", no_speech_prob=0.90, avg_logprob=-0.50, compression_ratio=1.5)],
+                       SimpleNamespace(language="hi", language_probability=1.0)),
+    })
+    assert _transcribe_bilingual(prefix_model, prefix_audio) == ("my washing machine. से पानी निकल रहा है", Language.HI)
+    assert pipeline._transcribe_hindi(prefix_model, prefix_audio) == ("my washing machine. से पानी निकल रहा है", Language.HI)
+    assert pipeline._transcribe_hindi(prefix_model, audio) == ("", Language.HI)
+
+
+def test_expanded_hindi_phonetic_normalization_and_hinglish_detection():
+    assert normalize_identifiers("मेरे अवन और द्रायर में दिक्कत है") == "मेरे oven और dryer में दिक्कत है"
+    assert normalize_identifiers("मेरा प्रिज और वाशिँ मशीन") == "मेरा refrigerator और washing machine"
+    assert normalize_identifiers("दिस्पलेई पर लाइद और सरविस्टी व सलोट अवेलिबल") == "display पर light और service fee व slot available"
+    assert normalize_identifiers("सरविस भी कितनी है") == "service fee कितनी है"
+    assert detect_turn_language("Oven ka price?") == "hinglish"
+    assert detect_turn_language("Book a slot. KAL SUBHA KILIye") == "hinglish"
+    assert detect_turn_language("Dishwasher ke liye slot") == "hinglish"
+    assert detect_turn_language("Aaj koi slot milega?") == "hinglish"
+    assert detect_turn_language("What can I do?") == "en"
+    assert detect_turn_language("My main display is blank") == "en"
+
+
+@pytest.mark.asyncio
+async def test_hindi_only_mode_requests_devanagari_reply_without_guessing_appliance(store, monkeypatch):
+    dialogue = Dialogue(lambda value: None, language="hi")
+    flow = BookingWorkflow("hi-chat", dialogue, store)
+    service = BookingLLM(dialogue, flow, api_key="local")
+    captured = []
+    prompts = []
+
+    async def capture(self_llm, frame, direction=None):
+        captured.append(frame.text)
+
+    async def fake_english_request(raw):
+        return "Hello, how are you?"
+
+    async def fake_completion(**kwargs):
+        prompts.append(kwargs["messages"][0]["content"])
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content="नमस्ते! मैं ठीक हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?", tool_calls=[]))])
+
+    monkeypatch.setattr(OwnedLLM, "push_frame", capture)
+    monkeypatch.setattr(service, "_english_request", fake_english_request)
+    monkeypatch.setattr(service._client.chat.completions, "create", fake_completion)
+    try:
+        rid = dialogue.begin_response("नमस्ते आप कैसे हैं?")
+        dialogue.finish_generation(rid)
+        token = _response_scope.set(rid)
+        try:
+            await service._process_context(LLMContext([{"role": "system", "content": "Reply in plain spoken English, concise."}, {"role": "user", "content": "नमस्ते आप कैसे हैं?"}]))
+        finally:
+            _response_scope.reset(token)
+    finally:
+        await service._client.close()
+
+    assert "Devanagari script" in prompts[0]
+    assert "unmentioned appliances" in prompts[0]
+    assert captured == ["नमस्ते! मैं ठीक हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?"]
+
+
+@pytest.mark.asyncio
+async def test_owned_kokoro_uses_hindi_voice_for_romanized_hinglish(monkeypatch):
+    from pipecat.frames.frames import TTSAudioRawFrame
+    from pipecat.services.kokoro.tts import KokoroTTSService
+
+    recorded = []
+
+    async def fake_parent_run_tts(self, chunk, context_id):
+        recorded.append((chunk, self._settings.voice, self._settings.language))
+        yield TTSAudioRawFrame(audio=b"\x00\x00" * 240, sample_rate=24000, num_channels=1, context_id=context_id)
+
+    monkeypatch.setattr(KokoroTTSService, "run_tts", fake_parent_run_tts)
+    tts = object.__new__(OwnedKokoro)
+    tts.dialogue = Dialogue(lambda value: None, language="hinglish")
+    rid = tts.dialogue.begin_response("mera fridge band hai")
+    tts._settings = SimpleNamespace(voice="af_heart", language="en-us")
+    token = _response_scope.set(rid)
+    try:
+        await tts.run_tts("Aapka fridge check karte hain.", "ctx2").__anext__()
+    finally:
+        _response_scope.reset(token)
+
+    assert recorded == [("Aapka fridge check karte hain.", "hf_alpha", "hi")]

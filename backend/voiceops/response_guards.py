@@ -16,6 +16,8 @@ from pipecat.services.kokoro.tts import KokoroTTSService
 from pipecat.services.tts_service import TTSService
 from pipecat.transcriptions.language import Language
 
+from voiceops.languages import detect_turn_language
+
 RESPONSE_ID = "voiceops_response_id"
 SPOKEN_TEXT = "voiceops_spoken_text"
 _response_scope = ContextVar("voiceops_response", default=None)
@@ -224,7 +226,7 @@ class OwnedKokoro(KokoroTTSService):
             saved_voice_lang = None
             if settings is not None and self.dialogue.language == "hinglish":
                 saved_voice_lang = (settings.voice, settings.language)
-                if re.search(r"[\u0900-\u097F]", chunk):
+                if re.search(r"[\u0900-\u097F]", chunk) or detect_turn_language(chunk) == "hinglish":
                     settings.voice = "hf_alpha"
                     settings.language = "hi"
                 else:
