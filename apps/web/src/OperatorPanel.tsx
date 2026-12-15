@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ManualSupportSummary, Operation, Proposal, Receipt } from "./voice";
+import { fetchJson } from "./http";
 import { SupportAtTransfer } from "./ManualSources";
 
 type Ticket = {
@@ -20,9 +21,7 @@ function usePolling<T>(path: string, revision = 0) {
     let timer: number;
     async function poll() {
       try {
-        const response = await fetch(path, { signal: abort.signal });
-        if (!response.ok) throw new Error("Could not read the operator conversation.");
-        const next = await response.json();
+        const next = await fetchJson<T>(path, { signal: abort.signal }, "Could not read the operator conversation.");
         if (!abort.signal.aborted) { setData(next); setError(""); }
       } catch (e) {
         if (!abort.signal.aborted) setError(e instanceof Error ? e.message : "Connection interrupted.");
@@ -51,12 +50,11 @@ export function HandoffRoom({ id, role }: { id: string; role: "caller" | "operat
       const body = draft.trim();
       if (action === "messages" && pending.current?.body !== body)
         pending.current = { body, request_id: crypto.randomUUID() };
-      const response = await fetch(`/api/handoffs/${encodeURIComponent(id)}/${action}`, {
+      await fetchJson(`/api/handoffs/${encodeURIComponent(id)}/${action}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: action === "messages" ? JSON.stringify({ ...pending.current, sender: role }) : undefined,
         signal: AbortSignal.timeout(10000),
-      });
-      if (!response.ok) throw new Error((await response.json()).detail || "Action failed.");
+      }, "Action failed.");
       if (action === "messages") { setDraft(""); pending.current = null; }
     } catch (e) { setError(e instanceof Error ? e.message : "Could not reach the local server."); }
     finally { setBusy(false); setRevision(v => v + 1); }

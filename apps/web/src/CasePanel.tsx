@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { VoiceConnection, ManualSupportSummary } from "./voice";
+import { fetchJson } from "./http";
 import { ManualSources } from "./ManualSources";
 
 type CaseRow = { id: string; model_id: string | null; appliance: string | null; question: string; status: string };
@@ -40,15 +41,11 @@ export function CasePanel({connection}: {connection: VoiceConnection | null}) {
     async function load() {
       try {
         setError("");
-        const response = await fetch("/api/cases", {signal:abort.signal});
-        if (!response.ok) throw new Error();
-        const {cases} = await response.json();
+        const { cases } = await fetchJson<{ cases: CaseRow[] }>("/api/cases", { signal: abort.signal }, "Could not load case history.");
         setRows(cases);
         const id = selected || cases[0]?.id;
         if (!id) {setDetail(null); return;}
-        const found = await fetch("/api/cases/"+encodeURIComponent(id), {signal:abort.signal});
-        if (!found.ok) throw new Error();
-        const next = await found.json();
+        const next = await fetchJson<CaseDetail>("/api/cases/"+encodeURIComponent(id), {signal:abort.signal}, "Could not load case details.");
         if (!abort.signal.aborted) setDetail(next);
       } catch {if (!abort.signal.aborted) setError("Could not load case history. Refresh to retry.");}
     }

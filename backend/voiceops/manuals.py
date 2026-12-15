@@ -323,10 +323,14 @@ class ManualLibrary:
             for hit in _model_pattern(model).finditer(utterance):
                 # Bare suffixes are useful in speech. An explicit unfamiliar brand
                 # immediately before a suffix must never resolve to our model.
-                before = re.search(r"([a-z0-9]+)\s+$", utterance[:hit.start()].lower())
+                before = re.search(r"([a-z0-9\u0900-\u097F]+)\s+$", utterance[:hit.start()].casefold())
                 first_word = re.match(r"[a-z0-9]+", model.lower()).group()
                 alias_only = not hit.group().lower().startswith(first_word)
-                context = FILLER | {"actually", "sorry", "mean", "called", "instead", "and", "or", "number", "no", "wrong", "new", "it's"}
+                context = FILLER | {
+                    "actually", "sorry", "mean", "called", "instead", "and", "or", "number", "no", "wrong", "new", "it's",
+                    "mera", "meri", "mere", "aapka", "humara", "yeh", "ye", "woh", "iska",
+                    "मेरा", "मेरी", "मेरे", "यह", "वह", "इसका", "मॉडल", "नंबर", "डिशवॉशर", "मशीन", "उपकरण",
+                }
                 if alias_only and before and before[1] not in context and not extract_code(before[1]):
                     continue
                 matches.append(model)

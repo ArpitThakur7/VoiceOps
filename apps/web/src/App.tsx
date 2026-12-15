@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { VoiceConnection, type VoiceEvent } from "./voice";
+import { fetchJson } from "./http";
 import { emptySession, reduceSession } from "./session";
 import { BookingPanel } from "./BookingPanel";
 import { ReplayPanel } from "./ReplayPanel";
@@ -154,9 +155,7 @@ export function App() {
 
   async function refresh() {
     try {
-      const response = await fetch("/api/status");
-      if (!response.ok) throw new Error();
-      const nextStatus = await response.json();
+      const nextStatus = await fetchJson<Status>("/api/status", { signal: AbortSignal.timeout(4000) }, "Status unavailable.");
       setStatus(nextStatus);
       if (!languageTouched.current && nextStatus.multilingual_ready === false) {
         setLanguage("en");
@@ -521,7 +520,7 @@ export function App() {
               onClick={async () => {
                 try {
                   const result = await connection.current?.bookingAction("handoff", { question: handoffQuestion });
-                  if (result) rememberTicket(result.session_id);
+                  if (result?.session_id) rememberTicket(result.session_id);
                 } catch (failure) { setError(failure instanceof Error ? failure.message : "Handoff failed."); }
               }}>Request an operator</button></div>}
             <p className="control-note">

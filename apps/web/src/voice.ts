@@ -1,3 +1,4 @@
+import { fetchJson, readJsonResponse } from "./http";
 import { trackOperation } from "./recovery";
 
 export type Slot = {
@@ -94,6 +95,13 @@ export type VoiceEvent = {
   booking?: BookingState;
   outcome?: string;
   sources?: ManualSource[];
+};
+
+export type BookingActionResult = Partial<BookingState> & {
+  message?: string;
+  session_id?: string;
+  receipt?: Receipt | null;
+  operation?: Operation | null;
 };
 
 export class VoiceConnection {
@@ -228,15 +236,12 @@ export class VoiceConnection {
     if (this.closed) return;
     // Keep the offer request alive during model initialization. If cancelled meanwhile,
     // consume its answer and explicitly release the allocated server session.
-    const response = await fetch("/api/offer", {
+    const answer = await fetchJson<{ sdp: string; type: RTCSdpType; session_id: string }>("/api/offer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sdp: peer.localDescription?.sdp, type: "offer", language }),
       signal: AbortSignal.timeout(120_000),
-    });
-    const answer = await response.json();
-    if (!response.ok)
-      throw new Error(answer.detail ?? "Could not start the voice session.");
+    }, "Could not start the voice session.");
     this.sessionId = answer.session_id;
     if (this.closed) {
       await this.close();
@@ -322,12 +327,12 @@ export class VoiceConnection {
   async syncBooking() {
     if (this.closed || !this.sessionId) return;
     const response = await fetch(`/api/sessions/${this.sessionId}/booking`, { signal: AbortSignal.timeout(5000) });
-    if (!response.ok) return;
+    if (!response.ok || !(response.headers.get("content-type") || "").includes("json")) return;
     const booking = await response.json();
     if (!this.closed) this.onEvent({ type: "voiceops", event: "booking_sync", booking });
   }
 
-  async bookingAction(action: "tools" | "confirm" | "changes" | "handoff", body: unknown) {
+  async bookingAction(action: "tools" | "confirm" | "changes" | "handoff", body: unknown): Promise<BookingActionResult> {
     if (this.closed || !this.sessionId) throw new Error("Start a conversation first.");
     if (action === "confirm") trackOperation((body as { proposal_id: string }).proposal_id);
     let response: Response;
@@ -340,27 +345,24 @@ export class VoiceConnection {
       if (action === "confirm") throw new Error("The response was interrupted. Check confirmation status before retrying.");
       throw failure;
     }
-    const result = await response.json();
     await this.syncBooking().catch(() => {});
-    if (!response.ok) throw new Error(result.detail ?? "The booking action failed.");
-    return result;
+    return readJsonResponse<BookingActionResult>(response, "The booking action failed.");
   }
 
   async readLabel(file: File): Promise<{ model_id: string | null; error_code: string | null }> {
     if (this.closed || !this.sessionId) throw new Error("Start a conversation first.");
-    const response = await fetch(`/api/sessions/${this.sessionId}/label`, {
+    return fetchJson(`/api/sessions/${this.sessionId}/label`, {
       method: "POST", body: file, signal: AbortSignal.timeout(30000),
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || "Could not read the label.");
-    return result;
+    }, "Could not read the label.");
   }
 
   async resumeCase(id: string): Promise<string> {
     if (this.closed || !this.sessionId) throw new Error("Start a conversation first.");
-    const response = await fetch(`/api/sessions/${this.sessionId}/cases/${encodeURIComponent(id)}/resume`, {method:"POST"});
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || "Could not resume this case.");
+    const result = await fetchJson<{ message: string }>(
+      `/api/sessions/${this.sessionId}/cases/${encodeURIComponent(id)}/resume`,
+      { method: "POST" },
+      "Could not resume this case.",
+    );
     return result.message;
   }
 

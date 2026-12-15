@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { fetchJson } from "./http";
 
 type KnowledgeSummary = {
   path: string;
@@ -168,18 +169,20 @@ export function KnowledgePanel({ onSelectPrompt }: { onSelectPrompt?: (phrase: s
     async function load() {
       try {
         setError("");
-        const response = await fetch("/api/knowledge", { signal: abort.signal });
-        if (!response.ok) throw new Error();
-        const { documents } = await response.json();
+        const { documents } = await fetchJson<{ documents: KnowledgeSummary[] }>(
+          "/api/knowledge",
+          { signal: abort.signal },
+          "Could not load the OKF knowledge bundle.",
+        );
         setDocs(documents);
         const path = selected && documents.some((d: KnowledgeSummary) => d.path === selected)
           ? selected : documents[0]?.path;
         if (!path) { setDetail(null); return; }
-        const found = await fetch("/api/knowledge/" + path.split("/").map(encodeURIComponent).join("/"), {
-          signal: abort.signal,
-        });
-        if (!found.ok) throw new Error();
-        const next = await found.json();
+        const next = await fetchJson<KnowledgeDetail>(
+          "/api/knowledge/" + path.split("/").map(encodeURIComponent).join("/"),
+          { signal: abort.signal },
+          "Could not load OKF document.",
+        );
         if (!abort.signal.aborted) setDetail(next);
       } catch {
         if (!abort.signal.aborted) setError("Could not load the OKF knowledge bundle.");

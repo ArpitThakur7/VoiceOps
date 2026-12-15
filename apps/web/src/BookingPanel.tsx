@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { BookingState, Receipt, VoiceConnection, Slot } from "./voice";
+import { fetchJson } from "./http";
 import { OperationPanel } from "./OperationPanel";
 
 const appliances = ["dishwasher", "washing machine", "refrigerator", "microwave", "oven", "dryer"];
@@ -25,13 +26,27 @@ export function BookingPanel({ booking, appliance, connection, active, speechPen
   const [history, setHistory] = useState<Receipt[]>([]);
   const [historyError, setHistoryError] = useState("");
   const [recovering, setRecovering] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (appliance) setSelection(appliance); }, [appliance]);
   useEffect(() => setArea(booking.area), [booking.area]);
+  useEffect(() => {
+    const expiresAt = booking.proposal?.expires_at;
+    if (!expiresAt) return;
+    const current = Date.now();
+    const remaining = Date.parse(expiresAt) - current;
+    setNow(current);
+    if (remaining <= 0) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), remaining + 50);
+    return () => window.clearTimeout(timer);
+  }, [booking.proposal?.proposal_id, booking.proposal?.expires_at]);
   const refreshHistory = useCallback(async () => {
     try {
-      const response = await fetch("/api/bookings", { signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error("Saved bookings are unavailable. Check the local database and refresh.");
-      setHistory((await response.json()).bookings);
+      const data = await fetchJson<{ bookings: Receipt[] }>(
+        "/api/bookings",
+        { signal: AbortSignal.timeout(8000) },
+        "Saved bookings are unavailable. Check the local database and refresh.",
+      );
+      setHistory(data.bookings);
       setHistoryError("");
     } catch (failure) { setHistoryError(failure instanceof Error ? failure.message : "Could not load saved bookings."); }
   }, []);
@@ -53,7 +68,7 @@ export function BookingPanel({ booking, appliance, connection, active, speechPen
   }
   const disabled = !active || speechPending || busy || recovering;
   const proposal = booking.proposal;
-  const expired = !!proposal && Date.parse(proposal.expires_at) <= Date.now();
+  const expired = !!proposal && Date.parse(proposal.expires_at) <= now;
   const changedSelection = !!proposal && (proposal.appliance !== selection || proposal.area !== area);
   const confirmLabel = proposal?.kind === "cancel" ? "Confirm cancellation" : proposal?.kind === "reschedule" ? "Confirm reschedule" : "Confirm demo booking";
   const confirmPhrase = proposal?.kind === "cancel" ? "Confirm cancellation" : proposal?.kind === "reschedule" ? "Confirm reschedule" : "Confirm booking";

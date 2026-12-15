@@ -57,3 +57,24 @@ def test_history_trace_endpoint_returns_otlp_and_404(monkeypatch):
         assert ok.json()["resourceSpans"][0]["scopeSpans"][0]["spans"][0]["name"] == "voiceops.session"
         missing = client.get("/api/history/nonexistent/trace")
         assert missing.status_code == 404
+
+
+def test_otlp_parent_spans_enclose_child_stage_spans():
+    session = {
+        "id": "demo-otel-bounds",
+        "started_at": datetime(2026, 12, 15, 6, 30, 0, tzinfo=timezone.utc),
+        "ended_at": datetime(2026, 12, 15, 6, 30, 12, tzinfo=timezone.utc),
+        "events": [
+            {"sequence": 1, "turn_id": 1, "elapsed_ms": 11031, "event": "transcript", "detail": {"text": "Oven fee?"}},
+            {"sequence": 2, "turn_id": 1, "elapsed_ms": 11031, "event": "latency_stage", "detail": {"name": "Final speech segment to Whisper result", "value_ms": 2120}},
+            {"sequence": 3, "turn_id": 1, "elapsed_ms": 12200, "event": "latency_stage", "detail": {"name": "Decision and tools to first reply text", "value_ms": 1169}},
+        ],
+    }
+    spans = build_otlp_trace(session)["resourceSpans"][0]["scopeSpans"][0]["spans"]
+    root = next(s for s in spans if s["name"] == "voiceops.session")
+    turn = next(s for s in spans if s["name"] == "voiceops.turn")
+    children = [s for s in spans if s.get("parentSpanId") == turn["spanId"]]
+    assert len(children) == 2
+    for child in children:
+        assert int(root["startTimeUnixNano"]) <= int(turn["startTimeUnixNano"]) <= int(child["startTimeUnixNano"])
+        assert int(child["endTimeUnixNano"]) <= int(turn["endTimeUnixNano"]) <= int(root["endTimeUnixNano"])

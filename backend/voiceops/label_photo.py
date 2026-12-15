@@ -39,7 +39,12 @@ def read_label(data):
             ImageOps.exif_transpose(img).convert("RGB").save(png, format="PNG")
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as err:
         raise ValueError("Choose a readable JPEG or PNG photo.") from err
-    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    if os.name != "nt":
+        raise RuntimeError("Local Windows OCR is unavailable on this platform. Say the model number instead.")
+    system_root = os.environ.get("SystemRoot", "")
+    powershell = Path(system_root) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    if not system_root or not powershell.is_file():
+        raise RuntimeError("Local Windows OCR is unavailable. Check the installed OCR language or say the model number.")
     result = subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                              "-File", str(ROOT / "scripts/read_label.ps1")], input=base64.b64encode(png.getvalue()),
                             capture_output=True, timeout=20, creationflags=subprocess.CREATE_NO_WINDOW)

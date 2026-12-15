@@ -10,7 +10,7 @@ Troubleshoot appliances from SHA-256-verified PDF & OKF manuals, resume open cas
 ![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![OKF + Multilingual E5](https://img.shields.io/badge/RAG-OKF_%2B_Multilingual--E5_INT8-2E8B57?style=flat-square)
 ![OpenTelemetry](https://img.shields.io/badge/Telemetry-OTLP%2FJSON_Traces-7C3AED?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-137_Py_%2B_12_TS-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-143_Py_%2B_13_TS-16A34A?style=flat-square)
 
 [**Watch 32s Manual Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-manual-support-v1)
 &nbsp;·&nbsp; [**Watch 90s Booking & Handoff Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1)
@@ -121,7 +121,7 @@ All benchmarks ran locally on Windows 11 (16 GB RAM, NVIDIA RTX 4050 6 GB VRAM) 
 
 | Suite | Before (`dd1b356`) | After (`006ab41`) | Notes & Tradeoffs |
 | --- | --- | --- | --- |
-| **Backend & Frontend Unit Suites** | `127` Py + `11` TS passed | **`137` Py + `12` TS passed** | `0` skipped/failed; covers DSP, SmartTurn, OTLP, waterfall, single-pass JSON |
+| **Backend & Frontend Unit Suites** | `127` Py + `11` TS passed | **`143` Py + `13` TS passed** | `0` skipped/failed; covers DSP, SmartTurn, OTLP, waterfall, single-pass JSON, audit bug fixes |
 | **Held-Out EN Retrieval (40 queries)** | Lexical `39/40` · MiniLM `40/40` (`197.6 ms` P95) | MiniLM **`40/40`** (`106.5 ms` P95) · **E5 `40/40` (`164.9 ms` P95)** | Single-hit FTS fast-path cut MiniLM P95 by `46%`; `0` wrong-model/stale/unapproved |
 | **Hindi/Hinglish Retrieval (12 queries)** | Lexical `8/12` (`2/6` paraphrase) | **E5 Hybrid `11/12` (`5/6` paraphrase, `200.4 ms` P95)** | `+37.5 pp` answerable Hindi recall (`7/8` vs `4/8`); missed `ml-bright-hi` at strict `0.82` gate (`87.5% < 90%`) |
 | **Noisy-SNR & Echo Bleed (`evaluate_robustness.py`)** | `78` bleed VAD triggers · `0.2173` hum RMS · HI WER `0.413 / 0.367 / 0.458` (`20/10/5 dB`) | **`0` bleed triggers** · **`0.0168` hum RMS** · **HI WER `0.367 / 0.290 / 0.413`** | `-100%` self-echo triggers (`70` real barge-in triggers retained); `0.0` EN WER across all SNRs; `4/4` adversarial guards |

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { emptySession, reduceSession } from "../src/session.ts";
 import { buildWaterfall, classifyStage, isShowcaseRequested } from "../src/replayUtils.ts";
+import { readJsonResponse } from "../src/http.ts";
 
 const event = (sequence, name, response_id, text) => ({
   sequence,
@@ -148,4 +149,30 @@ test("buildWaterfall computes cascading stage offsets and showcase query flags",
   assert.equal(isShowcaseRequested("?demo=1"), true);
   assert.equal(isShowcaseRequested(""), false);
   assert.equal(isShowcaseRequested("", "1"), true);
+});
+
+test("readJsonResponse rejects HTML fallbacks, handles plain-text errors, and preserves JSON details", async () => {
+  const htmlOk = new Response("<!doctype html><html></html>", {
+    status: 200,
+    headers: { "content-type": "text/html" },
+  });
+  await assert.rejects(() => readJsonResponse(htmlOk, "Offline fallback"), /Offline fallback/);
+
+  const badGateway = new Response("Bad Gateway", {
+    status: 502,
+    headers: { "content-type": "text/plain" },
+  });
+  await assert.rejects(() => readJsonResponse(badGateway, "Server failed"), /Server failed/);
+
+  const conflict = new Response(JSON.stringify({ detail: "Session busy." }), {
+    status: 409,
+    headers: { "content-type": "application/json" },
+  });
+  await assert.rejects(() => readJsonResponse(conflict, "Fallback"), /Session busy\./);
+
+  const ok = new Response(JSON.stringify({ ready: true }), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+  assert.deepEqual(await readJsonResponse(ok, "Fallback"), { ready: true });
 });

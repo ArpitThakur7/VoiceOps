@@ -82,3 +82,9 @@ def test_live_multilingual_e5_retrieves_hindi_paraphrase(store):
     assert res["status"] == "found"
     assert any(src["section"] == "Quiet mode" for src in res["sources"])
 
+
+def test_resolve_models_blocks_devanagari_unknown_brand_and_allows_hindi_pronoun(store):
+    library = ManualLibrary(store.connect)
+    assert library.resolve_models("सैमसंग D100") == []
+    assert library.resolve_models("मेरा D100") == ["Aster D100"]
+

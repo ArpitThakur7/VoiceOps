@@ -81,3 +81,34 @@ async def test_interrupted_selection_cannot_offer_an_old_step(store):
         await flow.support.reply(text, rid, interrupted, flow.request_handoff)
     assert flow.support.snapshot()["offered"] == []
     assert not dialogue.response.sources
+
+
+@pytest.mark.asyncio
+async def test_manual_support_awaiting_next_exhausted_triggers_handoff(store):
+    from voiceops.timeline import TimelineStore
+
+    TimelineStore(store.connect).start("exhausted-call")
+    dialogue = Dialogue(lambda event: None)
+    flow = BookingWorkflow("exhausted-call", dialogue, store)
+    passage = flow.support.library.search_manual("Aster D100", "E24")["sources"][0]
+    flow.support.restore(
+        {
+            "model_id": "Aster D100",
+            "appliance": "dishwasher",
+            "question": "My Aster D100 shows E24",
+            "status": "awaiting_next",
+            "offered": [{"step_id": s["id"], "step_text": s["text"], "passage_id": passage["passage_id"]} for s in passage["steps"]],
+            "attempted": [],
+            "skipped": [],
+            "resolved": [],
+            "previous_cases": [],
+            "active_step": None,
+            "branch": None,
+        },
+        passage,
+    )
+    rid = dialogue.begin_response("Next step please")
+    reply = await flow.support.reply("Next step please", rid, first_candidate, flow.request_handoff)
+    assert reply is None
+    assert flow.support.status == "exhausted"
+    assert flow.handoff == "exhausted-call"

@@ -238,8 +238,13 @@ class ManualSupport:
             return "Did the step help? You can also ask me to repeat it or skip it."
         if self.status == "awaiting_next" and self.procedure:
             offered = {item["step_id"] for item in self.offered}
-            step = next(s for s in self.procedure["steps"] if s["id"] not in offered)
-            return await self.continue_procedure(response_id, step)
+            step = next((s for s in self.procedure["steps"] if s["id"] not in offered), None)
+            if step is not None:
+                return await self.continue_procedure(response_id, step)
+            self.status = "exhausted"
+            await handoff("voice", "All reviewed steps for this issue have been offered. Please help the caller continue.",
+                          response_id=response_id)
+            return None
         if self.status == "unsupported" and not (model_signal or has_issue):
             return "I don't have a reviewed step for that issue. You can ask for an operator or describe a new symptom."
 

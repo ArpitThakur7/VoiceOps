@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Operation } from "./voice";
+import { fetchJson } from "./http";
 import { forgetOperation, mergeOperations, trackOperation, trackedOperations } from "./recovery";
 
 const labels = {
@@ -17,13 +18,17 @@ export function OperationPanel({ current, onSettled, onPending }: {
   const mounted = useRef(true);
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch("/api/operations", { signal: AbortSignal.timeout(8000) });
-      if (!response.ok) throw new Error("Operation status is unavailable. Outcomes are unverified until the database reconnects.");
-      const incoming: Operation[] = (await response.json()).operations;
+      const data = await fetchJson<{ operations: Operation[] }>(
+        "/api/operations",
+        { signal: AbortSignal.timeout(8000) },
+        "Operation status is unavailable. Outcomes are unverified until the database reconnects.",
+      );
+      const incoming: Operation[] = data.operations;
       for (const id of trackedOperations()) {
         if (incoming.some(operation => operation.id === id)) continue;
         const detail = await fetch(`/api/operations/${id}`, { signal: AbortSignal.timeout(5000) });
-        if (detail.ok) incoming.push((await detail.json()).operation);
+        const hasJson = (detail.headers.get("content-type") || "").includes("json");
+        if (detail.ok && hasJson) incoming.push((await detail.json()).operation);
         else incoming.push({ id, status: detail.status === 404 ? "not_recorded" : "unknown" });
       }
       if (!mounted.current) return;
@@ -56,9 +61,11 @@ export function OperationPanel({ current, onSettled, onPending }: {
   async function retry(id: string) {
     setRetrying(id);
     try {
-      const response = await fetch(`/api/operations/${id}/retry`, { method: "POST", signal: AbortSignal.timeout(15_000) });
-      if (!response.ok) throw new Error((await response.json()).detail ?? "Recovery is still waiting for the database.");
-      const { operation } = await response.json();
+      const { operation } = await fetchJson<{ operation: Operation }>(
+        `/api/operations/${id}/retry`,
+        { method: "POST", signal: AbortSignal.timeout(15_000) },
+        "Recovery is still waiting for the database.",
+      );
       setOperations(previous => mergeOperations(previous, [operation]));
       await refresh();
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Cannot verify recovery yet."); }

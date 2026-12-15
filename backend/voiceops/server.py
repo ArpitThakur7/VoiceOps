@@ -86,27 +86,42 @@ class SessionManager:
         async with self.lock:
             if session_id != self.session_id:
                 return
-            if self.connection:
-                await self.connection.disconnect()
-            if self.task and self.task is not asyncio.current_task():
-                self.task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await self.task
-            if self.workflow:
-                with suppress(BookingError):
-                    await self.workflow.close()
-            if self.recorder:
-                try:
-                    self.workflow.dialogue.emit("session_ended")
-                    await self.recorder.close()
-                    if os.environ.get("VOICEOPS_TRACE_DIR", "").strip():
-                        with suppress(BookingError, OSError):
-                            saved = await database_call(timeline.read, session_id)
-                            export_session_trace(saved)
-                finally:
-                    self.recorder = None
-            self.session_id = self.connection = self.task = None
-            self.workflow = None
+            try:
+                if self.connection:
+                    try:
+                        await self.connection.disconnect()
+                    except Exception:
+                        logger.warning("WebRTC disconnect error during session stop", exc_info=True)
+                if self.task and self.task is not asyncio.current_task():
+                    self.task.cancel()
+                    try:
+                        await self.task
+                    except asyncio.CancelledError:
+                        pass
+                    except Exception:
+                        logger.warning("Pipeline task error during session stop", exc_info=True)
+                if self.workflow:
+                    try:
+                        await self.workflow.close()
+                    except BookingError:
+                        pass
+                    except Exception:
+                        logger.warning("Workflow close error during session stop", exc_info=True)
+                if self.recorder:
+                    try:
+                        if self.workflow:
+                            self.workflow.dialogue.emit("session_ended")
+                        await self.recorder.close()
+                        if os.environ.get("VOICEOPS_TRACE_DIR", "").strip():
+                            with suppress(BookingError, OSError):
+                                saved = await database_call(timeline.read, session_id)
+                                export_session_trace(saved)
+                    finally:
+                        self.recorder = None
+            finally:
+                self.session_id = self.connection = self.task = None
+                self.workflow = None
+                self.recorder = None
 
 
 manager = SessionManager()

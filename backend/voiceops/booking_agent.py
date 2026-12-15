@@ -91,10 +91,11 @@ _BILINGUAL_RESPONSE_SCHEMA = {
                 "appliance": {"type": ["string", "null"], "enum": [*_SUPPORTED_APPLIANCES, None]},
                 "area": {"type": ["string", "null"], "enum": ["central", "north", "south", None]},
                 "slot_or_booking_number": {"type": ["integer", "null"]},
+                "change_intent": {"type": ["string", "null"], "enum": ["cancel", "reschedule", None]},
                 "english": {"type": "string"},
                 "reply": {"type": ["string", "null"]},
             },
-            "required": ["intent", "appliance", "area", "slot_or_booking_number", "english", "reply"],
+            "required": ["intent", "appliance", "area", "slot_or_booking_number", "change_intent", "english", "reply"],
             "additionalProperties": False,
         },
     },
@@ -190,7 +191,7 @@ class BookingLLM(OwnedLLM):
                         "e.g. kal=tomorrow, subha=morning, tanda=cooling, gadbad=problem, koshish ki=tried it, aawaz=noise). "
                         "Return JSON: "
                         "intent (lookup_service/check_availability/prepare_booking/list_bookings/select_booking/manual_support/handoff/chat); "
-                        "appliance/area/slot_or_booking_number ONLY if explicitly stated else null; "
+                        "appliance/area/slot_or_booking_number/change_intent(cancel|reschedule) ONLY if explicitly stated else null; "
                         "english: concise faithful English translation without guessing unmentioned appliances/models; "
                         f"reply: MUST be null unless intent=='chat', and if 'chat' at most 15 words in {lang_hint} without inventing prices/slots/repairs. "
                         f"Context: {context_note}"},
@@ -244,6 +245,14 @@ class BookingLLM(OwnedLLM):
             num = analysis.get("slot_or_booking_number")
             if isinstance(num, int) and 1 <= num <= len(offered):
                 reply, _ = await self.workflow.execute("prepare_booking", {"slot_number": num}, response_id)
+                return reply
+        elif intent == "select_booking" and snapshot["saved"] and (not required or required == "select_booking"):
+            num = analysis.get("slot_or_booking_number")
+            change_intent = analysis.get("change_intent")
+            if isinstance(num, int) and 1 <= num <= len(snapshot["saved"]) and change_intent in {"cancel", "reschedule"}:
+                reply, _ = await self.workflow.execute(
+                    "select_booking", {"booking_number": num, "intent": change_intent}, response_id
+                )
                 return reply
         elif intent == "chat" and not required:
             reply = (analysis.get("reply") or "").strip()

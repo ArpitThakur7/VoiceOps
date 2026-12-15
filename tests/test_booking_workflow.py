@@ -704,3 +704,67 @@ async def test_single_pass_constrained_json_executes_tool_and_guards_chat(store,
     assert "499 रुपये" in captured[0] and "oven" in captured[0]
     assert "150" not in captured[1]  # Unverified price in single-pass chat is blocked by safety guard
     assert captured[2] == "नमस्ते! मैं ठीक हूँ। बताइए, मैं आपकी क्या मदद कर सकती हूँ?"
+
+
+@pytest.mark.asyncio
+async def test_hindi_confirmation_prefixes_and_single_pass_select_booking(store, monkeypatch):
+    import json
+    from pipecat.processors.aggregators.llm_context import LLMContext
+    from pipecat.services.openai.llm import OpenAILLMService
+    from voiceops.booking_agent import BookingLLM
+    from voiceops.dialogue import Dialogue
+    from voiceops.languages import confirmation_words
+    from voiceops.response_guards import OwnedLLM, _response_scope
+    from voiceops.workflow import BookingWorkflow
+
+    assert confirmation_words("हाँ, बुकिंग पक्की करें।") == "confirm booking"
+    assert confirmation_words("जी हाँ बुकिंग कन्फर्म करो") == "confirm booking"
+    assert confirmation_words("हाँ लेकिन शुल्क माफ करो") != "confirm booking"
+    assert confirmation_words("क्या बुकिंग पक्की करें?") == ""
+
+    dialogue = Dialogue(lambda event: None, language="hinglish")
+    flow = BookingWorkflow("single-pass-select", dialogue, store)
+    slots = store.available("oven", "central")
+    draft = store.propose("single-pass-select", 1, slots[0]["slot_id"], "central")
+    store.confirm("single-pass-select", draft["proposal_id"], 1)
+    saved = store.recent()
+    assert len(saved) >= 1
+
+    flow.saved = saved
+    service = BookingLLM(dialogue, flow, api_key="test", base_url="http://127.0.0.1:9999/v1",
+                         settings=OpenAILLMService.Settings(model="voiceops"))
+    captured = []
+    llm_calls = []
+
+    async def capture(self, frame, direction=None):
+        captured.append(frame.text)
+
+    async def fake_create(**kwargs):
+        llm_calls.append(kwargs.get("response_format"))
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps({
+            "intent": "select_booking",
+            "appliance": "oven",
+            "area": None,
+            "slot_or_booking_number": 1,
+            "change_intent": "cancel",
+            "english": "Cancel my first booking.",
+            "reply": None,
+        }), tool_calls=[]))])
+
+    monkeypatch.setattr(OwnedLLM, "push_frame", capture)
+    monkeypatch.setattr(service._client.chat.completions, "create", fake_create)
+    try:
+        turn = "मेरी पहली बुकिंग रद्द कर दो"
+        rid = dialogue.begin_response(turn)
+        dialogue.finish_generation(rid)
+        token = _response_scope.set(rid)
+        try:
+            await service._process_context(LLMContext([{"role": "system", "content": "Reply in plain spoken English, demo."}, {"role": "user", "content": turn}]))
+        finally:
+            _response_scope.reset(token)
+    finally:
+        await service._client.close()
+
+    assert len(llm_calls) == 1
+    assert flow.pending is not None and flow.pending["kind"] == "cancel"
+    assert captured and "cancel" in captured[0].lower()

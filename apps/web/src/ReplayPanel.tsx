@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ManualSources } from "./ManualSources";
+import { fetchJson } from "./http";
 import {
   buildWaterfall,
   isShowcaseRequested,
@@ -9,12 +10,7 @@ import {
 } from "./replayUtils";
 
 async function readJson<T>(path: string, signal: AbortSignal): Promise<T> {
-  const response = await fetch(path, { signal });
-  const contentType = response.headers.get("content-type") || "";
-  if (!response.ok || !contentType.includes("json")) {
-    throw new Error("Could not load saved conversations. Check the local server and refresh.");
-  }
-  return response.json();
+  return fetchJson<T>(path, { signal }, "Could not load saved conversations. Check the local server and refresh.");
 }
 
 function showcaseUrl(relPath: string): string {

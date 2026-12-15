@@ -97,3 +97,37 @@ def test_whisper_cache_keeps_single_model_on_language_switch(monkeypatch):
     pipeline._get_whisper_engine("model-multi", False)
     assert list(pipeline._WHISPER_CACHE) == ["model-multi"]
     assert loaded == ["model-en", "model-multi"]
+
+
+@pytest.mark.asyncio
+async def test_session_manager_stop_clears_session_even_when_disconnect_errors():
+    manager = SessionManager()
+    sid = await manager.reserve()
+
+    class BrokenConnection:
+        async def disconnect(self):
+            raise RuntimeError("transport failed")
+
+    class BrokenWorkflow:
+        dialogue = SimpleNamespace(emit=lambda *a, **kw: None)
+
+        async def close(self):
+            raise RuntimeError("workflow failed")
+
+    manager.connection = BrokenConnection()
+    manager.workflow = BrokenWorkflow()
+    await manager.stop(sid)
+    assert manager.session_id is None
+    assert await manager.reserve() != sid
+
+
+def test_label_photo_non_windows_raises_runtime_error(monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+    from voiceops import label_photo
+
+    buf = BytesIO()
+    Image.new("RGB", (8, 8), "white").save(buf, format="PNG")
+    monkeypatch.setattr(label_photo.os, "name", "posix")
+    with pytest.raises(RuntimeError, match="Windows OCR is unavailable"):
+        label_photo.read_label(buf.getvalue())

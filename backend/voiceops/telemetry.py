@@ -106,7 +106,7 @@ def build_otlp_trace(session: dict) -> dict:
                 stage_name = str(detail["name"])
                 value_ms = max(0, int(detail.get("value_ms") or 0))
                 dur_ns = value_ms * 1_000_000
-                span_start = max(turn_start_ns, ev_ns - dur_ns)
+                span_start = max(base_ns, ev_ns - dur_ns)
                 span_end = max(span_start + max(dur_ns, 1_000), ev_ns)
                 child_spans.append({
                     "traceId": trace_id,
@@ -159,6 +159,9 @@ def build_otlp_trace(session: dict) -> dict:
                     "status": {"code": 1},
                 })
 
+        if child_spans:
+            turn_start_ns = min(turn_start_ns, *(int(span["startTimeUnixNano"]) for span in child_spans))
+            turn_end_ns = max(turn_end_ns, *(int(span["endTimeUnixNano"]) for span in child_spans))
         turn_span = {
             "traceId": trace_id,
             "spanId": turn_span_id,
@@ -174,6 +177,10 @@ def build_otlp_trace(session: dict) -> dict:
             turn_span["events"] = turn_otel_events
         spans.append(turn_span)
         spans.extend(child_spans)
+
+    if len(spans) > 1:
+        max_child_end = max(int(span["endTimeUnixNano"]) for span in spans[1:])
+        spans[0]["endTimeUnixNano"] = str(max(int(spans[0]["endTimeUnixNano"]), max_child_end))
 
     return {
         "resourceSpans": [{

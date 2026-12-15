@@ -460,7 +460,7 @@ def load_speech_services(language="en"):
         cached_model=whisper_model,
         device=device,
         compute_type=compute_type,
-        ttfs_p99_latency=0.35 if device == "cuda" else 1.5,
+        ttfs_p99_latency=(0.45 if english else 0.75) if device == "cuda" else 1.5,
         settings=WhisperSTTService.Settings(
             model=model_path,
             language=recognition_language,

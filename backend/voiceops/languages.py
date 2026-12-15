@@ -32,7 +32,11 @@ def confirmation_words(text):
     key = phrase_key(text)
     if key in CONFIRM:
         return CONFIRM[key]
-    stripped = key.removeprefix("yes ")
+    stripped = re.sub(
+        r"^(?:yes|yeah|ok|okay|haan|han|haanji|hanji|ji\s+haan|ji|हाँ|हां|जी\s+हाँ|जी|ठीक\s+है|कृपया|please)\s+",
+        "",
+        key,
+    )
     if stripped in CONFIRM:
         return CONFIRM[stripped]
     return stripped if stripped in {"confirm booking", "confirm cancellation", "confirm reschedule"} else key
