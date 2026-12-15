@@ -3,6 +3,15 @@ import assert from "node:assert/strict";
 import { emptySession, reduceSession } from "../src/session.ts";
 import { buildWaterfall, classifyStage, isShowcaseRequested } from "../src/replayUtils.ts";
 import { readJsonResponse } from "../src/http.ts";
+import {
+  PIPELINE_STAGES_3D,
+  computeCardTilt,
+  computeOrbitPoint,
+  fibonacciSpherePoints,
+  pickNearestNode,
+  project3D,
+  stepDrumRotation,
+} from "../src/spatial3d.ts";
 
 const event = (sequence, name, response_id, text) => ({
   sequence,
@@ -175,4 +184,54 @@ test("readJsonResponse rejects HTML fallbacks, handles plain-text errors, and pr
     headers: { "content-type": "application/json" },
   });
   assert.deepEqual(await readJsonResponse(ok, "Fallback"), { ready: true });
+});
+
+test("3D sphere geometry, perspective projection, and orbital pick helpers", () => {
+  const vertices = fibonacciSpherePoints(144);
+  assert.equal(vertices.length, 144);
+  for (const v of vertices) {
+    assert.ok(Math.abs(Math.hypot(v.x, v.y, v.z) - 1) < 1e-6);
+  }
+
+  const center = project3D({ x: 0, y: 0, z: 0 }, 0.4, 0.2, 4, 200, 120, 80);
+  assert.equal(center.sx, 200);
+  assert.equal(center.sy, 120);
+  const front = project3D({ x: 0, y: 0, z: 1 }, 0, 0, 4, 200, 120, 80);
+  const back = project3D({ x: 0, y: 0, z: -1 }, 0, 0, 4, 200, 120, 80);
+  assert.ok(front.scale > back.scale);
+  assert.ok(front.depth > back.depth);
+
+  const satPoint = computeOrbitPoint(PIPELINE_STAGES_3D[0].orbit, 1.5, 1);
+  assert.ok(Math.abs(Math.hypot(satPoint.x, satPoint.y, satPoint.z) - PIPELINE_STAGES_3D[0].orbit.radius) < 1e-6);
+
+  const picked = pickNearestNode(
+    [
+      { key: "back", sx: 100, sy: 100, z: -0.5 },
+      { key: "front", sx: 103, sy: 102, z: 0.9 },
+    ],
+    100,
+    100,
+    24,
+  );
+  assert.equal(picked?.key, "front");
+  assert.equal(pickNearestNode([{ key: "far", sx: 200, sy: 200, z: 1 }], 0, 0, 24), null);
+
+  assert.deepEqual(computeCardTilt(100, 50, 200, 100, 3), {
+    rotateX: 0,
+    rotateY: 0,
+    glareX: 50,
+    glareY: 50,
+  });
+  const cornerTilt = computeCardTilt(0, 0, 200, 100, 3);
+  assert.deepEqual(cornerTilt, { rotateX: 3, rotateY: -3, glareX: 0, glareY: 0 });
+  assert.deepEqual(computeCardTilt(10, 10, 0, 0, 3), {
+    rotateX: 0,
+    rotateY: 0,
+    glareX: 50,
+    glareY: 50,
+  });
+
+  assert.equal(stepDrumRotation(0, 5, 6), -1);
+  assert.equal(stepDrumRotation(5, 0, 6), 1);
+  assert.equal(stepDrumRotation(2, 4, 6), 2);
 });

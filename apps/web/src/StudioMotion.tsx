@@ -1,6 +1,37 @@
 import { useRef, type PointerEvent } from "react";
 import type { VoiceEvent } from "./voice";
 import { Icon } from "./StudioGraphics";
+import { computeCardTilt } from "./spatial3d";
+
+/** Returns lightweight pointer handlers driving --tilt-x / --tilt-y / --glare-x / --glare-y CSS vars. */
+export function tilt3DProps(maxDeg = 2.2) {
+  return {
+    onPointerMove(event: PointerEvent<HTMLElement>) {
+      if (event.pointerType === "touch") return;
+      const el = event.currentTarget;
+      if (el.closest('[data-motion="off"]')) return;
+      const rect = el.getBoundingClientRect();
+      const tilt = computeCardTilt(
+        event.clientX - rect.left,
+        event.clientY - rect.top,
+        rect.width,
+        rect.height,
+        maxDeg,
+      );
+      el.style.setProperty("--tilt-x", `${tilt.rotateX}deg`);
+      el.style.setProperty("--tilt-y", `${tilt.rotateY}deg`);
+      el.style.setProperty("--glare-x", `${tilt.glareX}%`);
+      el.style.setProperty("--glare-y", `${tilt.glareY}%`);
+    },
+    onPointerLeave(event: PointerEvent<HTMLElement>) {
+      const el = event.currentTarget;
+      el.style.setProperty("--tilt-x", "0deg");
+      el.style.setProperty("--tilt-y", "0deg");
+      el.style.setProperty("--glare-x", "50%");
+      el.style.setProperty("--glare-y", "50%");
+    },
+  };
+}
 
 export function StudioHeading() {
   const lens = useRef<HTMLSpanElement>(null);

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from "react";
+import { PIPELINE_STAGES_3D, stepDrumRotation } from "./spatial3d";
 
 const paths = {
   wave: "M3 10v4m4-8v12m5-16v20m5-17v14m4-10v6",
@@ -21,40 +22,36 @@ export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: num
     stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }
 
-const stages = [
-  { key: "stt", name: "Speech recognition", icon: "mic", device: "CPU", detail: "Whisper transcribes the caller’s finalized speech into the text used for the next turn." },
-  { key: "llm", name: "Language model", icon: "chip", device: "GPU", detail: "Qwen interprets the request and selects service tools. VoiceOps validates the arguments and checks booking consent." },
-  { key: "tts", name: "Speech synthesis", icon: "sound", device: "CPU", detail: "Kokoro turns the reply into audio. The studio plays it over WebRTC and stops stale audio when the caller interrupts." },
-] as const;
-
 export function Pipeline({ models }: { models: Record<string, string> }) {
   const [position, setPosition] = useState(0);
   const [flipped, setFlipped] = useState(false);
-  const selected = ((position % stages.length) + stages.length) % stages.length;
+  const total = PIPELINE_STAGES_3D.length;
+  const selected = ((position % total) + total) % total;
+  const stepDeg = 360 / total;
   function rotate(delta: number) {
     setFlipped(false);
     setPosition(p => p + delta);
   }
   return <section className="pipeline" aria-label="Local inference pipeline">
-    <div className="section-title"><h2>Inference pipeline</h2><span className="mono">3 LOCAL MODELS</span></div>
+    <div className="section-title"><h2>Inference pipeline</h2><span className="mono">{total} RUNTIME STAGES</span></div>
     <div className="model-explorer">
       <div className="model-index" aria-label="Select a pipeline stage">
-        {stages.map((stage, i) => <button type="button" key={stage.key} className={stage.key}
-          aria-pressed={selected === i} onClick={() => rotate((i - selected + 4) % 3 - 1)}>
+        {PIPELINE_STAGES_3D.map((stage, i) => <button type="button" key={stage.key} className={stage.key}
+          aria-pressed={selected === i} onClick={() => rotate(stepDrumRotation(selected, i, total))}>
           <span className="stage-icon"><Icon name={stage.icon}/></span>{stage.name}
         </button>)}
       </div>
       <div className="model-viewport">
-        <div className="model-drum" style={{ "--angle": (-position * 120) + "deg" } as CSSProperties}>
-          {stages.map((stage, i) => <div className="model-slot" key={stage.key} inert={selected !== i} aria-hidden={selected !== i}
-            style={{ "--slot": (i * 120) + "deg" } as CSSProperties}>
+        <div className="model-drum" style={{ "--angle": (-position * stepDeg) + "deg" } as CSSProperties}>
+          {PIPELINE_STAGES_3D.map((stage, i) => <div className="model-slot" key={stage.key} inert={selected !== i} aria-hidden={selected !== i}
+            style={{ "--slot": (i * stepDeg) + "deg" } as CSSProperties}>
             <button type="button" className="model-flip" data-flipped={selected === i && flipped}
               aria-label={flipped ? "Show model overview" : "Show model details"} aria-pressed={selected === i && flipped}
               aria-describedby={stage.key + (flipped ? "-detail" : "-model")}
               onClick={() => setFlipped(f => !f)}>
               <span className="model-side model-front" aria-hidden={flipped}>
                 <span className="mono">{stage.device} · {stage.name}</span>
-                <strong id={stage.key + "-model"}>{models[stage.key]}</strong><span className="flip-hint">Model details ↻</span>
+                <strong id={stage.key + "-model"}>{models[stage.key] || stage.fallbackModel}</strong><span className="flip-hint">Model details ↻</span>
                 <span className="model-coil" aria-hidden="true">{Array.from({length: 12}, (_, n) =>
                   <i key={n} style={{ "--n": n } as CSSProperties} />)}</span>
               </span>
@@ -67,7 +64,7 @@ export function Pipeline({ models }: { models: Record<string, string> }) {
       </div>
       <div className="model-pager">
         <button type="button" aria-label="Previous model" onClick={() => rotate(-1)}>←</button>
-        <span aria-live="polite">{selected + 1} / {stages.length}<span className="sr-only"> · {stages[selected].name}</span></span>
+        <span aria-live="polite">{selected + 1} / {total}<span className="sr-only"> · {PIPELINE_STAGES_3D[selected].name}</span></span>
         <button type="button" aria-label="Next model" onClick={() => rotate(1)}>→</button>
       </div>
     </div>

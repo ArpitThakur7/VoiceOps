@@ -11,7 +11,7 @@ import { HandoffRoom, OperatorQueue } from "./OperatorPanel";
 
 import { VoiceVisual, type VisualStyle } from "./VoiceVisual";
 import { Icon, Pipeline } from "./StudioGraphics";
-import { StudioHeading, TurnProgress, emptyTurn, observeTurn, disperseRibbon } from "./StudioMotion";
+import { StudioHeading, TurnProgress, emptyTurn, observeTurn, disperseRibbon, tilt3DProps } from "./StudioMotion";
 import "./motion.css";
 
 type Status = {
@@ -50,7 +50,7 @@ const modelNames = {
 export function App() {
   const [status, setStatus] = useState<Status | null>(null);
   const [moving, setMoving] = useState(true);
-  const [visual, setVisual] = useState<VisualStyle>("ribbon");
+  const [visual, setVisual] = useState<VisualStyle>("core3d");
   const [turn, setTurn] = useState(emptyTurn);
   const field = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -388,11 +388,11 @@ export function App() {
               <time><Icon name="clock" size={14}/>{String(Math.floor(seconds / 60)).padStart(2, "0")}:{String(seconds % 60).padStart(2, "0")}</time></div>
             <div className="signal-field" ref={field} data-phase={displayPhase}>
               <span className="mode-tag"><i/>{displayPhase === "idle" ? "STANDBY" : displayPhase.toUpperCase()}</span>
-              <VoiceVisual stream={muted || paused ? null : stream} remoteStream={paused ? null : remoteStream} phase={displayPhase} moving={moving} visual={visual} onMicLevel={handleMicLevel} energyTarget={workspaceRef}/>
+              <VoiceVisual stream={muted || paused ? null : stream} remoteStream={paused ? null : remoteStream} phase={displayPhase} moving={moving} visual={visual} onMicLevel={handleMicLevel} energyTarget={workspaceRef} models={models}/>
               <div className="visual-picker" role="group" aria-label="Waveform style">
-                {(["ribbon", "orbit", "aurora"] as const).map(style => <button type="button" key={style}
+                {(["core3d", "orbit", "ribbon", "aurora"] as const).map(style => <button type="button" key={style}
                   aria-pressed={visual === style} onClick={() => setVisual(style)}>
-                  {style === "ribbon" ? "Ribbon" : style === "orbit" ? "Orbit" : "Aurora"}
+                  {style === "core3d" ? "3D Core" : style === "orbit" ? "Orbit" : style === "ribbon" ? "Ribbon" : "Aurora"}
                 </button>)}
               </div>
               <button type="button" className="motion-toggle" aria-label={moving ? "Pause animation" : "Resume animation"}
@@ -551,9 +551,10 @@ export function App() {
             </div>
           </section>
           <section
-            className="transcript-panel"
+            className="transcript-panel tilt-surface"
             data-speaking={active && !paused && displayPhase === "speaking"}
             aria-label="Conversation transcript"
+            {...tilt3DProps(2.1)}
           >
             <div className="panel-top">
               <span className="panel-name"><Icon name="chat"/> Live transcript</span>
