@@ -20,6 +20,8 @@ type Status = {
   database_ready: boolean;
   multilingual_ready?: boolean;
   okf_documents?: number;
+  rag_chunks?: number;
+  rag_docs?: number;
   busy: boolean;
   missing_assets: string[];
   models: Record<string, string>;
@@ -310,7 +312,10 @@ export function App() {
     thinking: "Finding the words…",
     speaking: "VoiceOps is speaking.",
   }[phase];
-  const defaults = status?.models ?? modelNames;
+  const defaults = {
+    ...(status?.models ?? modelNames),
+    ...(status?.rag_chunks ? { rag: `LanceDB + E5 (${status.rag_chunks.toLocaleString()})` } : {}),
+  };
   const models =
     language === "en"
       ? defaults
@@ -366,6 +371,7 @@ export function App() {
                     ["Local LLM (Qwen3 4B)", status.llm_ready, status.llm_ready ? "Online" : "Offline"],
                     ["Database (PostgreSQL)", status.database_ready, status.database_ready ? "Connected" : "Unavailable"],
                     ["OKF Knowledge Bundle", (status.okf_documents ?? 0) > 0, `${status.okf_documents ?? 0} docs`],
+                    ["Vector RAG DB (LanceDB)", (status.rag_chunks ?? 0) > 0, `${(status.rag_chunks ?? 0).toLocaleString()} chunks`],
                   ] as const).map(([label, ok, text]) => (
                     <div key={label} data-ok={ok}>
                       <dt>{label}</dt>

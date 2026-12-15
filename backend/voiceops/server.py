@@ -8,7 +8,7 @@ import uuid
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -140,9 +140,16 @@ async def llm_ready():
 
 def _prewarm_manuals():
     from voiceops.manual_semantic import live_manual_library
+    from voiceops.rag_store import live_rag_store
     library = live_manual_library(database.connect)
     if hasattr(library, "warm"):
         library.warm()
+    live_rag_store()
+
+
+def get_rag_store():
+    from voiceops.rag_store import LanceRAGStore, live_rag_store
+    return live_rag_store() or LanceRAGStore()
 
 
 async def _prewarm_speech():
@@ -205,14 +212,22 @@ async def status():
     ready = await llm_ready()
     db_ready = await asyncio.to_thread(database.healthy)
     okf_documents = 0
+    rag_chunks = 0
+    rag_docs = 0
     if db_ready:
         from voiceops.manuals import ManualLibrary
         with suppress(BookingError):
             okf_documents = len(await database_call(ManualLibrary().okf_documents))
+    with suppress(Exception):
+        rag = await asyncio.to_thread(get_rag_store().stats)
+        rag_chunks = int(rag.get("total_chunks") or 0)
+        rag_docs = int(rag.get("total_docs") or 0)
     return {"ready": not missing and ready and db_ready, "missing_assets": missing, "llm_ready": ready,
             "database_ready": db_ready,
             "multilingual_ready": not missing_assets("hinglish"),
             "okf_documents": okf_documents,
+            "rag_chunks": rag_chunks,
+            "rag_docs": rag_docs,
             "busy": manager.session_id is not None,
             "models": {"stt": "Whisper small.en", "llm": "Qwen3 4B · Q4_K_M", "tts": "Kokoro 82M · af_heart"}}
 
@@ -315,6 +330,32 @@ async def knowledge_document(doc_path: str):
     if not doc:
         raise HTTPException(404, "OKF document not found.")
     return doc
+
+
+@app.get("/api/rag/stats")
+async def rag_stats():
+    try:
+        return await asyncio.to_thread(get_rag_store().stats)
+    except Exception:
+        return {"ready": False, "engine": "lancedb", "total_chunks": 0, "total_docs": 0, "categories": {}, "sources": {}, "disk_mb": 0.0}
+
+
+@app.get("/api/rag/search")
+async def rag_search(
+    q: str = Query(default="", max_length=300),
+    category: str | None = Query(default=None, max_length=120),
+    source: str | None = Query(default=None, max_length=120),
+    mode: Literal["hybrid", "vector", "fts"] = "hybrid",
+    limit: int = Query(default=8, ge=1, le=20),
+):
+    store = get_rag_store()
+    if not await asyncio.to_thread(store.is_ready):
+        return {"hits": [], "latency_ms": 0.0, "mode": mode, "total_matches": 0, "ready": False}
+    try:
+        result = await asyncio.to_thread(store.search, q, category=category, source=source, mode=mode, limit=limit)
+        return {**result, "ready": True}
+    except ValueError as err:
+        raise HTTPException(400, str(err)) from err
 
 
 @app.get("/api/history/{session_id}")

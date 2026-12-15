@@ -14,7 +14,7 @@ from voiceops.languages import (
     COMMANDS, CONFIRM, confirmation_words, detect_turn_language,
     hindi_reply, hinglish_reply, identifiers, normalize_identifiers, phrase_key,
 )
-from voiceops.manual_support import ISSUE, MODEL, REPEAT
+from voiceops.manual_support import INTAKE, ISSUE, MODEL, REPEAT
 from voiceops.manuals import extract_code
 from voiceops.response_guards import OwnedLLM, _response_scope
 from voiceops.workflow import Lookup, Selection, NoArguments, SavedSelection, slot_label, receipt_text
@@ -69,6 +69,14 @@ _CONVERSATIONAL_TURN_RE = re.compile(
     r"|^(?:hi|hello|hey|namaste|good\s+(?:morning|afternoon|evening)|how\s+are\s+you|who\s+are\s+you|what\s+can\s+you\s+do|thank(?:s| you))\b",
     re.I,
 )
+_OPEN_RAG_RE = re.compile(
+    r"\b(?:washing\s+machine|washer|dryer|refrigerator|fridge|freezer|microwave|oven|"
+    r"vacuum|roomba|dyson|coffee\s+maker|espresso|toaster|blender|speaker|headphone|"
+    r"air\s+conditioner|humidifier|purifier|kenmore|whirlpool|lg|samsung|bosch|"
+    r"kitchenaid|sony|shark|keurig|ifixit|knowledge\s+base)\b",
+    re.I,
+)
+_EXCLUDED_ASTER_RE = re.compile(r"\b(?:aster|d\s*100|d\s*200|dishwasher)\b", re.I)
 
 
 _SUPPORTED_APPLIANCES = ("washing machine", "dishwasher", "refrigerator", "microwave", "oven", "dryer")
@@ -301,6 +309,64 @@ class BookingLLM(OwnedLLM):
             pass
         return None
 
+    async def _rag_answer(self, request: str, raw: str, response_id: int) -> str | None:
+        if not getattr(self.workflow, "rag_store", None):
+            return None
+        hits = await self.workflow.search_rag_guides(request, response_id, limit=2)
+        if not hits:
+            return None
+        context_items = [
+            {
+                "category": hit["category"],
+                "model": hit["model"],
+                "title": hit["title"],
+                "steps": hit["steps"][:2],
+                "tools": hit["tools"][:4],
+            }
+            for hit in hits
+        ]
+        reply_lang = (
+            "Devanagari Hindi"
+            if self.dialogue.language == "hi"
+            else (
+                "Devanagari Hindi mixed with simple English nouns"
+                if self.dialogue.language == "hinglish" and getattr(self.dialogue, "reply_language", "hinglish") != "en"
+                else "plain spoken English"
+            )
+        )
+        try:
+            async with asyncio.timeout(15):
+                completion = await self._client.chat.completions.create(
+                    model="voiceops",
+                    temperature=0.1,
+                    max_completion_tokens=160,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": (
+                                f"Summarize a concise spoken repair answer in {reply_lang}, at most two short sentences, "
+                                "citing the retrieved guide's device/title and using ONLY the retrieved steps below. "
+                                "Do not invent part numbers, prices, or steps outside the context."
+                            ),
+                        },
+                        {
+                            "role": "user",
+                            "content": json.dumps({"question": raw or request, "retrieved_guides": context_items}, ensure_ascii=False),
+                        },
+                    ],
+                    extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+                )
+            self.workflow.current(response_id)
+            answer = (completion.choices[0].message.content or "").strip()
+            if answer:
+                self.dialogue.emit("rag_sources", response_id=response_id, sources=context_items)
+                return answer
+        except (APIError, TimeoutError, IndexError, ValueError, TypeError):
+            pass
+        top = hits[0]
+        first_step = top["steps"][0] if top.get("steps") else top["title"]
+        return f"From the {top['model']} guide ({top['title']}): {first_step}"
+
     async def _case_advice(self, text, response_id):
         support = self.workflow.support
         if not self.workflow.case_id or not re.search(r"\b(?:what (?:now|next|else)|what.*(?:tried|options)|next step|recap|summari[sz]e)\b", text, re.I):
@@ -387,6 +453,23 @@ class BookingLLM(OwnedLLM):
                 and not (ISSUE.search(text) or MODEL.search(text) or extract_code(text)
                          or update_appliance(None, text) or REPEAT.search(text))
             )
+            early_required = required_tool(text, bool(self.workflow.slots), bool(self.workflow.saved))
+            single_pass_chat = isinstance(pending, dict) and pending.get("intent") == "chat" and bool(pending.get("reply"))
+            if (
+                not early_required
+                and not selecting_visit
+                and not conversational_turn
+                and not single_pass_chat
+                and not INTAKE.search(text)
+                and self.workflow.support.status == "idle"
+                and getattr(self.workflow, "rag_store", None)
+                and _OPEN_RAG_RE.search(text)
+                and not _EXCLUDED_ASTER_RE.search(text)
+            ):
+                rag_reply = await self._rag_answer(text, raw, response_id)
+                if rag_reply:
+                    await self.push_frame(LLMTextFrame(rag_reply))
+                    return
             support = None
             attempts_before = list(self.workflow.support.attempted)
             if not selecting_visit and not conversational_turn:

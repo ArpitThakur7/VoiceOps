@@ -16,6 +16,7 @@ from voiceops.manual_semantic import live_manual_library
 from voiceops.cases import CaseStore
 from voiceops.facts import update_appliance
 from voiceops.languages import confirmation_words
+from voiceops.rag_store import live_rag_store
 
 
 class Lookup(BaseModel):
@@ -70,7 +71,7 @@ async def database_call(function, *args):
 
 
 class BookingWorkflow:
-    def __init__(self, session_id, dialogue, store=None, manual_library=None):
+    def __init__(self, session_id, dialogue, store=None, manual_library=None, rag_store=None):
         self.session_id, self.dialogue = session_id, dialogue
         self.store = store or BookingStore()
         self.lock = asyncio.Lock()
@@ -89,6 +90,7 @@ class BookingWorkflow:
         self.last_request = ""
         self.handoffs = HandoffStore(self.store.connect)
         self.support = ManualSupport(dialogue, self.current, manual_library or live_manual_library(self.store.connect))
+        self.rag_store = rag_store if rag_store is not None else live_rag_store()
         self.cases = CaseStore(self.store.connect)
         self.case_id = None
         self.case_version = 0
@@ -200,6 +202,28 @@ class BookingWorkflow:
 
     def emit(self, event, **payload):
         self.dialogue.emit(event, **payload)
+
+    async def search_rag_guides(self, query: str, response_id: int, *, category: str | None = None, limit: int = 3) -> list[dict]:
+        """Run hybrid LanceDB retrieval off the asyncio event loop for open-domain repair queries."""
+        if not self.rag_store:
+            return []
+        self.dialogue.emit("tool_started", name="search_knowledge_base", source="voice", response_id=response_id)
+        try:
+            result = await asyncio.to_thread(
+                self.rag_store.search, query, category=category, mode="hybrid", limit=limit
+            )
+        except Exception:
+            self.dialogue.emit("tool_finished", name="search_knowledge_base", outcome="unavailable", response_id=response_id)
+            return []
+        self.current(response_id)
+        hits = list(result.get("hits") or [])
+        self.dialogue.emit(
+            "tool_finished",
+            name="search_knowledge_base",
+            outcome="found" if hits else "empty",
+            response_id=response_id,
+        )
+        return hits
 
     def current(self, response_id):
         if self.dialogue.paused:

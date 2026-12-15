@@ -20,6 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<10", "pytest-asyncio>=0.25,<2"]
+rag = ["lancedb>=0.20"]
 
 [tool.setuptools.packages.find]
 where = ["backend"]
