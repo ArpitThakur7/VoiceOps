@@ -1,23 +1,46 @@
 import { useEffect, useState } from "react";
-import type { ManualSource, Receipt } from "./voice";
 import { ManualSources } from "./ManualSources";
+import {
+  buildWaterfall,
+  isShowcaseRequested,
+  type Entry,
+  type Recording,
+  type SavedSession,
+} from "./replayUtils";
 
-type SavedSession = { id: string; started_at: string; ended_at: string | null };
-type Entry = {
-  sequence: number; elapsed_ms: number; turn_id: number; event: string;
-  detail: {
-    text?: string; generated_text?: string; message?: string; name?: string;
-    status?: string; action?: string; outcome?: string; source?: string;
-    receipt?: Receipt; operation_id?: string; proposal_id?: string; value_ms?: number;
-    sources?: ManualSource[];
-  };
-};
-type Recording = SavedSession & { events: Entry[] };
-
-async function readHistory<T>(path: string, signal: AbortSignal): Promise<T> {
+async function readJson<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, { signal });
-  if (!response.ok) throw new Error("Could not load saved conversations. Check the local server and refresh.");
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.ok || !contentType.includes("json")) {
+    throw new Error("Could not load saved conversations. Check the local server and refresh.");
+  }
   return response.json();
+}
+
+function showcaseUrl(relPath: string): string {
+  const base = import.meta.env.BASE_URL || "/";
+  return `${base.endsWith("/") ? base : base + "/"}${relPath}`;
+}
+
+async function fetchSessionList(forceShowcase: boolean, signal: AbortSignal): Promise<{
+  sessions: SavedSession[];
+  showcase: boolean;
+}> {
+  if (forceShowcase) {
+    const data = await readJson<{ sessions: SavedSession[] }>(showcaseUrl("showcase/index.json"), signal);
+    return { sessions: data.sessions, showcase: true };
+  }
+  try {
+    const data = await readJson<{ sessions: SavedSession[] }>("/api/history", signal);
+    return { sessions: data.sessions, showcase: false };
+  } catch (liveErr) {
+    try {
+      const data = await readJson<{ sessions: SavedSession[] }>(showcaseUrl("showcase/index.json"), signal);
+      return { sessions: data.sessions, showcase: true };
+    } catch {
+      throw liveErr;
+    }
+  }
 }
 
 function description(entry: Entry) {
@@ -37,9 +60,14 @@ function description(entry: Entry) {
 }
 
 export function ReplayPanel() {
-  const [open, setOpen] = useState(false);
+  const forceShowcase = typeof window !== "undefined" && isShowcaseRequested(
+    window.location.search,
+    import.meta.env.VITE_SHOWCASE,
+  );
+  const [open, setOpen] = useState(forceShowcase);
   const [refresh, setRefresh] = useState(0);
   const [sessions, setSessions] = useState<SavedSession[]>([]);
+  const [showcase, setShowcase] = useState(forceShowcase);
   const [selected, setSelected] = useState("");
   const [recording, setRecording] = useState<Recording | null>(null);
   const [cursor, setCursor] = useState(0);
@@ -54,16 +82,17 @@ export function ReplayPanel() {
     const abort = new AbortController();
     setListError("");
     setLoading(true);
-    readHistory<{ sessions: SavedSession[] }>("/api/history", abort.signal)
-      .then(({ sessions }) => {
+    fetchSessionList(forceShowcase, abort.signal)
+      .then(({ sessions, showcase: isDemo }) => {
         if (abort.signal.aborted) return;
+        setShowcase(isDemo);
         setSessions(sessions);
         setSelected(id => sessions.some(s => s.id === id) ? id : sessions[0]?.id ?? "");
       })
       .catch(e => { if (!abort.signal.aborted) setListError(e.message); })
       .finally(() => { if (!abort.signal.aborted) setLoading(false); });
     return () => abort.abort();
-  }, [open, refresh]);
+  }, [open, refresh, forceShowcase]);
 
   useEffect(() => {
     setPlaying(false);
@@ -73,11 +102,12 @@ export function ReplayPanel() {
     setRecording(null);
     setCopyNote("");
     setCursor(0);
-    readHistory<Recording>(`/api/history/${selected}`, abort.signal)
+    const url = showcase ? showcaseUrl(`showcase/${selected}.json`) : `/api/history/${selected}`;
+    readJson<Recording>(url, abort.signal)
       .then(data => { if (!abort.signal.aborted) setRecording(data); })
       .catch(e => { if (!abort.signal.aborted) setReadError(e.message); });
     return () => abort.abort();
-  }, [open, selected, refresh]);
+  }, [open, selected, refresh, showcase]);
 
   const entries = recording?.id === selected ? recording.events : [];
   const last = entries.length - 1;
@@ -91,16 +121,22 @@ export function ReplayPanel() {
   function step(index: number) { setPlaying(false); setCursor(index); }
   const entry = entries[cursor];
   const [title, body] = entry ? description(entry) : [];
-  return <details id="replay" className="booking-panel replay" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Conversation replay</summary>
+  const waterfall = entry ? buildWaterfall(entries, entry.turn_id) : { bars: [], totalMs: 0, pipelineMs: 0 };
+  const traceHref = selected
+    ? (showcase ? showcaseUrl(`showcase/${selected}.otel.json`) : `/api/history/${selected}/trace`)
+    : "";
+
+  return <details id="replay" className="booking-panel replay" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Conversation replay {showcase ? <span>Read-only showcase</span> : null}</summary>
     {open && <>
+      {showcase && <p className="booking-notice">Showing bundled read-only showcase traces with OpenTelemetry latency waterfalls.</p>}
       <div className="operation-heading">
-        <label htmlFor="history-session">Saved conversation</label>
+        <label htmlFor="history-session">{showcase ? "Showcase conversation" : "Saved conversation"}</label>
         <button className="secondary" onClick={() => setRefresh(n => n + 1)}>Refresh history</button>
       </div>
       {(listError || readError) && <p role="alert" className="error">{listError || readError}</p>}
       {sessions.length ? <select id="history-session" value={selected} onChange={e => setSelected(e.target.value)}>
-        {sessions.map(s => <option value={s.id} key={s.id}>{new Date(s.started_at).toLocaleString()} · {s.id.slice(0, 8)}</option>)}
+        {sessions.map(s => <option value={s.id} key={s.id}>{s.label || `${new Date(s.started_at).toLocaleString()} · ${s.id.slice(0, 8)}`}</option>)}
       </select> : !listError && <p className="booking-hint">{loading ? "Loading history…" : "No saved conversations yet."}</p>}
       {entry && <article className="replay-entry">
         <small>Event {cursor + 1} of {entries.length} · {(entry.elapsed_ms / 1000).toFixed(1)}s · Turn {entry.turn_id}</small>
@@ -113,7 +149,9 @@ export function ReplayPanel() {
         <button className="secondary" onClick={async () => {
           try { await navigator.clipboard.writeText(selected); setCopyNote("Session ID copied."); }
           catch { setCopyNote(selected); }
-        }}>Copy session ID</button><span role="status">{copyNote}</span>
+        }}>Copy session ID</button>
+        {traceHref && <a className="secondary" href={traceHref} download={`${selected}.otel.json`}>Export OTel trace</a>}
+        <span role="status">{copyNote}</span>
       </div>}
       {entry && <section className="turn-timings" aria-label="Turn latency breakdown">
         <label>Turn timing <select aria-label="Choose a replay turn" value={entry.turn_id}
@@ -121,10 +159,23 @@ export function ReplayPanel() {
           {Array.from(new Set(entries.map(item => item.turn_id))).map(id =>
             <option key={id} value={id}>{id === 0 ? "Greeting" : "Turn " + id}</option>)}
         </select></label>
-        {entries.some(e => e.turn_id === entry.turn_id && e.event === "latency_stage") ?
-          <dl>{entries.filter(e => e.turn_id === entry.turn_id && e.event === "latency_stage").map(e =>
-            <div key={e.sequence}><dt>{e.detail.name}</dt><dd>{e.detail.value_ms} ms</dd></div>)}</dl>
-          : <p>No stage measurements for this turn.</p>}
+        {waterfall.bars.length > 0 ? <>
+          <p className="waterfall-summary">Measured turn pipeline: <strong>{waterfall.pipelineMs} ms</strong></p>
+          <div className="waterfall" role="region" aria-label="Turn latency waterfall">
+            {waterfall.bars.map(bar => <div className="waterfall-row" key={bar.sequence}>
+              <span className="waterfall-label">{bar.name}</span>
+              <div className="waterfall-track" aria-hidden="true">
+                <span
+                  className={`waterfall-bar ${bar.kind}`}
+                  style={{ left: `${bar.offsetPct.toFixed(1)}%`, width: `${bar.widthPct.toFixed(1)}%` }}
+                />
+              </div>
+              <span className="waterfall-ms">{bar.valueMs} ms</span>
+            </div>)}
+          </div>
+          <dl>{waterfall.bars.map(bar =>
+            <div key={bar.sequence}><dt>{bar.name}</dt><dd>{bar.valueMs} ms</dd></div>)}</dl>
+        </> : <p>No stage measurements for this turn.</p>}
         {entries.some(e => e.turn_id === entry.turn_id && e.detail.name === "Audio output to receiver acknowledgment") &&
           <p>Receiver timing includes the acknowledgment trip. Speaker playback is measured separately.</p>}
       </section>}

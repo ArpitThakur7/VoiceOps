@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { emptySession, reduceSession } from "../src/session.ts";
+import { buildWaterfall, classifyStage, isShowcaseRequested } from "../src/replayUtils.ts";
 
 const event = (sequence, name, response_id, text) => ({
   sequence,
@@ -123,4 +124,28 @@ test("response_delta assigns stable monotonic word chunks for spoken animation",
     { id: 2, text: "I'm " },
     { id: 3, text: "VoiceOps." },
   ]);
+});
+
+test("buildWaterfall computes cascading stage offsets and showcase query flags", () => {
+  const entries = [
+    { sequence: 1, elapsed_ms: 100, turn_id: 1, event: "latency_stage", detail: { name: "Silence threshold (configured)", value_ms: 200 } },
+    { sequence: 2, elapsed_ms: 400, turn_id: 1, event: "latency_stage", detail: { name: "Final speech segment to Whisper result", value_ms: 250 } },
+    { sequence: 3, elapsed_ms: 900, turn_id: 1, event: "latency_stage", detail: { name: "Decision and tools to first reply text", value_ms: 500 } },
+    { sequence: 4, elapsed_ms: 1150, turn_id: 1, event: "latency_stage", detail: { name: "Reply text to first synthesized audio", value_ms: 250 } },
+    { sequence: 5, elapsed_ms: 1200, turn_id: 1, event: "latency_stage", detail: { name: "Audio output to receiver acknowledgment", value_ms: 50 } },
+  ];
+  const result = buildWaterfall(entries, 1);
+  assert.equal(result.pipelineMs, 1000);
+  assert.equal(result.totalMs, 1050);
+  assert.deepEqual(result.bars.map((b) => [b.kind, b.offsetMs]), [
+    ["silence", 0],
+    ["stt", 0],
+    ["llm", 250],
+    ["tts", 750],
+    ["ack", 1000],
+  ]);
+  assert.equal(classifyStage("Whisper result to turn ready"), "stt");
+  assert.equal(isShowcaseRequested("?demo=1"), true);
+  assert.equal(isShowcaseRequested(""), false);
+  assert.equal(isShowcaseRequested("", "1"), true);
 });

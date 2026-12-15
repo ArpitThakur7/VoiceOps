@@ -1,0 +1,621 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "voiceops"
+            }
+          },
+          {
+            "key": "service.version",
+            "value": {
+              "stringValue": "0.1.0"
+            }
+          },
+          {
+            "key": "deployment.environment",
+            "value": {
+              "stringValue": "local"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "voiceops.pipeline",
+            "version": "1.0.0"
+          },
+          "spans": [
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "4089ab0423e7f946",
+              "name": "voiceops.session",
+              "kind": 1,
+              "startTimeUnixNano": "1797314824973669120",
+              "endTimeUnixNano": "1797314898912017152",
+              "attributes": [
+                {
+                  "key": "voiceops.session_id",
+                  "value": {
+                    "stringValue": "2fc584e00e2d4333a5571b9e49073999"
+                  }
+                },
+                {
+                  "key": "voiceops.event_count",
+                  "value": {
+                    "intValue": "28"
+                  }
+                },
+                {
+                  "key": "voiceops.turn_count",
+                  "value": {
+                    "intValue": "4"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "e8452d224c13c29d",
+              "parentSpanId": "4089ab0423e7f946",
+              "name": "voiceops.greeting",
+              "kind": 1,
+              "startTimeUnixNano": "1797314824973669120",
+              "endTimeUnixNano": "1797314834317669120",
+              "attributes": [
+                {
+                  "key": "voiceops.turn_id",
+                  "value": {
+                    "intValue": "0"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "400b3df9236f0c5e",
+              "parentSpanId": "4089ab0423e7f946",
+              "name": "voiceops.turn",
+              "kind": 1,
+              "startTimeUnixNano": "1797314838155669120",
+              "endTimeUnixNano": "1797314846947669120",
+              "attributes": [
+                {
+                  "key": "voiceops.turn_id",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "voiceops.user_transcript",
+                  "value": {
+                    "stringValue": "\u092e\u0947\u0930\u093e \u092b\u094d\u0930\u093f\u091c \u0924\u0928\u094d\u0926\u093e \u0928\u0939\u0940\u0902 \u0915\u0930 \u0930\u0939\u093e \u0939\u0948"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "95c28f25daa68090",
+              "parentSpanId": "400b3df9236f0c5e",
+              "name": "voiceops.stage.silence_threshold_configured",
+              "kind": 1,
+              "startTimeUnixNano": "1797314838155669120",
+              "endTimeUnixNano": "1797314838505669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Silence threshold (configured)"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "350"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "546cc04c79c8242f",
+              "parentSpanId": "400b3df9236f0c5e",
+              "name": "voiceops.stage.final_speech_segment_to_whisper_result",
+              "kind": 1,
+              "startTimeUnixNano": "1797314838155669120",
+              "endTimeUnixNano": "1797314838722669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Final speech segment to Whisper result"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "567"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "47c6b35a0df85830",
+              "parentSpanId": "400b3df9236f0c5e",
+              "name": "voiceops.stage.whisper_result_to_turn_ready",
+              "kind": 1,
+              "startTimeUnixNano": "1797314838155669120",
+              "endTimeUnixNano": "1797314838493669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Whisper result to turn ready"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "338"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "6a82e01f952d6d69",
+              "parentSpanId": "400b3df9236f0c5e",
+              "name": "voiceops.stage.decision_and_tools_to_first_reply_text",
+              "kind": 1,
+              "startTimeUnixNano": "1797314838156669120",
+              "endTimeUnixNano": "1797314839485669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Decision and tools to first reply text"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "1329"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "750abde1054d7203",
+              "parentSpanId": "400b3df9236f0c5e",
+              "name": "voiceops.stage.reply_text_to_first_synthesized_audio",
+              "kind": 1,
+              "startTimeUnixNano": "1797314839484669120",
+              "endTimeUnixNano": "1797314840354669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Reply text to first synthesized audio"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "870"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "182c90faf3103bc6",
+              "parentSpanId": "4089ab0423e7f946",
+              "name": "voiceops.turn",
+              "kind": 1,
+              "startTimeUnixNano": "1797314850636669120",
+              "endTimeUnixNano": "1797314876590669120",
+              "attributes": [
+                {
+                  "key": "voiceops.turn_id",
+                  "value": {
+                    "intValue": "2"
+                  }
+                },
+                {
+                  "key": "voiceops.user_transcript",
+                  "value": {
+                    "stringValue": "\u092e\u0947\u0930\u0947 \u0905\u0935\u0928 \u0915\u093e \u0938\u0930\u0935\u093f\u0938\u094d\u091f\u0940 \u0915\u093f\u0924\u0928\u093e \u0939\u0948"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "812acb1ec87ca834",
+              "parentSpanId": "182c90faf3103bc6",
+              "name": "voiceops.stage.silence_threshold_configured",
+              "kind": 1,
+              "startTimeUnixNano": "1797314850636669120",
+              "endTimeUnixNano": "1797314850986669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Silence threshold (configured)"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "350"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "8eee90141a5fa7b2",
+              "parentSpanId": "182c90faf3103bc6",
+              "name": "voiceops.stage.final_speech_segment_to_whisper_result",
+              "kind": 1,
+              "startTimeUnixNano": "1797314850636669120",
+              "endTimeUnixNano": "1797314851300669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Final speech segment to Whisper result"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "664"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "df2e2903a76861a6",
+              "parentSpanId": "182c90faf3103bc6",
+              "name": "voiceops.stage.whisper_result_to_turn_ready",
+              "kind": 1,
+              "startTimeUnixNano": "1797314850636669120",
+              "endTimeUnixNano": "1797314850886669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Whisper result to turn ready"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "250"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "837afe9ef1a87df8",
+              "parentSpanId": "182c90faf3103bc6",
+              "name": "voiceops.tool.lookup_service",
+              "kind": 1,
+              "startTimeUnixNano": "1797314851691669120",
+              "endTimeUnixNano": "1797314851724669120",
+              "attributes": [
+                {
+                  "key": "voiceops.tool.name",
+                  "value": {
+                    "stringValue": "lookup_service"
+                  }
+                },
+                {
+                  "key": "voiceops.tool.outcome",
+                  "value": {
+                    "stringValue": "success"
+                  }
+                },
+                {
+                  "key": "voiceops.tool.message",
+                  "value": {
+                    "stringValue": "The demo oven diagnostic visit costs 499 rupees and lasts 60 minutes. Demo diagnostic visit only. The visit fee excludes parts and repairs. No payment is collected. A real technician will not be dispatched. You may cancel or reschedule a future demo visit after reviewing and confirming the change."
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "e0735cc6378e4978",
+              "parentSpanId": "182c90faf3103bc6",
+              "name": "voiceops.stage.decision_and_tools_to_first_reply_text",
+              "kind": 1,
+              "startTimeUnixNano": "1797314850636669120",
+              "endTimeUnixNano": "1797314851725669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Decision and tools to first reply text"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "1089"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "0cfd494ca355ba53",
+              "parentSpanId": "182c90faf3103bc6",
+              "name": "voiceops.stage.reply_text_to_first_synthesized_audio",
+              "kind": 1,
+              "startTimeUnixNano": "1797314851725669120",
+              "endTimeUnixNano": "1797314853427669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Reply text to first synthesized audio"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "1702"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "c1851908c1d2e22c",
+              "parentSpanId": "4089ab0423e7f946",
+              "name": "voiceops.turn",
+              "kind": 1,
+              "startTimeUnixNano": "1797314880812669120",
+              "endTimeUnixNano": "1797314898784669120",
+              "attributes": [
+                {
+                  "key": "voiceops.turn_id",
+                  "value": {
+                    "intValue": "3"
+                  }
+                },
+                {
+                  "key": "voiceops.user_transcript",
+                  "value": {
+                    "stringValue": "\u0915\u094d\u092f\u093e \u0915\u0932 \u092e\u0941\u0930\u0928\u093f\u0902\u0917 \u092e\u0947\u0902 \u0915\u094b\u0908 \u0938\u094d\u0932\u093e\u0924 \u0905\u0935\u0947\u0932\u093f\u092c\u0932 \u0939\u0948?"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "2923370785bd0580",
+              "parentSpanId": "c1851908c1d2e22c",
+              "name": "voiceops.stage.silence_threshold_configured",
+              "kind": 1,
+              "startTimeUnixNano": "1797314880812669120",
+              "endTimeUnixNano": "1797314881162669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Silence threshold (configured)"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "350"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "408c99340f8ddac1",
+              "parentSpanId": "c1851908c1d2e22c",
+              "name": "voiceops.stage.final_speech_segment_to_whisper_result",
+              "kind": 1,
+              "startTimeUnixNano": "1797314880812669120",
+              "endTimeUnixNano": "1797314881526669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Final speech segment to Whisper result"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "714"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "0afd4dd59e6f1642",
+              "parentSpanId": "c1851908c1d2e22c",
+              "name": "voiceops.stage.whisper_result_to_turn_ready",
+              "kind": 1,
+              "startTimeUnixNano": "1797314880812669120",
+              "endTimeUnixNano": "1797314880999669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Whisper result to turn ready"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "187"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "7ff9190089fd9ef7",
+              "parentSpanId": "c1851908c1d2e22c",
+              "name": "voiceops.tool.check_availability",
+              "kind": 1,
+              "startTimeUnixNano": "1797314881869669120",
+              "endTimeUnixNano": "1797314881946669120",
+              "attributes": [
+                {
+                  "key": "voiceops.tool.name",
+                  "value": {
+                    "stringValue": "check_availability"
+                  }
+                },
+                {
+                  "key": "voiceops.tool.outcome",
+                  "value": {
+                    "stringValue": "success"
+                  }
+                },
+                {
+                  "key": "voiceops.tool.message",
+                  "value": {
+                    "stringValue": "I found an oven visit. Tuesday, 15 December at 02:00 PM India time, for 499 rupees. Choose a slot on screen or say prepare the first slot."
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "afd6d3d5ac07547e",
+              "parentSpanId": "c1851908c1d2e22c",
+              "name": "voiceops.stage.decision_and_tools_to_first_reply_text",
+              "kind": 1,
+              "startTimeUnixNano": "1797314880812669120",
+              "endTimeUnixNano": "1797314881946669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Decision and tools to first reply text"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "1134"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            },
+            {
+              "traceId": "7d7a3ae1dadb184ad1b9a6583eebbee5",
+              "spanId": "4290280c7e084c92",
+              "parentSpanId": "c1851908c1d2e22c",
+              "name": "voiceops.stage.reply_text_to_first_synthesized_audio",
+              "kind": 1,
+              "startTimeUnixNano": "1797314881947669120",
+              "endTimeUnixNano": "1797314884496669120",
+              "attributes": [
+                {
+                  "key": "voiceops.stage.name",
+                  "value": {
+                    "stringValue": "Reply text to first synthesized audio"
+                  }
+                },
+                {
+                  "key": "voiceops.stage.value_ms",
+                  "value": {
+                    "intValue": "2549"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

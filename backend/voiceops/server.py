@@ -2,6 +2,7 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 import logging
+import os
 import sys
 import uuid
 from typing import Literal
@@ -23,6 +24,7 @@ from voiceops.recovery import RecoveryWorker
 from voiceops.timeline import TimelineStore, TimelineRecorder
 from voiceops.handoffs import HandoffStore
 from voiceops.cases import CaseStore
+from voiceops.telemetry import build_otlp_trace, export_session_trace
 from voiceops.label_photo import label_candidate, read_label
 from subprocess import TimeoutExpired
 
@@ -97,6 +99,10 @@ class SessionManager:
                 try:
                     self.workflow.dialogue.emit("session_ended")
                     await self.recorder.close()
+                    if os.environ.get("VOICEOPS_TRACE_DIR", "").strip():
+                        with suppress(BookingError, OSError):
+                            saved = await database_call(timeline.read, session_id)
+                            export_session_trace(saved)
                 finally:
                     self.recorder = None
             self.session_id = self.connection = self.task = None
@@ -296,6 +302,14 @@ async def replay(session_id: str):
     if saved is None:
         raise HTTPException(404, "No saved conversation with this ID.")
     return saved
+
+
+@app.get("/api/history/{session_id}/trace")
+async def replay_trace(session_id: str):
+    saved = await database_call(timeline.read, session_id)
+    if saved is None:
+        raise HTTPException(404, "No saved conversation with this ID.")
+    return build_otlp_trace(saved)
 
 
 @app.get("/api/bookings")

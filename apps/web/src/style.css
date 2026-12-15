@@ -1,6 +1,18 @@
 .turn-timings { padding:14px 18px; background:#eee7da; color:#17233a; border-radius:12px; margin-block:12px; }
 .turn-timings dl { display:grid; gap:6px; }.turn-timings dl div { display:flex; justify-content:space-between; gap:12px; }
 .turn-timings dd { white-space:nowrap; font-variant-numeric:tabular-nums; }.turn-timings p,.turn-timings dt { font-size:13px; }
+.waterfall-summary { margin:8px 0 6px; font-variant-numeric:tabular-nums; }
+.waterfall { display:grid; gap:6px; margin:8px 0 12px; padding-block:6px; border-block:1px solid #d9d0c0; }
+.waterfall-row { display:grid; grid-template-columns:minmax(130px, 1.4fr) minmax(90px, 2fr) auto; align-items:center; gap:8px; font-size:12px; }
+.waterfall-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.waterfall-track { position:relative; height:10px; border-radius:999px; background:#dfd6c7; overflow:hidden; }
+.waterfall-bar { position:absolute; top:0; bottom:0; border-radius:999px; background:#455d87; }
+.waterfall-bar.silence { background:#8e8679; }
+.waterfall-bar.stt { background:#2a6f97; }
+.waterfall-bar.llm { background:#d66853; }
+.waterfall-bar.tts { background:#356349; }
+.waterfall-bar.ack { background:#7a628d; }
+.waterfall-ms { font-variant-numeric:tabular-nums; white-space:nowrap; color:#313d55; }
 :root {
   font-family: "Geist Variable", "Segoe UI", sans-serif;
   color: #14213d;

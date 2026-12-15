@@ -1,0 +1,286 @@
+{
+  "id": "2fc584e00e2d4333a5571b9e49073999",
+  "label": "Bilingual Hindi/Hinglish diagnostic & slot lookup (HI)",
+  "started_at": "2026-12-15T11:37:04.973669+05:30",
+  "ended_at": "2026-12-15T11:38:18.912017+05:30",
+  "events": [
+    {
+      "sequence": 1,
+      "turn_id": 0,
+      "elapsed_ms": 0,
+      "event": "session_started",
+      "detail": {
+        "language": "hinglish"
+      }
+    },
+    {
+      "sequence": 28,
+      "turn_id": 0,
+      "elapsed_ms": 9344,
+      "event": "response_finished",
+      "detail": {
+        "text": "Hi, I'm VoiceOps! \u0906\u092a English, Hindi, \u092f\u093e Hinglish \u092e\u0947\u0902 \u092c\u093e\u0924 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964 \u092c\u0924\u093e\u0907\u090f, \u0906\u092a\u0915\u0947 appliance \u092e\u0947\u0902 \u0915\u094d\u092f\u093e issue \u0906 \u0930\u0939\u093e \u0939\u0948?",
+        "response_id": 1
+      }
+    },
+    {
+      "sequence": 32,
+      "turn_id": 1,
+      "elapsed_ms": 13182,
+      "event": "transcript",
+      "detail": {
+        "role": "user",
+        "text": "\u092e\u0947\u0930\u093e \u092b\u094d\u0930\u093f\u091c \u0924\u0928\u094d\u0926\u093e \u0928\u0939\u0940\u0902 \u0915\u0930 \u0930\u0939\u093e \u0939\u0948"
+      }
+    },
+    {
+      "sequence": 33,
+      "turn_id": 1,
+      "elapsed_ms": 13183,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Silence threshold (configured)",
+        "value_ms": 350
+      }
+    },
+    {
+      "sequence": 34,
+      "turn_id": 1,
+      "elapsed_ms": 13183,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Final speech segment to Whisper result",
+        "value_ms": 567
+      }
+    },
+    {
+      "sequence": 35,
+      "turn_id": 1,
+      "elapsed_ms": 13183,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Whisper result to turn ready",
+        "value_ms": 338
+      }
+    },
+    {
+      "sequence": 39,
+      "turn_id": 1,
+      "elapsed_ms": 14512,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Decision and tools to first reply text",
+        "value_ms": 1329
+      }
+    },
+    {
+      "sequence": 41,
+      "turn_id": 1,
+      "elapsed_ms": 15381,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Reply text to first synthesized audio",
+        "value_ms": 870
+      }
+    },
+    {
+      "sequence": 60,
+      "turn_id": 1,
+      "elapsed_ms": 21974,
+      "event": "response_finished",
+      "detail": {
+        "text": "\u0906\u092a\u0915\u0947 refrigerator \u092e\u0947\u0902 \u0915\u094b\u0908 issue \u0939\u094b \u0938\u0915\u0924\u093e \u0939\u0948\u0964 \u0915\u094d\u092f\u093e \u0906\u092a \u0905\u092a\u0928\u0947 refrigerator \u0915\u0947 model \u0915\u094b \u092c\u0924\u093e\u090f\u0902?",
+        "response_id": 2
+      }
+    },
+    {
+      "sequence": 64,
+      "turn_id": 2,
+      "elapsed_ms": 25663,
+      "event": "transcript",
+      "detail": {
+        "role": "user",
+        "text": "\u092e\u0947\u0930\u0947 \u0905\u0935\u0928 \u0915\u093e \u0938\u0930\u0935\u093f\u0938\u094d\u091f\u0940 \u0915\u093f\u0924\u0928\u093e \u0939\u0948"
+      }
+    },
+    {
+      "sequence": 65,
+      "turn_id": 2,
+      "elapsed_ms": 25663,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Silence threshold (configured)",
+        "value_ms": 350
+      }
+    },
+    {
+      "sequence": 66,
+      "turn_id": 2,
+      "elapsed_ms": 25663,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Final speech segment to Whisper result",
+        "value_ms": 664
+      }
+    },
+    {
+      "sequence": 67,
+      "turn_id": 2,
+      "elapsed_ms": 25663,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Whisper result to turn ready",
+        "value_ms": 250
+      }
+    },
+    {
+      "sequence": 71,
+      "turn_id": 2,
+      "elapsed_ms": 26718,
+      "event": "tool_started",
+      "detail": {
+        "name": "lookup_service",
+        "source": "voice"
+      }
+    },
+    {
+      "sequence": 74,
+      "turn_id": 2,
+      "elapsed_ms": 26751,
+      "event": "tool_finished",
+      "detail": {
+        "name": "lookup_service",
+        "message": "The demo oven diagnostic visit costs 499 rupees and lasts 60 minutes. Demo diagnostic visit only. The visit fee excludes parts and repairs. No payment is collected. A real technician will not be dispatched. You may cancel or reschedule a future demo visit after reviewing and confirming the change.",
+        "outcome": "success"
+      }
+    },
+    {
+      "sequence": 75,
+      "turn_id": 2,
+      "elapsed_ms": 26752,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Decision and tools to first reply text",
+        "value_ms": 1089
+      }
+    },
+    {
+      "sequence": 77,
+      "turn_id": 2,
+      "elapsed_ms": 28454,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Reply text to first synthesized audio",
+        "value_ms": 1702
+      }
+    },
+    {
+      "sequence": 139,
+      "turn_id": 2,
+      "elapsed_ms": 51617,
+      "event": "response_finished",
+      "detail": {
+        "text": "oven \u0915\u0940 demo checkup visit \u0915\u0940 fee 499 \u0930\u0941\u092a\u092f\u0947 \u0939\u0948 \u0914\u0930 \u092f\u0939 60 minutes \u0915\u0940 \u0939\u094b\u0924\u0940 \u0939\u0948\u0964 \u092f\u0939 \u0938\u093f\u0930\u094d\u092b demo checkup \u0939\u0948, \u0907\u0938\u092e\u0947\u0902 parts \u0914\u0930 repair \u0936\u093e\u092e\u093f\u0932 \u0928\u0939\u0940\u0902 \u0939\u0948\u0902\u0964 \u0915\u094b\u0908 payment \u0928\u0939\u0940\u0902 \u0932\u0940 \u091c\u093e\u0924\u0940, \u0914\u0930 \u092f\u0939 demo mode \u0939\u0948 \u0924\u094b real technician \u0928\u0939\u0940\u0902 \u0906\u090f\u0917\u093e\u0964 \u0906\u092a \u0905\u092a\u0928\u0940 upcoming demo visit \u0915\u094b review \u0915\u0930\u0915\u0947 cancel \u092f\u093e reschedule \u092d\u0940 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964",
+        "response_id": 3
+      }
+    },
+    {
+      "sequence": 143,
+      "turn_id": 3,
+      "elapsed_ms": 55839,
+      "event": "transcript",
+      "detail": {
+        "role": "user",
+        "text": "\u0915\u094d\u092f\u093e \u0915\u0932 \u092e\u0941\u0930\u0928\u093f\u0902\u0917 \u092e\u0947\u0902 \u0915\u094b\u0908 \u0938\u094d\u0932\u093e\u0924 \u0905\u0935\u0947\u0932\u093f\u092c\u0932 \u0939\u0948?"
+      }
+    },
+    {
+      "sequence": 144,
+      "turn_id": 3,
+      "elapsed_ms": 55839,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Silence threshold (configured)",
+        "value_ms": 350
+      }
+    },
+    {
+      "sequence": 145,
+      "turn_id": 3,
+      "elapsed_ms": 55839,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Final speech segment to Whisper result",
+        "value_ms": 714
+      }
+    },
+    {
+      "sequence": 146,
+      "turn_id": 3,
+      "elapsed_ms": 55839,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Whisper result to turn ready",
+        "value_ms": 187
+      }
+    },
+    {
+      "sequence": 150,
+      "turn_id": 3,
+      "elapsed_ms": 56896,
+      "event": "tool_started",
+      "detail": {
+        "name": "check_availability",
+        "source": "voice"
+      }
+    },
+    {
+      "sequence": 153,
+      "turn_id": 3,
+      "elapsed_ms": 56973,
+      "event": "tool_finished",
+      "detail": {
+        "name": "check_availability",
+        "message": "I found an oven visit. Tuesday, 15 December at 02:00 PM India time, for 499 rupees. Choose a slot on screen or say prepare the first slot.",
+        "outcome": "success"
+      }
+    },
+    {
+      "sequence": 154,
+      "turn_id": 3,
+      "elapsed_ms": 56973,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Decision and tools to first reply text",
+        "value_ms": 1134
+      }
+    },
+    {
+      "sequence": 156,
+      "turn_id": 3,
+      "elapsed_ms": 59523,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Reply text to first synthesized audio",
+        "value_ms": 2549
+      }
+    },
+    {
+      "sequence": 190,
+      "turn_id": 3,
+      "elapsed_ms": 73779,
+      "event": "response_finished",
+      "detail": {
+        "text": "oven \u0915\u093e visit slot Tuesday, 15 December at 02:00 PM India time \u0915\u094b available \u0939\u0948, \u0914\u0930 fee 499 \u0930\u0941\u092a\u092f\u0947 \u0939\u0948\u0964 \u0938\u094d\u0915\u094d\u0930\u0940\u0928 \u092a\u0930 \u0915\u094b\u0908 slot \u091a\u0941\u0928 \u0932\u0940\u091c\u093f\u090f, \u092f\u093e \u092c\u094b\u0932\u093f\u090f '\u092a\u0939\u0932\u093e \u0938\u094d\u0932\u0949\u091f \u091a\u0941\u0928\u0947\u0902'\u0964",
+        "response_id": 4
+      }
+    },
+    {
+      "sequence": 192,
+      "turn_id": 3,
+      "elapsed_ms": 73811,
+      "event": "session_ended",
+      "detail": {}
+    }
+  ]
+}

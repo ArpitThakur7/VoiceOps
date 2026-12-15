@@ -1,0 +1,338 @@
+{
+  "id": "cf3432006633454589481faca5c07f72",
+  "label": "Booking flow \u00b7 Oven diagnostic confirmation (EN)",
+  "started_at": "2026-12-15T11:56:14.393593+05:30",
+  "ended_at": "2026-12-15T11:57:10.518472+05:30",
+  "events": [
+    {
+      "sequence": 1,
+      "turn_id": 0,
+      "elapsed_ms": 0,
+      "event": "session_started",
+      "detail": {
+        "language": "en"
+      }
+    },
+    {
+      "sequence": 15,
+      "turn_id": 0,
+      "elapsed_ms": 3816,
+      "event": "response_finished",
+      "detail": {
+        "text": "Hi, I'm VoiceOps. Tell me about your appliance problem.",
+        "response_id": 1
+      }
+    },
+    {
+      "sequence": 19,
+      "turn_id": 1,
+      "elapsed_ms": 7643,
+      "event": "transcript",
+      "detail": {
+        "role": "user",
+        "text": "Show me available oven visits for the central area."
+      }
+    },
+    {
+      "sequence": 20,
+      "turn_id": 1,
+      "elapsed_ms": 7643,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Silence threshold (configured)",
+        "value_ms": 200
+      }
+    },
+    {
+      "sequence": 21,
+      "turn_id": 1,
+      "elapsed_ms": 7643,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Final speech segment to Whisper result",
+        "value_ms": 451
+      }
+    },
+    {
+      "sequence": 22,
+      "turn_id": 1,
+      "elapsed_ms": 7643,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Whisper result to turn ready",
+        "value_ms": 208
+      }
+    },
+    {
+      "sequence": 25,
+      "turn_id": 1,
+      "elapsed_ms": 8344,
+      "event": "tool_started",
+      "detail": {
+        "name": "check_availability",
+        "source": "voice"
+      }
+    },
+    {
+      "sequence": 28,
+      "turn_id": 1,
+      "elapsed_ms": 8422,
+      "event": "tool_finished",
+      "detail": {
+        "name": "check_availability",
+        "message": "I found an oven visit. Tuesday, 15 December at 02:00 PM India time, for 499 rupees. Choose a slot on screen or say prepare the first slot.",
+        "outcome": "success"
+      }
+    },
+    {
+      "sequence": 29,
+      "turn_id": 1,
+      "elapsed_ms": 8422,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Decision and tools to first reply text",
+        "value_ms": 779
+      }
+    },
+    {
+      "sequence": 31,
+      "turn_id": 1,
+      "elapsed_ms": 8834,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Reply text to first synthesized audio",
+        "value_ms": 412
+      }
+    },
+    {
+      "sequence": 61,
+      "turn_id": 1,
+      "elapsed_ms": 20828,
+      "event": "response_finished",
+      "detail": {
+        "text": "I found an oven visit. Tuesday, 15 December at 02:00 PM India time, for 499 rupees. Choose a slot on screen or say prepare the first slot.",
+        "response_id": 2
+      }
+    },
+    {
+      "sequence": 65,
+      "turn_id": 2,
+      "elapsed_ms": 23756,
+      "event": "transcript",
+      "detail": {
+        "role": "user",
+        "text": "Please prepare the first one for review."
+      }
+    },
+    {
+      "sequence": 66,
+      "turn_id": 2,
+      "elapsed_ms": 23756,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Silence threshold (configured)",
+        "value_ms": 200
+      }
+    },
+    {
+      "sequence": 67,
+      "turn_id": 2,
+      "elapsed_ms": 23756,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Final speech segment to Whisper result",
+        "value_ms": 140
+      }
+    },
+    {
+      "sequence": 68,
+      "turn_id": 2,
+      "elapsed_ms": 23756,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Whisper result to turn ready",
+        "value_ms": 511
+      }
+    },
+    {
+      "sequence": 71,
+      "turn_id": 2,
+      "elapsed_ms": 24426,
+      "event": "tool_started",
+      "detail": {
+        "name": "prepare_booking",
+        "source": "voice"
+      }
+    },
+    {
+      "sequence": 73,
+      "turn_id": 2,
+      "elapsed_ms": 24467,
+      "event": "tool_finished",
+      "detail": {
+        "name": "prepare_booking",
+        "message": "Review the demo oven visit on Tuesday, 15 December at 02:00 PM India time, in central, for 499 rupees. Say confirm booking or press Confirm demo booking to save it.",
+        "outcome": "success"
+      }
+    },
+    {
+      "sequence": 74,
+      "turn_id": 2,
+      "elapsed_ms": 24468,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Decision and tools to first reply text",
+        "value_ms": 711
+      }
+    },
+    {
+      "sequence": 76,
+      "turn_id": 2,
+      "elapsed_ms": 26988,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Reply text to first synthesized audio",
+        "value_ms": 2520
+      }
+    },
+    {
+      "sequence": 109,
+      "turn_id": 2,
+      "elapsed_ms": 40912,
+      "event": "response_finished",
+      "detail": {
+        "text": "Review the demo oven visit on Tuesday, 15 December at 02:00 PM India time, in central, for 499 rupees. Say confirm booking or press Confirm demo booking to save it.",
+        "response_id": 3
+      }
+    },
+    {
+      "sequence": 113,
+      "turn_id": 3,
+      "elapsed_ms": 43000,
+      "event": "transcript",
+      "detail": {
+        "role": "user",
+        "text": "Confirm booking."
+      }
+    },
+    {
+      "sequence": 114,
+      "turn_id": 3,
+      "elapsed_ms": 43000,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Silence threshold (configured)",
+        "value_ms": 200
+      }
+    },
+    {
+      "sequence": 115,
+      "turn_id": 3,
+      "elapsed_ms": 43000,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Final speech segment to Whisper result",
+        "value_ms": 462
+      }
+    },
+    {
+      "sequence": 116,
+      "turn_id": 3,
+      "elapsed_ms": 43000,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Whisper result to turn ready",
+        "value_ms": 192
+      }
+    },
+    {
+      "sequence": 119,
+      "turn_id": 3,
+      "elapsed_ms": 43001,
+      "event": "tool_started",
+      "detail": {
+        "name": "confirm_booking",
+        "source": "voice",
+        "proposal_id": "5bb20736-27b7-4a40-9093-900c780aa034"
+      }
+    },
+    {
+      "sequence": 121,
+      "turn_id": 3,
+      "elapsed_ms": 43081,
+      "event": "operation_status",
+      "detail": {
+        "action": "book",
+        "status": "succeeded",
+        "receipt": {
+          "area": "central",
+          "action": "book",
+          "policy": "Demo diagnostic visit only. The visit fee excludes parts and repairs. No payment is collected. A real technician will not be dispatched. You may cancel or reschedule a future demo visit after reviewing and confirming the change.",
+          "status": "active",
+          "service": "Oven diagnosis",
+          "slot_id": "a7b00652-1173-4dbf-bf5d-6f97d893c135",
+          "currency": "INR",
+          "appliance": "oven",
+          "fee_paise": 49900,
+          "starts_at": "2026-12-15T14:00:00+05:30",
+          "booking_id": "31f5f9de-2c8b-4567-8760-ea439a9a4720",
+          "service_id": "oven",
+          "updated_at": "2026-12-15T11:56:57.462328+05:30",
+          "proposal_id": "5bb20736-27b7-4a40-9093-900c780aa034",
+          "confirmed_at": "2026-12-15T11:56:57.462328+05:30",
+          "booking_revision": 1,
+          "duration_minutes": 60,
+          "previous_starts_at": null
+        },
+        "operation_id": "5bb20736-27b7-4a40-9093-900c780aa034"
+      }
+    },
+    {
+      "sequence": 123,
+      "turn_id": 3,
+      "elapsed_ms": 43156,
+      "event": "tool_finished",
+      "detail": {
+        "name": "confirm_booking",
+        "outcome": "success"
+      }
+    },
+    {
+      "sequence": 124,
+      "turn_id": 3,
+      "elapsed_ms": 43156,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Decision and tools to first reply text",
+        "value_ms": 157
+      }
+    },
+    {
+      "sequence": 126,
+      "turn_id": 3,
+      "elapsed_ms": 44934,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Reply text to first synthesized audio",
+        "value_ms": 1778
+      }
+    },
+    {
+      "sequence": 155,
+      "turn_id": 3,
+      "elapsed_ms": 56055,
+      "event": "response_finished",
+      "detail": {
+        "text": "Your demo oven visit is confirmed for Tuesday, 15 December at 02:00 PM India time. The saved booking reference is on screen. No payment was taken.",
+        "response_id": 4
+      }
+    },
+    {
+      "sequence": 157,
+      "turn_id": 3,
+      "elapsed_ms": 56093,
+      "event": "session_ended",
+      "detail": {}
+    }
+  ]
+}

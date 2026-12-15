@@ -1,0 +1,284 @@
+{
+  "id": "6aaef02a383e4c9c817503620784519a",
+  "label": "Manual citation & operator handoff \u00b7 Aster D100 (EN)",
+  "started_at": "2026-12-15T11:51:50.312457+05:30",
+  "ended_at": "2026-12-15T11:52:21.212765+05:30",
+  "events": [
+    {
+      "sequence": 1,
+      "turn_id": 0,
+      "elapsed_ms": 0,
+      "event": "session_started",
+      "detail": {
+        "language": "en"
+      }
+    },
+    {
+      "sequence": 15,
+      "turn_id": 0,
+      "elapsed_ms": 3811,
+      "event": "response_finished",
+      "detail": {
+        "text": "Hi, I'm VoiceOps. Tell me about your appliance problem.",
+        "response_id": 1
+      }
+    },
+    {
+      "sequence": 19,
+      "turn_id": 1,
+      "elapsed_ms": 9617,
+      "event": "transcript",
+      "detail": {
+        "role": "user",
+        "text": "My dishwasher model is Aster D100.   The display shows E24."
+      }
+    },
+    {
+      "sequence": 20,
+      "turn_id": 1,
+      "elapsed_ms": 9617,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Silence threshold (configured)",
+        "value_ms": 200
+      }
+    },
+    {
+      "sequence": 21,
+      "turn_id": 1,
+      "elapsed_ms": 9617,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Final speech segment to Whisper result",
+        "value_ms": 134
+      }
+    },
+    {
+      "sequence": 22,
+      "turn_id": 1,
+      "elapsed_ms": 9617,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Whisper result to turn ready",
+        "value_ms": 518
+      }
+    },
+    {
+      "sequence": 25,
+      "turn_id": 1,
+      "elapsed_ms": 9671,
+      "event": "tool_started",
+      "detail": {
+        "name": "search_manual",
+        "source": "voice",
+        "response_id": 2
+      }
+    },
+    {
+      "sequence": 26,
+      "turn_id": 1,
+      "elapsed_ms": 9734,
+      "event": "tool_finished",
+      "detail": {
+        "name": "search_manual",
+        "outcome": "found",
+        "response_id": 2
+      }
+    },
+    {
+      "sequence": 28,
+      "turn_id": 1,
+      "elapsed_ms": 9869,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Decision and tools to first reply text",
+        "value_ms": 252
+      }
+    },
+    {
+      "sequence": 30,
+      "turn_id": 1,
+      "elapsed_ms": 10430,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Reply text to first synthesized audio",
+        "value_ms": 561
+      }
+    },
+    {
+      "sequence": 56,
+      "turn_id": 1,
+      "elapsed_ms": 18952,
+      "event": "response_finished",
+      "detail": {
+        "text": "For Aster D100, page 2. E24 means delay start is enabled. Read the delay time beside the clock icon. Did that help?",
+        "sources": [
+          {
+            "page": 2,
+            "title": "Aster D100 manual",
+            "section": "Delay start",
+            "step_id": "f60d889a836d535692d292cea47c3e0c.1",
+            "checksum": "d79d5a96ed725fdc005b5c21a7406fa9326f36434c9ee8cb870b50156e4f2cff",
+            "model_id": "Aster D100",
+            "revision": "1.1",
+            "step_text": "E24 means delay start is enabled. Read the delay time beside the clock icon.",
+            "passage_id": "f60d889a836d535692d292cea47c3e0c"
+          }
+        ],
+        "response_id": 2
+      }
+    },
+    {
+      "sequence": 60,
+      "turn_id": 2,
+      "elapsed_ms": 21639,
+      "event": "transcript",
+      "detail": {
+        "role": "user",
+        "text": "I tried it, but it did not work."
+      }
+    },
+    {
+      "sequence": 61,
+      "turn_id": 2,
+      "elapsed_ms": 21639,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Silence threshold (configured)",
+        "value_ms": 200
+      }
+    },
+    {
+      "sequence": 62,
+      "turn_id": 2,
+      "elapsed_ms": 21639,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Final speech segment to Whisper result",
+        "value_ms": 192
+      }
+    },
+    {
+      "sequence": 63,
+      "turn_id": 2,
+      "elapsed_ms": 21639,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Whisper result to turn ready",
+        "value_ms": 469
+      }
+    },
+    {
+      "sequence": 67,
+      "turn_id": 2,
+      "elapsed_ms": 21692,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Decision and tools to first reply text",
+        "value_ms": 54
+      }
+    },
+    {
+      "sequence": 69,
+      "turn_id": 2,
+      "elapsed_ms": 22253,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Reply text to first synthesized audio",
+        "value_ms": 560
+      }
+    },
+    {
+      "sequence": 89,
+      "turn_id": 2,
+      "elapsed_ms": 28139,
+      "event": "response_finished",
+      "detail": {
+        "text": "For Aster D100, page 2. Press Delay until the display shows zero hours. Did that help?",
+        "sources": [
+          {
+            "page": 2,
+            "title": "Aster D100 manual",
+            "section": "Delay start",
+            "step_id": "f60d889a836d535692d292cea47c3e0c.2",
+            "checksum": "d79d5a96ed725fdc005b5c21a7406fa9326f36434c9ee8cb870b50156e4f2cff",
+            "model_id": "Aster D100",
+            "revision": "1.1",
+            "step_text": "Press Delay until the display shows zero hours.",
+            "passage_id": "f60d889a836d535692d292cea47c3e0c"
+          }
+        ],
+        "response_id": 3
+      }
+    },
+    {
+      "sequence": 93,
+      "turn_id": 3,
+      "elapsed_ms": 30591,
+      "event": "transcript",
+      "detail": {
+        "role": "user",
+        "text": "I want to speak to a person."
+      }
+    },
+    {
+      "sequence": 94,
+      "turn_id": 3,
+      "elapsed_ms": 30591,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Silence threshold (configured)",
+        "value_ms": 200
+      }
+    },
+    {
+      "sequence": 95,
+      "turn_id": 3,
+      "elapsed_ms": 30591,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Final speech segment to Whisper result",
+        "value_ms": 493
+      }
+    },
+    {
+      "sequence": 96,
+      "turn_id": 3,
+      "elapsed_ms": 30591,
+      "event": "latency_stage",
+      "detail": {
+        "name": "Whisper result to turn ready",
+        "value_ms": 163
+      }
+    },
+    {
+      "sequence": 100,
+      "turn_id": 3,
+      "elapsed_ms": 30592,
+      "event": "response_interrupted",
+      "detail": {
+        "reason": "operator_handoff",
+        "response_id": 4,
+        "generated_text": ""
+      }
+    },
+    {
+      "sequence": 103,
+      "turn_id": 3,
+      "elapsed_ms": 30742,
+      "event": "handoff_requested",
+      "detail": {
+        "source": "voice",
+        "message": "Continue in the operator conversation.",
+        "session_id": "6aaef02a383e4c9c817503620784519a"
+      }
+    },
+    {
+      "sequence": 105,
+      "turn_id": 3,
+      "elapsed_ms": 30772,
+      "event": "session_ended",
+      "detail": {}
+    }
+  ]
+}

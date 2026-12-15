@@ -1,0 +1,22 @@
+{
+  "sessions": [
+    {
+      "id": "cf3432006633454589481faca5c07f72",
+      "label": "Booking flow \u00b7 Oven diagnostic confirmation (EN)",
+      "started_at": "2026-12-15T11:56:14.393593+05:30",
+      "ended_at": "2026-12-15T11:57:10.518472+05:30"
+    },
+    {
+      "id": "6aaef02a383e4c9c817503620784519a",
+      "label": "Manual citation & operator handoff \u00b7 Aster D100 (EN)",
+      "started_at": "2026-12-15T11:51:50.312457+05:30",
+      "ended_at": "2026-12-15T11:52:21.212765+05:30"
+    },
+    {
+      "id": "2fc584e00e2d4333a5571b9e49073999",
+      "label": "Bilingual Hindi/Hinglish diagnostic & slot lookup (HI)",
+      "started_at": "2026-12-15T11:37:04.973669+05:30",
+      "ended_at": "2026-12-15T11:38:18.912017+05:30"
+    }
+  ]
+}
