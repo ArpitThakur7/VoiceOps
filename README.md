@@ -2,23 +2,23 @@
 
 # VoiceOps
 
-**A local-first voice AI agent that remembers the last service call.**  
-Troubleshoot appliances from verified PDF & OKF manuals, resume open cases across calls, speak in English, Hindi, or Hinglish, and confirm recoverable technician visits by voice.
+**A local-first bilingual voice AI agent built for real-time interruption, deterministic state, and verifiable telemetry.**  
+Troubleshoot appliances from SHA-256-verified PDF & OKF manuals, resume open cases across calls in English, Hindi, or Hinglish, and confirm crash-safe technician visits by voice—on a single 6 GB VRAM laptop.
 
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19_%2B_TypeScript-61DAFB?style=flat-square&logo=react&logoColor=111827)
 ![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-![OKF Grounded](https://img.shields.io/badge/Knowledge-OKF_%2B_PDF_SHA--256-2E8B57?style=flat-square)
-![Languages](https://img.shields.io/badge/Speech-EN_%7C_HI_%7C_Hinglish-D97706?style=flat-square)
-![Automated Tests](https://img.shields.io/badge/Tests-111_Py_%2B_9_TS-16A34A?style=flat-square)
+![OKF + Multilingual E5](https://img.shields.io/badge/RAG-OKF_%2B_Multilingual--E5_INT8-2E8B57?style=flat-square)
+![OpenTelemetry](https://img.shields.io/badge/Telemetry-OTLP%2FJSON_Traces-7C3AED?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-137_Py_%2B_12_TS-16A34A?style=flat-square)
 
 [**Watch 32s Manual Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-manual-support-v1)
 &nbsp;·&nbsp; [**Watch 90s Booking & Handoff Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1)
-&nbsp;·&nbsp; [**Try the Flow**](#one-case-two-calls)
 &nbsp;·&nbsp; [**Architecture**](#architecture)
-&nbsp;·&nbsp; [**OKF Knowledge**](#open-knowledge-format-okf)
-&nbsp;·&nbsp; [**Results**](#measured-results)
+&nbsp;·&nbsp; [**Benchmarks**](#measured-results-before-vs-after)
+&nbsp;·&nbsp; [**OKF & Hybrid RAG**](#open-knowledge-format-okf--multilingual-rag)
 &nbsp;·&nbsp; [**Run Locally**](#run-locally)
+&nbsp;·&nbsp; [**ADRs**](docs/adr)
 
 </div>
 
@@ -26,37 +26,35 @@ Troubleshoot appliances from verified PDF & OKF manuals, resume open cases acros
 
 ---
 
-## Highlights
+## Key Engineering Highlights
 
-| Capability | How VoiceOps Handles It |
+| Capability | What VoiceOps Does |
 | --- | --- |
-| **Interruptible Local Voice** | Browser WebRTC streams to Silero VAD and CPU `faster-whisper`, with GPU `Qwen3-4B` (`llama.cpp`) and CPU `Kokoro 82M`. Response IDs and `ContextVar` turn guards stop stale audio within `644–674 ms` on mid-reply corrections. |
-| **OKF + PDF Provenance** | Troubleshooting passages, clarification branches, service policies, and Hindi step renderings live in a Git-native [Open Knowledge Format (OKF) bundle](knowledge/index.md), verified byte-for-byte against physical PDF pages and SHA-256 checksums before PostgreSQL sync. |
-| **Cross-Call Memory & Label OCR** | Support cases persist across sessions (`Support cases`), distinguishing steps *offered* from *reported tried* and carrying a technician brief into booked visits. Uploaded label or fault-code photos are read in memory via Windows OCR and staged for spoken confirmation. |
-| **Crash-Safe Bookings & Handoff** | The LLM has **zero** booking write tools. Confirmations require an exact standalone phrase or matching UI action, commit via a PostgreSQL outbox (`RecoveryWorker`), and pause immediately on operator transfer (`Operator inbox`). |
-| **English, Hindi & Hinglish** | Select `English`, `हिन्दी · Hindi`, or `Hinglish` before calling. Multilingual `whisper-small`, `HindiEnglishTokenizer` on Kokoro `hf_alpha`, and raw-transcript consent checks handle code-switched intake safely. |
+| **Real-Time DSP & Echo-Aware Gate** | Pure-NumPy [`AudioDenoiserGate`](backend/voiceops/audio_dsp.py) runs inline after WebRTC ingress (`~55 µs/frame`), stripping DC / sub-75 Hz mains hum (`-92.3%` RMS), attenuating stationary fan noise, and suppressing low-level speaker bleed (`78 → 0` false Silero VAD triggers during `bot_speaking`) while passing loud human barge-in. |
+| **Smart-Turn Endpointing & Prefetch** | [`SmartTurnTimeout`](backend/voiceops/turn_policy.py) adapts pause windows (`1.15 s` EN / `1.35 s` HI on incomplete clauses vs. `0.55 s` EN / `0.70 s` HI on completed sentences) and speculatively warms model passages and service catalogs while STT finalizes. |
+| **Single-Pass Constrained JSON & Outbox** | [`BookingLLM`](backend/voiceops/booking_agent.py) uses strict JSON Schema decoding (`_BILINGUAL_RESPONSE_SCHEMA`) for Hindi/Hinglish intent/slot extraction and exposes **zero write tools**. Confirmed visits execute via an idempotent PostgreSQL transactional outbox ([`RecoveryWorker`](backend/voiceops/recovery.py)) with monotonic UI revision guards. |
+| **OKF Provenance + Multilingual-E5 RAG** | Operational manuals live in a Git-tracked [OKF Markdown bundle](knowledge/index.md) verified against physical PDF SHA-256 checksums. [`HybridManualLibrary`](backend/voiceops/manual_semantic.py) pairs PostgreSQL FTS (preserving exact single-hit English matches) with local quantized `Xenova/multilingual-e5-small` INT8 ONNX + Reciprocal Rank Fusion (`11/12` vs `8/12` lexical on Hindi/Hinglish). |
+| **OpenTelemetry Traces & Static Showcase** | [`telemetry.py`](backend/voiceops/telemetry.py) exports W3C-compatible OTLP/JSON spans via `GET /api/history/{id}/trace` and `VOICEOPS_TRACE_DIR`. [`ReplayPanel`](apps/web/src/ReplayPanel.tsx) visualizes per-turn latency waterfalls, OTel JSON downloads, and bundled read-only showcase traces (`?demo=1`) without needing a live GPU backend. |
+| **Cross-Call Cases, OCR & Handoff** | Multi-call `Support cases` track *offered* vs. *attempted* troubleshooting steps, feed a technician brief into booked visits, verify appliance label/fault photos via in-memory Windows OCR, and transfer immediately to **Operator inbox**. |
 
 ---
 
-## One case, two calls
+## One Case, Two Calls
 
 > **First call** · *"My Aster D100 dishwasher shows E24."*  
-> VoiceOps opens page 2 of the D100 manual and asks the caller to read the delay time beside the clock. The caller says **"I tried it"** and ends the call.
+> VoiceOps cites page 2 of the D100 manual and asks the caller to read the delay time beside the clock. The caller says **"I tried it"** and hangs up.
 >
 > **Next call** · *"Continue my dishwasher case. The code is still there."*  
-> VoiceOps recalls the reported attempt and offers the next step from the same page. If the first call ended before the caller reported trying it, VoiceOps asks whether they tried it; if multiple dishwasher cases are open, it asks which one to resume.
-
-Say **"Book someone"** to hear available visits, then **"Prepare the first slot."** Review the time and fee before saying **"Confirm booking."** Open **Support cases** in the studio to inspect both calls and the technician's brief.
+> VoiceOps recalls the reported attempt and moves directly to the next reviewed step on the same page.
 
 | Try Saying | What Happens |
 | --- | --- |
-| **"Actually, my model is Aster D200."** | Interrupts playback immediately. `E24` means delay start on the D100 and a rinse-aid reminder on the D200; citation cards link to each reply's exact PDF page and revision. |
-| **"Use that photo."** | Upload a JPEG or PNG of an appliance label or display and verify the local Windows OCR reading first. A code-only reading pairs with the active case's model or asks for it. |
-| **"Could you put me through to someone?"** | Pauses the voice agent, invalidates any unconfirmed proposal, and opens a ticket in **Operator inbox** so a human operator in a second tab can **Take over** and message by text. |
-| **"Let me ask my flatmate first."** | Closes the unconfirmed proposal without saving a booking. Say **"List my bookings"** to review saved visits for **rescheduling** or **cancellation** under separate confirmations. |
-| **"मेरे dishwasher की service fee कितनी है?"** | Switch **Call language** to **Hinglish** or **हिन्दी** to speak in Hindi/Hinglish. Say **"बुकिंग पक्की करें"** to confirm or **"अभी बुक मत करो"** to defer. |
+| **"Actually, my model is Aster D200."** | Interrupts TTS mid-utterance (`~514 ms` to last old audio); swaps `E24` citations from D100 (*Delay start*) to D200 (*Rinse aid reminder*) with immutable per-reply PDF links. |
+| **"Use that photo."** | Reads an uploaded JPEG/PNG label or fault display in memory via Windows OCR and pairs it with the active case after explicit voice confirmation. |
+| **"Could you put me through to someone?"** | Halts the agent, invalidates any unconfirmed proposal, and opens a ticket in **Operator inbox** for live text takeover. |
+| **"मेरे dishwasher की service fee कितनी है?"** | Switch **Call language** to **Hinglish** or **हिन्दी** to speak in Hindi/Hinglish. Whisper `small` + anti-hallucination segment filters + `Kokoro hf_alpha` handle mixed speech without phantom model guesses. |
 
-> **Demo Evidence:** The recorded 90-second handoff starts with an oven, switches mid-reply to a dishwasher, and ends with a waiting operator ticket and zero saved bookings. [Watch the video](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1) · [Inspect transcript and database audit](evaluations/portfolio-evidence.json)
+> **Recorded Demo Evidence:** Watch the [90s booking & handoff flow](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1) or inspect the [portfolio audit JSON](evaluations/portfolio-evidence.json).
 
 ---
 
@@ -65,40 +63,42 @@ Say **"Book someone"** to hear available visits, then **"Prepare the first slot.
 ```mermaid
 flowchart TD
     Mic["Browser Microphone (WebRTC 16 kHz)"] --> Transport["Pipecat SmallWebRTCTransport"]
-    Transport --> VAD["Silero VAD + FinalizedSpeechTimeout (650 ms)"]
+    Transport --> DSP["AudioDenoiserGate (HPF + Echo-Bleed Gate · ~55 µs/frame)"]
+    DSP --> VAD["Silero VAD + SmartTurnTimeout (Dynamic Pause + Prefetch)"]
     VAD --> STT["faster-whisper CPU int8 (small.en / small)"]
     STT --> State["ContextWindow + Dialogue (turn_id & response_id)"]
     State --> Router{"Consent / Case / OKF Branch / LLM"}
     Router -->|"Exact Consent or Handoff"| AppReply["Deterministic Application Gate"]
-    Router -->|"Troubleshooting"| OKFDB["ManualSupport + OKF / PostgreSQL FTS"]
-    Router -->|"Service or Slot Action"| LLM["BookingLLM (Qwen3-4B · 5 Read/Draft Tools)"]
+    Router -->|"Troubleshooting"| RAG["ManualSupport + OKF / Multilingual-E5 INT8 Hybrid RAG"]
+    Router -->|"Service or Slot Action"| LLM["BookingLLM (Qwen3-4B · Constrained JSON + 5 Read/Draft Tools)"]
     LLM <--> Outbox["BookingWorkflow + Outbox Recovery"]
-    OKFDB <--> PG[("PostgreSQL 18 (127.0.0.1:55432)")]
+    RAG <--> PG[("PostgreSQL 18 (127.0.0.1:55432)")]
     Outbox <--> PG
-    AppReply --> TTS["OwnedKokoro ONNX CPU (24 kHz)"]
-    OKFDB --> TTS
+    AppReply --> TTS["OwnedKokoro ONNX CPU (24 kHz · EN/HI)"]
+    RAG --> TTS
     LLM --> TTS
-    TTS --> Guard["OutputGuard (Response Ownership Check)"]
+    TTS --> Guard["OutputGuard + SpokenTextAligner"]
     Guard --> Output["WebRTC Audio + Monotonic Data Channel"]
+    PG --> OTel["OTLP/JSON Trace API + Replay Waterfall / Static Showcase"]
 ```
 
-### Local Runtime Stack (16 GB RAM · RTX 4050 6 GB VRAM)
+### Local Stack Budget (16 GB RAM · RTX 4050 6 GB VRAM)
 
 | Layer | Component | Execution | Notes |
 | --- | --- | --- | --- |
-| **Voice Transport** | Pipecat `1.17.0` (`SmallWebRTCTransport`) | `asyncio` on CPU | Single active call (`409` if busy), 90 s idle / 600 s max duration |
-| **VAD & Turn Policy** | Silero VAD + [FinalizedSpeechTimeout](backend/voiceops/turn_policy.py) | CPU | Waits for queued Whisper segments before closing turns |
-| **Speech Recognition** | `faster-whisper` (`small.en` & `small`) | CPU (`int8`) | Language-specific English or multilingual recognition |
-| **Reasoning & Tools** | `Qwen3-4B-Q4_K_M` via `llama.cpp` `b12921` | GPU (`-ngl 99`, Port `8081`) | 4,096 ctx, thinking disabled, Pydantic-strict read/draft tools only |
-| **Speech Synthesis** | `Kokoro-82M v1.0` ONNX + [HindiEnglishTokenizer](backend/voiceops/pronunciation.py) | CPU (`af_heart` / `hf_alpha`) | Response-owned audio frames; interrupted chunks drop before WebRTC |
-| **Storage & Recovery** | Isolated PostgreSQL 18 (`runtime/postgres/`) | Port `55432` | Manuals, OKF docs/branches, cases, outbox operations, replay, handoffs |
-| **Frontend Studio** | React 19 + TypeScript + Vite (`apps/web`) | Port `8080` | Ribbon/Orbit visualizers, Bookings, Cases, Operator inbox, OKF viewer, Replay |
+| **Voice Transport** | Pipecat `1.17.0` (`SmallWebRTCTransport`) | `asyncio` on CPU | Single active call (`HTTP 409` if busy), 90 s idle / 600 s max duration ([ADR 0002](docs/adr/0002-single-whisper-vram-budget.md)) |
+| **DSP & Endpointing** | [`AudioDenoiserGate`](backend/voiceops/audio_dsp.py) + [`SmartTurnTimeout`](backend/voiceops/turn_policy.py) | CPU | Causal 75 Hz HPF, speaker-bleed attenuation, clause-aware timeouts & cache prefetch |
+| **Speech Recognition** | `faster-whisper` (`small.en` / `small`) | CPU/CUDA (`int8`) | Single cached model in memory (`gc.collect()` on EN ↔ HI switch); no hotword hallucination bias |
+| **Reasoning & Tools** | `Qwen3-4B-Q4_K_M` via `llama.cpp` `b12921` | GPU (`-ngl 99`, Port `8081`) | 4,096 ctx, thinking disabled, constrained JSON & read/draft tools only ([ADR 0001](docs/adr/0001-zero-write-tool-outbox.md)) |
+| **Retrieval** | PostgreSQL FTS + `multilingual-e5-small` INT8 | CPU ONNX (`118 MB`) | Single-hit FTS fast-path + RRF semantic fallback ([ADR 0003](docs/adr/0003-okf-provenance-and-hybrid-rag.md)) |
+| **Speech Synthesis** | `Kokoro-82M v1.0` ONNX + [`HindiEnglishTokenizer`](backend/voiceops/pronunciation.py) | CPU (`af_heart` / `hf_alpha`) | Response-owned frames synced to playout drain (`SpokenTextAligner`) |
+| **Observability** | [`telemetry.py`](backend/voiceops/telemetry.py) + [`ReplayPanel.tsx`](apps/web/src/ReplayPanel.tsx) | Port `8080` / Static | `GET /api/history/{id}/trace` OTLP/JSON export + waterfall bars + `?demo=1` static showcase |
 
 ---
 
-## Open Knowledge Format (OKF)
+## Open Knowledge Format (OKF) & Multilingual RAG
 
-Instead of fragile unstructured vector chunking or hardcoded Python decision trees, operational knowledge lives in a Git-tracked **OKF Markdown bundle** under [`knowledge/`](knowledge/index.md):
+Operational manuals and policies live in a Git-tracked **OKF Markdown bundle** under [`knowledge/`](knowledge/index.md):
 
 ```text
 knowledge/
@@ -107,110 +107,101 @@ knowledge/
 ├── policies/
 │   └── diagnostic-visit.md               # Service fee, coverage, and change policy (EN + HI)
 └── appliances/
-    ├── aster-d100/
-    │   ├── index.md                      # Model metadata (appliance, revision 1.1, PDF path)
-    │   ├── e24-delay-start.md            # Verified passage, spoken steps, ## Localized Steps (hi)
-    │   ├── branch-display-unusual.md     # Declarative branch (Blank display vs. Clock icon)
-    │   └── ...                           # Remaining reviewed passages & noise branch
-    └── aster-d200/
-        ├── index.md                      # Model metadata (appliance, revision 1.0, PDF path)
-        └── ...                           # Reviewed passages & noise branch
+    ├── aster-d100/                       # Model metadata (rev 1.1), verified steps, ## Localized Steps (hi), branches
+    └── aster-d200/                       # Model metadata (rev 1.0), verified steps, ## Localized Steps (hi), branches
 ```
 
-On startup or via `manual_library.py sync-okf`, [okf.py](backend/voiceops/okf.py) validates frontmatter, internal links, orphan files, and exact PDF excerpts/SHA-256 checksums before syncing `okf_documents`, `manual_branches`, and `manual_step_translations` into PostgreSQL. Open **Knowledge base (OKF)** in the studio or query `GET /api/knowledge` to inspect synced records.
+On startup or via `scripts/manual_library.py sync-okf`, [`okf.py`](backend/voiceops/okf.py) validates frontmatter, internal links, and physical PDF SHA-256 excerpts before activating PostgreSQL records. When `models/manual-multilingual-e5/` is installed (`scripts/setup_manual_encoder.py`), [`HybridManualLibrary`](backend/voiceops/manual_semantic.py) preserves unambiguous 1-hit English FTS matches and activates quantized `multilingual-e5-small` RRF retrieval for English paraphrases and Hindi/Hinglish queries.
 
 ---
 
-## Measured results
+## Measured Results (Before vs. After)
 
-All voice benchmarks below ran locally on a Windows 11 laptop (16 GB RAM, RTX 4050 6 GB VRAM) using synthetic WebRTC callers (`Kokoro` audio) and PostgreSQL write audits.
+All benchmarks ran locally on Windows 11 (16 GB RAM, NVIDIA RTX 4050 6 GB VRAM) using synthetic `Kokoro` WebRTC callers, isolated PostgreSQL schemas, and [GitHub Actions CI](.github/workflows/ci.yml) validation.
 
-| Suite | Recorded Result | Reference |
-| --- | --- | --- |
-| **Booking & Handoff** | **20/20** frozen calls passed (**4/4** handoffs, **0** unauthorized writes) + **4/4** extra paraphrases | [Booking audit](evaluations/manual-booking-final.json) |
-| **Reply Latency (English)** | **3.96 s** median · **6.11 s** P95 across 19 spoken booking turns (end of speech to first decoded audio) | [Per-call timings](evaluations/manual-booking-final.json) |
-| **Voice Troubleshooting** | **8/8** WebRTC calls passed, preserving immutable citations across mid-lookup & mid-playback corrections | [Voice call traces](evaluations/manual-call-results-v1.json) |
-| **Manual Retrieval** | **39/40** queries passed (**23/24** answerable in top 3; **16/16** safe clarification/refusal; **0** stale/wrong-model) | [Retrieval scorecard](evaluations/manual-results-v1.json) |
-| **Hindi & Hinglish Calls** | **3/3** synthetic calls passed (**4.47 s**, **8.20 s**, and **7.87 s** to first decoded audio) | [Language evaluator](scripts/evaluate_languages.py) |
-| **Automated Test Suite** | **111** Python tests (real PostgreSQL schemas) + **9** TypeScript reducer/recovery tests | [Progress log](docs/progress.md#section-50--kill-test-hardening-and-crash-resilience) |
+| Suite | Before (`dd1b356`) | After (`006ab41`) | Notes & Tradeoffs |
+| --- | --- | --- | --- |
+| **Backend & Frontend Unit Suites** | `127` Py + `11` TS passed | **`137` Py + `12` TS passed** | `0` skipped/failed; covers DSP, SmartTurn, OTLP, waterfall, single-pass JSON |
+| **Held-Out EN Retrieval (40 queries)** | Lexical `39/40` · MiniLM `40/40` (`197.6 ms` P95) | MiniLM **`40/40`** (`106.5 ms` P95) · **E5 `40/40` (`164.9 ms` P95)** | Single-hit FTS fast-path cut MiniLM P95 by `46%`; `0` wrong-model/stale/unapproved |
+| **Hindi/Hinglish Retrieval (12 queries)** | Lexical `8/12` (`2/6` paraphrase) | **E5 Hybrid `11/12` (`5/6` paraphrase, `200.4 ms` P95)** | `+37.5 pp` answerable Hindi recall (`7/8` vs `4/8`); missed `ml-bright-hi` at strict `0.82` gate (`87.5% < 90%`) |
+| **Noisy-SNR & Echo Bleed (`evaluate_robustness.py`)** | `78` bleed VAD triggers · `0.2173` hum RMS · HI WER `0.413 / 0.367 / 0.458` (`20/10/5 dB`) | **`0` bleed triggers** · **`0.0168` hum RMS** · **HI WER `0.367 / 0.290 / 0.413`** | `-100%` self-echo triggers (`70` real barge-in triggers retained); `0.0` EN WER across all SNRs; `4/4` adversarial guards |
+| **Live 20-Call Held-Out (`evaluate_heldout.py`)** | `20/20` passed (`0` unauth, `4/4` handoffs, `2,505 ms` median) | **`20/20` passed (`0` unauth, `4/4` handoffs, `2,477 ms` median)** | P95 `4,460 ms` (`4,292 ms` baseline); zero unconsented DB writes |
+| **Live Multi-Turn Manual Calls (`evaluate_manual_calls.py`)** | `8/8` passed (`1,433–3,162 ms`) | **`8/8` passed (`1,424–2,915 ms`)** | Single-hit FTS preservation prevents disambiguation dilution on English manual lookups |
+| **Live Conversation (`evaluate_conversation.py`)** | `passed`, `0.0` WER, `502 ms` barge-in, `1,806 ms` P50 | **`passed`, `0.0` WER, `514 ms` barge-in, `1,822 ms` P50** | Correction `2,059 ms`, reconnect `1,920 ms` (`1,838 ms` baseline) |
+| **Live Hindi & Hinglish Calls (`evaluate_languages.py`)** | `3/3` (`2,587 / 2,722 / 4,292 ms`) | **`3/3` (`3,461 / 3,551 / 4,523 ms`)** | Tradeoff: constrained single-pass JSON schema adds `~0.2–0.9 s` over raw text translation (`55–59 tok/s` GPU) |
 
 > [!NOTE]
-> Physical human microphone, speaker echo, and real-world accent trials are still pending. See the [Microphone trial protocol](evaluations/microphone-trials.md).
-
-<details>
-<summary><strong>40-query English retrieval confusion matrix</strong></summary>
-
-Across 40 frozen English queries, PostgreSQL full-text search achieved 39/40. The single miss was *"Can I make the dishwasher quieter during the evening?"* (expected *Quiet mode*, returned *Unsupported*). An offline MiniLM hybrid challenger scored 40/40 (`184.6 ms` P95 vs. `136.8 ms` lexical P95) and remains optional below the +2 paraphrase adoption gate. [Per-query results](evaluations/manual-results-v1.json) · [Evaluation corpus](evaluations/manual-heldout-v1.json)
-
-| Expected Outcome | Returned Passage | Asked for Clarification | Returned Unsupported |
-| --- | ---: | ---: | ---: |
-| **Return a passage** | 23 | 0 | 1 |
-| **Ask for clarification** | 0 | 8 | 0 |
-| **Return unsupported** | 0 | 0 | 8 |
-
-</details>
+> Speech evaluations use synthetic `Kokoro` audio and colored mains-hum/fan noise (`evaluate_robustness.py`). Physical laptop microphone and room-acoustic trials remain to be recorded using the [Microphone trial protocol](evaluations/microphone-trials.md).
 
 ---
 
-## Run locally
+## Run Locally
 
-**Tested prerequisites:** Windows 11 x64, Python 3.13 (`py` launcher), Node.js 24 with npm, PostgreSQL 18 Windows binaries, and an NVIDIA CUDA-capable GPU. Setup downloads pinned local model weights and `llama.cpp` binaries once under gitignored `models/` and `runtime/`. [Model sources](docs/model-sources.md) · [Database setup](docs/phase3.md)
+**Tested prerequisites:** Windows 11 x64, Python 3.13 (`py` launcher), Node.js 22–24 with npm, PostgreSQL 18 binaries, and an NVIDIA CUDA GPU. Setup stores pinned model weights and `llama.cpp` binaries under gitignored `models/` and `runtime/`. [Model sources](docs/model-sources.md) · [Database setup](docs/phase3.md)
 
 ```powershell
 git clone https://github.com/ArpitThakur7/VoiceOps.git
 cd VoiceOps
 .\setup.ps1
+# Optional: download quantized Xenova/multilingual-e5-small (118 MB) for cross-lingual Hindi RAG
+.\.venv\Scripts\python.exe scripts\setup_manual_encoder.py
 .\start.ps1
 ```
 
-In the studio at [http://127.0.0.1:8080](http://127.0.0.1:8080), wait for **System online**, select **Start conversation**, and allow microphone access (**Ctrl+C** in the terminal stops all servers).
+Open [http://127.0.0.1:8080](http://127.0.0.1:8080), wait for **System online**, select **English**, **हिन्दी · Hindi**, or **Hinglish**, and click **Start conversation** (**Ctrl+C** stops all local processes).
 
-> **Demo scope:** One local identity (`local-demo`) can run one call at a time (up to 10 minutes). Microphone audio and label photos stay in memory; transcripts, cases, handoffs, and fictional demo bookings (`INR 499`) persist in local PostgreSQL.
+### Static Read-Only Showcase Mode (No GPU / Backend Required)
 
-### Calling in Hindi or Hinglish
+Build the frontend and open Replay with `?demo=1` (or host `apps/web/dist` on any static host) to inspect bundled anonymized conversations, OTLP latency waterfalls, and downloadable `.otel.json` traces:
 
-Choose **हिन्दी · Hindi** or **Hinglish · Hindi + English** under **Call language** before starting a call. Try **"मेरे dishwasher की service fee कितनी है?"** or **"मेरे डिशवॉशर का डिस्प्ले खाली है।"** Existing setups can run `.\setup.ps1` again to fetch `whisper-small`. Custom OKF manual steps speak Hindi automatically when `## Localized Steps (hi)` is authored, and otherwise fall back to English. [Speech config](backend/voiceops/pipeline.py) · [Language checks](evaluations/README.md#hindi-and-hinglish-calls)
+```powershell
+npm.cmd run build --prefix apps/web
+npm.cmd run preview --prefix apps/web
+# Open http://127.0.0.1:4173/?demo=1
+```
 
 ---
 
 <details>
-<summary><strong>Developer commands, local ports & documentation index</strong></summary>
+<summary><strong>Verification suite, local ports & architecture documentation</strong></summary>
 
 ### Tests, OKF & Evaluations
 
 ```powershell
-# Unit & PostgreSQL integration tests
+# Unit & isolated PostgreSQL integration tests + frontend build
 .\.venv\Scripts\python.exe -m pytest -q
 npm.cmd test --prefix apps/web
+npm.cmd run build --prefix apps/web
 
-# Validate or sync the OKF bundle
+# Validate / sync the OKF knowledge bundle
 .\.venv\Scripts\python.exe scripts\manual_library.py validate-okf
 .\.venv\Scripts\python.exe scripts\manual_library.py sync-okf
 
-# Frozen retrieval evaluation
-.\.venv\Scripts\python.exe scripts\evaluate_manuals.py
+# Offline retrieval & robustness benchmarks
+.\.venv\Scripts\python.exe scripts\evaluate_manuals.py --hybrid --encoder multilingual-e5
+.\.venv\Scripts\python.exe scripts\evaluate_manuals.py --multilingual
+.\.venv\Scripts\python.exe scripts\evaluate_robustness.py
 
-# Synthetic WebRTC evaluations (requires VoiceOps running & idle via .\start.ps1)
+# End-to-end WebRTC evaluations (requires VoiceOps running & idle via .\start.ps1)
 .\.venv\Scripts\python.exe scripts\smoke_voice.py
-.\.venv\Scripts\python.exe scripts\evaluate_heldout.py
+.\.venv\Scripts\python.exe scripts\evaluate_conversation.py --repeats 1
+.\.venv\Scripts\python.exe scripts\evaluate_manual_calls.py
 .\.venv\Scripts\python.exe scripts\evaluate_languages.py
+.\.venv\Scripts\python.exe scripts\evaluate_heldout.py
 ```
-
-Rebuild the frontend bundle served by FastAPI with `npm.cmd run build --prefix apps/web`, or develop live with `npm.cmd run dev --prefix apps/web`.
 
 ### Local Services
 
 | Service | Port | Startup Log |
 | --- | --- | --- |
-| Studio & FastAPI | `8080` | `runtime/logs/backend.log` |
-| `llama.cpp` (`Qwen3-4B`) | `8081` | `runtime/logs/llama.log` |
+| Studio, Replay & OTLP Trace API (`FastAPI`) | `8080` | `runtime/logs/backend.log` |
+| `llama.cpp` (`Qwen3-4B-Q4_K_M`) | `8081` | `runtime/logs/llama.log` |
 | Isolated PostgreSQL 18 | `55432` | `runtime/postgres/server.log` |
 
-### Documentation Map
+### Documentation & Decisions
 
-- [Architecture & Interruption Ownership](docs/architecture.md) · [Phase 2 Evaluation](docs/phase2-evaluation.md)
-- [OKF & PDF Manual Support](docs/manual-support.md) · [Model Sources & Checksums](docs/model-sources.md)
-- [Phase 3 Booking & PostgreSQL](docs/phase3.md) · [Phase 4 Crash Recovery](docs/phase4.md) · [Phase 5 Replay & Handoff](docs/phase5.md)
-- [Held-Out Speech Evaluations](evaluations/README.md) · [Physical Mic Protocol](evaluations/microphone-trials.md) · [Implementation Progress](docs/progress.md)
+- **ADRs:** [0001 Zero-Write Tool Outbox](docs/adr/0001-zero-write-tool-outbox.md) · [0002 Single Whisper VRAM Budget](docs/adr/0002-single-whisper-vram-budget.md) · [0003 OKF Provenance & Hybrid RAG](docs/adr/0003-okf-provenance-and-hybrid-rag.md)
+- **Architecture & Phases:** [Architecture](docs/architecture.md) · [Phase 2](docs/phase2-evaluation.md) · [Phase 3](docs/phase3.md) · [Phase 4](docs/phase4.md) · [Phase 5](docs/phase5.md)
+- **Knowledge & Evals:** [OKF Manual Support](docs/manual-support.md) · [Model Sources](docs/model-sources.md) · [Held-Out Evals](evaluations/README.md) · [CI Workflow](.github/workflows/ci.yml) · [Progress Log](docs/progress.md)
 
 </details>
