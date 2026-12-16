@@ -11,7 +11,7 @@ import httpx
 from voiceops.config import ROOT
 from voiceops.okf import OKF_ROOT, load_bundle
 from voiceops.rag_okf import DEFAULT_RAG_OKF_DIR, build_okf_manifest_index, compile_rag_okf_bundle
-from voiceops.rag_store import LanceRAGStore, RAGChunk, chunk_guide, chunk_okf_documents
+from voiceops.rag_store import LanceRAGStore, RAGChunk, chunk_guide, chunk_okf_documents, export_cloud_bm25_bundle
 
 MYFIXIT_BASE = "https://raw.githubusercontent.com/rub-ksv/MyFixit-Dataset/master/jsons"
 DEFAULT_DATASETS = ("Appliance", "Household", "Electronics")
@@ -300,18 +300,24 @@ def main():
     parser.add_argument("--datasets", nargs="+", default=list(DEFAULT_DATASETS))
     parser.add_argument("--max-docs-per-dataset", type=int, default=0, help="0 imports all documents")
     parser.add_argument("--refresh", action="store_true", help="Re-download raw JSON files")
+    parser.add_argument("--cloud-only", action="store_true", help="Build offline lightweight OKF + BM25 index without downloading datasets or LanceDB")
+    parser.add_argument("--rag-dir", type=Path, default=None, help="Target RAG output root (defaults to runtime/rag)")
     parser.add_argument("--benchmark", action="store_true", help="Run retrieval latency/recall check after build")
     args = parser.parse_args()
 
+    rag_base = args.rag_dir if args.rag_dir is not None else DEFAULT_RAG_OKF_DIR.parent
+    okf_target = rag_base / "okf"
+
     guides: list[dict] = [{**item, "source": "hinglish-faq"} for item in _BILINGUAL_APPLIANCE_FAQS]
-    for name in args.datasets:
-        raw_path = download_dataset(name, refresh=args.refresh)
-        guides.extend(extract_myfixit_guides(raw_path, name, max_docs=args.max_docs_per_dataset))
+    if not args.cloud_only:
+        for name in args.datasets:
+            raw_path = download_dataset(name, refresh=args.refresh)
+            guides.extend(extract_myfixit_guides(raw_path, name, max_docs=args.max_docs_per_dataset))
 
     print(f"Compiling and validating OKF vault for {len(guides)} guides + core OKF bundle...", flush=True)
     t_okf = time.perf_counter()
-    compiled = compile_rag_okf_bundle(guides, okf_dir=DEFAULT_RAG_OKF_DIR, core_okf_dir=OKF_ROOT, validate=True)
-    build_okf_manifest_index(compiled["documents"], okf_dir=DEFAULT_RAG_OKF_DIR)
+    compiled = compile_rag_okf_bundle(guides, okf_dir=okf_target, core_okf_dir=OKF_ROOT, validate=True)
+    build_okf_manifest_index(compiled["documents"], okf_dir=okf_target)
     print(
         f"Validated OKF vault: {compiled['total_documents']} OKF files across {compiled['categories']} category hubs "
         f"({time.perf_counter() - t_okf:.2f}s).",
@@ -320,7 +326,18 @@ def main():
 
     all_chunks = chunk_okf_documents(compiled["documents"])
     print(f"Prepared {len(all_chunks)} OKF-verified RAG chunks across {len({c.doc_id for c in all_chunks})} documents.", flush=True)
-    store = LanceRAGStore()
+    if args.cloud_only:
+        summary = export_cloud_bm25_bundle(
+            all_chunks,
+            rag_dir=rag_base,
+            extra_stats={
+                "okf_documents_vault": compiled["total_documents"],
+                "okf_categories": compiled["categories"],
+            },
+        )
+        print(json.dumps(summary, indent=2))
+        return
+    store = LanceRAGStore(db_dir=rag_base / "lancedb")
     t0 = time.perf_counter()
     summary = store.ingest_chunks(
         all_chunks,

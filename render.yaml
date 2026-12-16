@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: voiceops
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/status
+    envVars:
+      - key: VOICEOPS_CLOUD_DEMO
+        value: "1"
+      - key: PYTHONUNBUFFERED
+        value: "1"

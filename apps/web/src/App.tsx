@@ -18,6 +18,7 @@ type Status = {
   ready: boolean;
   llm_ready: boolean;
   database_ready: boolean;
+  cloud_demo?: boolean;
   multilingual_ready?: boolean;
   okf_documents?: number;
   rag_chunks?: number;
@@ -314,7 +315,9 @@ export function App() {
   }[phase];
   const defaults = {
     ...(status?.models ?? modelNames),
-    ...(status?.rag_chunks ? { rag: `LanceDB + E5 (${status.rag_chunks.toLocaleString()})` } : {}),
+    ...(status?.rag_chunks
+      ? { rag: `${status.cloud_demo ? "OKF BM25" : "LanceDB + E5"} (${status.rag_chunks.toLocaleString()})` }
+      : {}),
   };
   const models =
     language === "en"
@@ -351,27 +354,28 @@ export function App() {
             type="button"
             className="system-status"
             data-ready={Boolean(status?.ready)}
+            data-cloud={Boolean(status?.cloud_demo && !status?.ready)}
             aria-expanded={healthOpen}
             aria-controls="system-health-popover"
             onClick={() => setHealthOpen(open => !open)}
           >
-            <i/>{status?.ready ? "System online" : status ? "Services starting" : "Awaiting services"}
+            <i/>{status?.ready ? "System online" : status?.cloud_demo ? "Cloud preview" : status ? "Services starting" : "Awaiting services"}
           </button>
           {healthOpen && (
             <div id="system-health-popover" className="health-popover" role="region" aria-label="Local service health">
               <div className="health-head">
-                <strong>Local runtime health</strong>
+                <strong>{status?.cloud_demo ? "Cloud preview status" : "Local runtime health"}</strong>
                 <button type="button" className="health-refresh" onClick={() => void refresh()}>Refresh</button>
               </div>
               {status ? (
                 <dl className="health-list">
                   {([
-                    ["Speech (EN STT + Kokoro)", status.missing_assets.length === 0, status.missing_assets.length === 0 ? "Ready" : "Missing"],
-                    ["Multilingual (HI / Hinglish)", Boolean(status.multilingual_ready), status.multilingual_ready ? "Ready" : "Not installed"],
-                    ["Local LLM (Qwen3 4B)", status.llm_ready, status.llm_ready ? "Online" : "Offline"],
-                    ["Database (PostgreSQL)", status.database_ready, status.database_ready ? "Connected" : "Unavailable"],
+                    ["Speech (EN STT + Kokoro)", status.missing_assets.length === 0, status.missing_assets.length === 0 ? "Ready" : status.cloud_demo ? "Local only" : "Missing"],
+                    ["Multilingual (HI / Hinglish)", Boolean(status.multilingual_ready), status.multilingual_ready ? "Ready" : status.cloud_demo ? "Local only" : "Not installed"],
+                    ["Local LLM (Qwen3 4B)", status.llm_ready, status.llm_ready ? "Online" : status.cloud_demo ? "Local GPU" : "Offline"],
+                    ["Database (PostgreSQL)", status.database_ready, status.database_ready ? "Connected" : status.cloud_demo ? "Cloud Demo" : "Unavailable"],
                     ["OKF Knowledge Bundle", (status.okf_documents ?? 0) > 0, `${status.okf_documents ?? 0} docs`],
-                    ["Vector RAG DB (LanceDB)", (status.rag_chunks ?? 0) > 0, `${(status.rag_chunks ?? 0).toLocaleString()} chunks`],
+                    [status.cloud_demo ? "RAG Engine (OKF BM25)" : "Vector RAG DB (LanceDB)", (status.rag_chunks ?? 0) > 0, `${(status.rag_chunks ?? 0).toLocaleString()} chunks`],
                   ] as const).map(([label, ok, text]) => (
                     <div key={label} data-ok={ok}>
                       <dt>{label}</dt>
@@ -547,6 +551,8 @@ export function App() {
               <div className="setup-note">
                 {!status
                   ? "Start the backend with start.ps1."
+                  : status.cloud_demo
+                    ? "Cloud preview running on Render Free tier: explore the interactive 3D Studio, OKF Knowledge Vault, RAG search, and OTLP Replay below. Live microphone WebRTC speech requires local Whisper + Qwen3 + Kokoro models."
                   : status.missing_assets.length
                     ? "Model files are downloading or missing. Run setup.ps1."
                     : !status.database_ready ? "Waiting for the local database. Restart with start.ps1."

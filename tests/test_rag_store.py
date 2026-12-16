@@ -314,3 +314,75 @@ def test_live_lancedb_rag_database_serves_english_and_hinglish_queries():
     hi = rag.search("वाशिंग मशीन स्पिन नहीं कर रही", mode="hybrid", limit=3)
     assert hi["hits"]
     assert any("washing machine" in h["category"].lower() or "washer" in h["text"].lower() for h in hi["hits"])
+
+
+def test_cloud_bm25_and_render_cloud_demo_endpoints(tmp_path, monkeypatch):
+    from voiceops import database
+    from voiceops.okf import OKF_ROOT
+    from voiceops.rag_store import CloudBM25RAGStore, export_cloud_bm25_bundle
+
+    # Test DATABASE_URL override in connection_options without opening a live socket
+    monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@db.example:5432/voiceops")
+    opts = database.connection_options()
+    assert opts["conninfo"] == "postgresql://user:pass@db.example:5432/voiceops"
+    monkeypatch.delenv("DATABASE_URL")
+
+    # Build isolated OKF + BM25 bundle in tmp_path (never mutating runtime/rag/)
+    okf_dir = tmp_path / "okf"
+    compiled = compile_rag_okf_bundle(
+        [
+            {
+                "doc_id": "hinglish-faq:washer-spin",
+                "source": "hinglish-faq",
+                "category": "Washing Machine",
+                "model": "Front-Load Washer",
+                "title": "Washing machine not spinning (वाशिंग मशीन स्पिन)",
+                "steps": ["Clean the drain pump filter and check the door latch switch."],
+                "tools": ["Towel"],
+                "language": "hinglish",
+            }
+        ],
+        okf_dir=okf_dir,
+        core_okf_dir=OKF_ROOT,
+        validate=True,
+    )
+    chunks = chunk_okf_documents(compiled["documents"])
+    summary = export_cloud_bm25_bundle(chunks, rag_dir=tmp_path)
+    assert summary["engine"] == "okf-bm25" and summary["okf_verified"] is True
+
+    cloud_store = CloudBM25RAGStore(tmp_path)
+    assert cloud_store.is_ready()
+    en = cloud_store.search("washer door latch drain pump", limit=3)
+    assert en["hits"] and en["hits"][0]["okf_sha256"]
+    hi = cloud_store.search("वाशिंग मशीन स्पिन नहीं कर रही", limit=3)
+    assert hi["hits"] and any("washing machine" in h["category"].lower() for h in hi["hits"])
+
+    monkeypatch.setenv("VOICEOPS_CLOUD_DEMO", "1")
+    assert server._allowed_hosts() == ["*"]
+    monkeypatch.setattr(server.database, "healthy", lambda: False)
+    monkeypatch.setattr(server, "get_rag_store", lambda: cloud_store)
+
+    async def fake_llm():
+        return False
+
+    monkeypatch.setattr(server, "llm_ready", fake_llm)
+    with TestClient(server.app) as client:
+        st = client.get("/api/status")
+        assert st.status_code == 200 and st.json()["cloud_demo"] is True and st.json()["okf_documents"] == 20
+        know = client.get("/api/knowledge")
+        assert know.status_code == 200 and len(know.json()["documents"]) == 20
+        assert client.get("/api/knowledge/index.md").status_code == 200
+        assert client.get("/api/bookings").json()["cloud_demo"] is True
+        assert client.get("/api/cases").json() == {"cases": []}
+        assert client.get("/api/handoffs").json() == {"handoffs": []}
+        hist = client.get("/api/history")
+        assert hist.status_code == 200 and hist.json()["sessions"]
+        sid = hist.json()["sessions"][0]["id"]
+        assert client.get(f"/api/history/{sid}").status_code == 200
+        assert client.get(f"/api/history/{sid}/trace").status_code == 200
+        rag_res = client.get("/api/rag/search", params={"q": "Aster D100 E24"})
+        assert rag_res.status_code == 200 and rag_res.json()["hits"]
+        passages = server._cloud_manual_passages()
+        pid = next(iter(passages))
+        assert client.get(f"/api/manuals/passages/{pid}").status_code == 200
+        assert client.get(f"/api/manuals/passages/{pid}/pdf").headers["content-type"] == "application/pdf"

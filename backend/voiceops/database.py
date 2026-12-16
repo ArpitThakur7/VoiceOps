@@ -38,7 +38,15 @@ def command(name, *args, check=True):
         return result
 
 
+def _database_url():
+    return (os.environ.get("VOICEOPS_DATABASE_URL") or os.environ.get("DATABASE_URL") or "").strip()
+
+
 def connection_options():
+    url = _database_url()
+    if url:
+        return {"conninfo": url, "connect_timeout": 5,
+                "options": "-c statement_timeout=5000 -c lock_timeout=2000"}
     if not CREDENTIALS.exists():
         raise RuntimeError("Database is not initialized. Run scripts/setup_database.py.")
     credentials = json.loads(CREDENTIALS.read_text(encoding="utf-8"))
@@ -53,7 +61,7 @@ def connect():
 
 def start_database():
     """Return whether this call started the project-owned cluster."""
-    if os.environ.get("VOICEOPS_EXTERNAL_POSTGRES", "").strip() == "1":
+    if _database_url() or os.environ.get("VOICEOPS_EXTERNAL_POSTGRES", "").strip() == "1":
         with connect() as conn:
             conn.execute("SELECT 1")
         return False

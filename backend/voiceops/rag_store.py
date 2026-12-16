@@ -519,23 +519,262 @@ class LanceRAGStore:
 
 
 _RAG_LOCK = Lock()
-_RAG_CACHE: dict[Path, LanceRAGStore] = {}
+_RAG_CACHE: dict[Path, Any] = {}
+_TOKEN_RE = re.compile(r"[a-z0-9\u0900-\u097F]+", re.I)
 
 
-def live_rag_store(db_dir: Path | str | None = None) -> LanceRAGStore | None:
-    """Return the active persistent LanceDB RAG store if initialized on disk, else None."""
+def _tokenize_bm25(text: str) -> list[str]:
+    return _TOKEN_RE.findall((text or "").lower())
+
+
+def export_cloud_bm25_bundle(
+    chunks: list[RAGChunk],
+    *,
+    rag_dir: Path | None = None,
+    extra_stats: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Write lightweight OKF-verified JSON chunks and stats for 512 MB cloud deployments."""
+    base = Path(rag_dir) if rag_dir is not None else rag_root().parent
+    base.mkdir(parents=True, exist_ok=True)
+    rows = []
+    categories: dict[str, int] = {}
+    sources: dict[str, int] = {}
+    doc_ids: set[str] = set()
+    for chunk in chunks:
+        categories[chunk.category] = categories.get(chunk.category, 0) + 1
+        sources[chunk.source] = sources.get(chunk.source, 0) + 1
+        doc_ids.add(chunk.doc_id)
+        rows.append(
+            {
+                "chunk_id": chunk.chunk_id,
+                "doc_id": chunk.doc_id,
+                "source": chunk.source,
+                "category": chunk.category,
+                "model": chunk.model,
+                "title": chunk.title,
+                "section": chunk.section,
+                "language": chunk.language,
+                "url": chunk.url,
+                "text": chunk.text,
+                "steps_json": json.dumps(list(chunk.steps), ensure_ascii=False),
+                "tools_json": json.dumps(list(chunk.tools), ensure_ascii=False),
+                "okf_path": chunk.okf_path,
+                "okf_sha256": chunk.okf_sha256,
+                "okf_doc_type": chunk.okf_doc_type,
+            }
+        )
+    chunks_path = base / "cloud_chunks.json"
+    chunks_path.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    summary = {
+        "ready": bool(rows),
+        "engine": "okf-bm25",
+        "table": RAG_TABLE,
+        "vector_index": "OKF-BM25 (Cloud)",
+        "fts_index": "okf-bm25",
+        "encoder": "pure-python-bm25",
+        "dimension": 0,
+        "total_chunks": len(rows),
+        "total_docs": len(doc_ids),
+        "okf_verified": any(chunk.okf_sha256 for chunk in chunks[:10]),
+        "categories": dict(sorted(categories.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "sources": dict(sorted(sources.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "disk_mb": round(chunks_path.stat().st_size / (1024 * 1024), 2),
+        **(extra_stats or {}),
+    }
+    (base / "stats.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary
+
+
+class CloudBM25RAGStore:
+    """Zero-ML pure-Python BM25 store over OKF chunks for memory-constrained cloud environments."""
+
+    def __init__(self, rag_base: Path | str | None = None):
+        self.base_dir = Path(rag_base) if rag_base is not None else rag_root().parent
+        self.chunks_path = self.base_dir / "cloud_chunks.json"
+        self.stats_path = self.base_dir / "stats.json"
+        self._lock = Lock()
+        self._loaded = False
+        self._rows: list[dict[str, Any]] = []
+        self._tf: list[dict[str, int]] = []
+        self._doc_len: list[int] = []
+        self._idf: dict[str, float] = {}
+        self._avg_dl = 1.0
+
+    def _ensure_loaded(self) -> list[dict[str, Any]]:
+        if self._loaded:
+            return self._rows
+        with self._lock:
+            if self._loaded:
+                return self._rows
+            if self.chunks_path.is_file():
+                self._rows = json.loads(self.chunks_path.read_text(encoding="utf-8"))
+            else:
+                from voiceops.okf import OKF_ROOT, load_bundle
+
+                okf_dir = self.base_dir / "okf"
+                target = okf_dir if okf_dir.is_dir() else OKF_ROOT
+                if target.is_dir():
+                    bundle = load_bundle(target, project_root=ROOT)
+                    chunks = chunk_okf_documents(bundle["documents"])
+                    self._rows = [
+                        {
+                            "chunk_id": c.chunk_id,
+                            "doc_id": c.doc_id,
+                            "source": c.source,
+                            "category": c.category,
+                            "model": c.model,
+                            "title": c.title,
+                            "section": c.section,
+                            "language": c.language,
+                            "url": c.url,
+                            "text": c.text,
+                            "steps_json": json.dumps(list(c.steps), ensure_ascii=False),
+                            "tools_json": json.dumps(list(c.tools), ensure_ascii=False),
+                            "okf_path": c.okf_path,
+                            "okf_sha256": c.okf_sha256,
+                            "okf_doc_type": c.okf_doc_type,
+                        }
+                        for c in chunks
+                    ]
+            import math
+
+            df: dict[str, int] = {}
+            total_len = 0
+            for row in self._rows:
+                tokens = _tokenize_bm25(f"{row['title']} {row['model']} {row['category']} {row['text']}")
+                counts: dict[str, int] = {}
+                for tok in tokens:
+                    counts[tok] = counts.get(tok, 0) + 1
+                self._tf.append(counts)
+                self._doc_len.append(len(tokens))
+                total_len += len(tokens)
+                for tok in counts:
+                    df[tok] = df.get(tok, 0) + 1
+            n_docs = max(1, len(self._rows))
+            self._avg_dl = total_len / n_docs if self._rows else 1.0
+            self._idf = {
+                tok: math.log(1.0 + (n_docs - freq + 0.5) / (freq + 0.5))
+                for tok, freq in df.items()
+            }
+            self._loaded = True
+            return self._rows
+
+    def is_ready(self) -> bool:
+        return bool(self._ensure_loaded())
+
+    def stats(self) -> dict[str, Any]:
+        rows = self._ensure_loaded()
+        if self.stats_path.is_file():
+            try:
+                data = json.loads(self.stats_path.read_text(encoding="utf-8"))
+                data["ready"] = bool(rows)
+                return data
+            except ValueError:
+                pass
+        categories: dict[str, int] = {}
+        sources: dict[str, int] = {}
+        doc_ids: set[str] = set()
+        for row in rows:
+            categories[row["category"]] = categories.get(row["category"], 0) + 1
+            sources[row["source"]] = sources.get(row["source"], 0) + 1
+            doc_ids.add(row["doc_id"])
+        return {
+            "ready": bool(rows),
+            "engine": "okf-bm25",
+            "table": RAG_TABLE,
+            "vector_index": "OKF-BM25 (Cloud)",
+            "fts_index": "okf-bm25",
+            "total_chunks": len(rows),
+            "total_docs": len(doc_ids),
+            "okf_verified": True,
+            "categories": dict(sorted(categories.items(), key=lambda kv: (-kv[1], kv[0]))),
+            "sources": dict(sorted(sources.items(), key=lambda kv: (-kv[1], kv[0]))),
+            "disk_mb": round(self.chunks_path.stat().st_size / (1024 * 1024), 2) if self.chunks_path.is_file() else 0.0,
+        }
+
+    def search(
+        self,
+        query: str,
+        *,
+        category: str | None = None,
+        source: str | None = None,
+        mode: str = "hybrid",
+        limit: int = 8,
+    ) -> dict[str, Any]:
+        cleaned = _clean_text(query)
+        mode_norm = mode if mode in SUPPORTED_MODES else "hybrid"
+        bounded_limit = max(1, min(int(limit), 25))
+        _filter_expression(category=category, source=source)
+        if not cleaned:
+            return {"hits": [], "latency_ms": 0.0, "mode": mode_norm, "total_matches": 0}
+
+        rows = self._ensure_loaded()
+        if not rows:
+            return {"hits": [], "latency_ms": 0.0, "mode": mode_norm, "total_matches": 0}
+
+        t0 = time.perf_counter()
+        q_tokens = _tokenize_bm25(fts_query_text(cleaned))
+        if not q_tokens:
+            return {"hits": [], "latency_ms": 0.0, "mode": mode_norm, "total_matches": 0}
+
+        cat_filter = _clean_text(category) if category and _clean_text(category).lower() != "all" else None
+        src_filter = _clean_text(source) if source and _clean_text(source).lower() != "all" else None
+        k1, b = 1.5, 0.75
+        scored: list[tuple[float, dict[str, Any]]] = []
+        unique_q = list(dict.fromkeys(q_tokens))
+        for idx, row in enumerate(rows):
+            if cat_filter and row["category"] != cat_filter:
+                continue
+            if src_filter and row["source"] != src_filter:
+                continue
+            tf_map = self._tf[idx]
+            dl = self._doc_len[idx]
+            raw = 0.0
+            for tok in unique_q:
+                freq = tf_map.get(tok, 0)
+                if not freq:
+                    continue
+                idf = self._idf.get(tok, 0.0)
+                raw += idf * (freq * (k1 + 1.0)) / (freq + k1 * (1.0 - b + b * dl / self._avg_dl))
+            if raw > 0.0:
+                scored.append((raw, row))
+
+        scored.sort(key=lambda item: item[0], reverse=True)
+        hits = [_format_hit({**row, "_score": score}, mode="fts" if mode_norm == "fts" else mode_norm) for score, row in scored[:bounded_limit]]
+        latency_ms = round((time.perf_counter() - t0) * 1000, 2)
+        return {
+            "hits": hits,
+            "latency_ms": latency_ms,
+            "mode": mode_norm,
+            "total_matches": len(hits),
+        }
+
+
+def live_rag_store(db_dir: Path | str | None = None) -> LanceRAGStore | CloudBM25RAGStore | None:
+    """Return the active LanceDB RAG store if initialized on disk, or lightweight cloud BM25 fallback."""
     if os.environ.get("VOICEOPS_RAG_ENABLED", "1").strip().lower() in {"0", "false", "no"}:
         return None
     target = Path(db_dir) if db_dir is not None else rag_root()
-    if not target.exists():
-        return None
-    try:
-        import lancedb  # noqa: F401
-    except ImportError:
-        return None
-    with _RAG_LOCK:
-        store = _RAG_CACHE.get(target)
-        if store is None:
-            store = LanceRAGStore(target)
-            _RAG_CACHE[target] = store
-        return store if store.is_ready() else None
+    if target.exists():
+        try:
+            import lancedb  # noqa: F401
+        except ImportError:
+            pass
+        else:
+            with _RAG_LOCK:
+                store = _RAG_CACHE.get(target)
+                if not isinstance(store, LanceRAGStore):
+                    store = LanceRAGStore(target)
+                    _RAG_CACHE[target] = store
+                if store.is_ready():
+                    return store
+    cloud_mode = os.environ.get("VOICEOPS_CLOUD_DEMO", "").strip() == "1"
+    if db_dir is None and (cloud_mode or (target.parent / "cloud_chunks.json").is_file()):
+        cloud_key = target.parent / "__cloud__"
+        with _RAG_LOCK:
+            store = _RAG_CACHE.get(cloud_key)
+            if not isinstance(store, CloudBM25RAGStore):
+                store = CloudBM25RAGStore(target.parent)
+                _RAG_CACHE[cloud_key] = store
+            return store if store.is_ready() else None
+    return None

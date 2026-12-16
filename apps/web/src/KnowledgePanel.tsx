@@ -481,7 +481,7 @@ export function KnowledgePanel({ onSelectPrompt }: { onSelectPrompt?: (phrase: s
                       Provenance: <strong>{ragStats.okf_verified ? "OKF SHA-256 ✓" : "Indexed"}</strong>
                     </span>
                     <span className="telemetry-pill">
-                      Index: <strong>{ragStats.vector_index ?? "IVF_HNSW_SQ"} + BM25</strong>
+                      Index: <strong>{ragStats.engine === "okf-bm25" ? (ragStats.vector_index ?? "OKF-BM25 (Cloud)") : `${ragStats.vector_index ?? "IVF_HNSW_SQ"} + BM25`}</strong>
                     </span>
                     {ragLatency !== null && (
                       <span className="telemetry-pill">

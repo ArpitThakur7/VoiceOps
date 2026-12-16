@@ -1,6 +1,8 @@
 """Local FastAPI server with one-session admission and explicit cleanup."""
 import asyncio
 from contextlib import asynccontextmanager, suppress
+from functools import lru_cache
+import json
 import logging
 import os
 import sys
@@ -15,7 +17,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from loguru import logger as pipeline_logger
 
-from voiceops.config import LLM_URL, WEB_DIST, missing_assets
+from voiceops.config import LLM_URL, ROOT, WEB_DIST, missing_assets
 from voiceops import database
 from voiceops.bookings import BookingError, BookingStore
 from voiceops.workflow import BookingWorkflow, database_call
@@ -166,9 +168,136 @@ async def _prewarm_speech():
         logger.warning("Background speech prewarm skipped", exc_info=True)
 
 
+def _is_cloud_demo() -> bool:
+    return os.environ.get("VOICEOPS_CLOUD_DEMO", "").strip() == "1"
+
+
+def _cloud_mode_only() -> bool:
+    return _is_cloud_demo() and not database.healthy()
+
+
+def _allowed_hosts() -> list[str]:
+    configured = [item.strip() for item in os.environ.get("VOICEOPS_ALLOWED_HOSTS", "").split(",") if item.strip()]
+    if configured:
+        return list(dict.fromkeys(["localhost", "127.0.0.1", "testserver", *configured]))
+    if _is_cloud_demo() or os.environ.get("RENDER"):
+        # Render internal health checks send pod IP Host headers; edge proxy handles public host routing.
+        return ["*"]
+    hosts = ["localhost", "127.0.0.1", "testserver"]
+    render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+    if render_host:
+        hosts.append(render_host)
+    return list(dict.fromkeys(hosts))
+
+
+@lru_cache(maxsize=1)
+def _load_static_okf():
+    from voiceops.okf import OKF_ROOT, load_bundle
+    return load_bundle(OKF_ROOT, project_root=ROOT)
+
+
+def _load_static_okf_bundle():
+    return _load_static_okf()["documents"]
+
+
+@lru_cache(maxsize=1)
+def _cloud_manual_passages() -> dict[str, tuple[dict, bytes]]:
+    from hashlib import sha256
+    from uuid import NAMESPACE_URL, uuid5
+
+    passages_by_id: dict[str, tuple[dict, bytes]] = {}
+    for manual in _load_static_okf()["manuals"]:
+        pdf_bytes = manual["pdf_path"].read_bytes()
+        checksum = sha256(pdf_bytes).hexdigest()
+        for spec in manual["passages"]:
+            context = [manual["model_id"], manual["revision"], checksum, spec["page"], spec["section"], spec["text"]]
+            pid = uuid5(NAMESPACE_URL, json.dumps(context, ensure_ascii=False)).hex
+            row = {
+                "passage_id": pid,
+                "model_id": manual["model_id"],
+                "revision": manual["revision"],
+                "sha256": checksum,
+                "page": spec["page"],
+                "section": spec["section"],
+                "text": spec["text"],
+                "error_code": spec.get("error_code"),
+                "steps": [{"id": f"{pid}.{i}", "text": step} for i, step in enumerate(spec["steps"], 1)],
+            }
+            passages_by_id[pid] = (row, pdf_bytes)
+    return passages_by_id
+
+
+def _cloud_okf_list() -> list[dict]:
+    docs = _load_static_okf_bundle()
+    return [
+        {
+            "path": doc.path,
+            "doc_type": doc.doc_type,
+            "title": doc.title,
+            "tags": list(doc.tags),
+            "metadata": doc.metadata,
+            "sha256": doc.sha256,
+            "updated_at": str(doc.metadata.get("timestamp") or ""),
+        }
+        for doc in sorted(docs.values(), key=lambda d: d.path)
+    ]
+
+
+def _cloud_okf_doc(doc_path: str) -> dict | None:
+    clean = doc_path.strip().lstrip("/")
+    doc = _load_static_okf_bundle().get(clean)
+    if not doc:
+        return None
+    return {
+        "path": doc.path,
+        "doc_type": doc.doc_type,
+        "title": doc.title,
+        "tags": list(doc.tags),
+        "metadata": doc.metadata,
+        "body": doc.body,
+        "sha256": doc.sha256,
+        "updated_at": str(doc.metadata.get("timestamp") or ""),
+    }
+
+
+def _showcase_dir():
+    dist_dir = WEB_DIST / "showcase"
+    return dist_dir if (dist_dir / "index.json").is_file() else (ROOT / "apps" / "web" / "public" / "showcase")
+
+
+def _cloud_showcase_index() -> list[dict]:
+    index = _showcase_dir() / "index.json"
+    if not index.is_file():
+        return []
+    return json.loads(index.read_text(encoding="utf-8")).get("sessions", [])
+
+
+def _cloud_showcase_session(session_id: str) -> dict | None:
+    if not re_uuid_safe(session_id):
+        return None
+    path = _showcase_dir() / f"{session_id}.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _cloud_showcase_trace(session_id: str) -> dict | None:
+    if not re_uuid_safe(session_id):
+        return None
+    path = _showcase_dir() / f"{session_id}.otel.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def re_uuid_safe(value: str) -> bool:
+    return bool(value) and value.replace("-", "").isalnum()
+
+
 @asynccontextmanager
 async def lifespan(app):
-    enabled = getattr(app.state, "recovery_enabled", True)
+    cloud_only = await asyncio.to_thread(_cloud_mode_only)
+    enabled = getattr(app.state, "recovery_enabled", True) and not cloud_only
     recovery = asyncio.create_task(RecoveryWorker().run()) if enabled else None
     prewarm = asyncio.create_task(_prewarm_speech()) if enabled else None
     try:
@@ -183,7 +312,7 @@ async def lifespan(app):
 
 
 app = FastAPI(title="VoiceOps", lifespan=lifespan)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=_allowed_hosts())
 
 
 @app.exception_handler(BookingError)
@@ -201,15 +330,26 @@ def session_workflow(session_id):
 @app.middleware("http")
 async def local_origin_only(request: Request, call_next):
     origin = request.headers.get("origin")
-    if origin and origin not in {"http://localhost:8080", "http://127.0.0.1:8080", "http://localhost:5173", "http://127.0.0.1:5173"}:
-        return JSONResponse({"detail": "Open VoiceOps from its local address."}, status_code=403)
+    if origin:
+        allowed_origins = {"http://localhost:8080", "http://127.0.0.1:8080", "http://localhost:5173", "http://127.0.0.1:5173"}
+        render_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+        if render_url:
+            allowed_origins.add(render_url)
+        host = request.headers.get("host", "")
+        same_cloud_origin = (_is_cloud_demo() or bool(os.environ.get("RENDER"))) and host and origin in {
+            f"https://{host}",
+            f"http://{host}",
+        }
+        if origin not in allowed_origins and not same_cloud_origin:
+            return JSONResponse({"detail": "Open VoiceOps from its local address."}, status_code=403)
     return await call_next(request)
 
 
 @app.get("/api/status")
 async def status():
     missing = missing_assets()
-    ready = await llm_ready()
+    cloud_demo = _is_cloud_demo()
+    ready = False if cloud_demo and missing else await llm_ready()
     db_ready = await asyncio.to_thread(database.healthy)
     okf_documents = 0
     rag_chunks = 0
@@ -218,12 +358,16 @@ async def status():
         from voiceops.manuals import ManualLibrary
         with suppress(BookingError):
             okf_documents = len(await database_call(ManualLibrary().okf_documents))
+    elif cloud_demo:
+        with suppress(Exception):
+            okf_documents = len(await asyncio.to_thread(_cloud_okf_list))
     with suppress(Exception):
         rag = await asyncio.to_thread(get_rag_store().stats)
         rag_chunks = int(rag.get("total_chunks") or 0)
         rag_docs = int(rag.get("total_docs") or 0)
     return {"ready": not missing and ready and db_ready, "missing_assets": missing, "llm_ready": ready,
             "database_ready": db_ready,
+            "cloud_demo": cloud_demo,
             "multilingual_ready": not missing_assets("hinglish"),
             "okf_documents": okf_documents,
             "rag_chunks": rag_chunks,
@@ -296,11 +440,18 @@ async def receiver_audio(session_id: str, response_id: int):
 
 @app.get("/api/history")
 async def history():
+    if await asyncio.to_thread(_cloud_mode_only):
+        return {"sessions": await asyncio.to_thread(_cloud_showcase_index)}
     return {"sessions": await database_call(timeline.recent)}
 
 
 @app.get("/api/manuals/passages/{passage_id}")
 async def manual_passage(passage_id: str):
+    if await asyncio.to_thread(_cloud_mode_only):
+        found = await asyncio.to_thread(lambda: _cloud_manual_passages().get(passage_id))
+        if not found:
+            raise HTTPException(404, "This approved manual passage could not be found.")
+        return found[0]
     from voiceops.manuals import ManualLibrary
     passage = await database_call(ManualLibrary().passage, passage_id)
     if not passage:
@@ -310,6 +461,11 @@ async def manual_passage(passage_id: str):
 
 @app.get("/api/manuals/passages/{passage_id}/pdf")
 async def manual_pdf(passage_id: str):
+    if await asyncio.to_thread(_cloud_mode_only):
+        found = await asyncio.to_thread(lambda: _cloud_manual_passages().get(passage_id))
+        if not found:
+            raise HTTPException(404, "This manual revision could not be found.")
+        return Response(found[1], media_type="application/pdf", headers={"X-Content-Type-Options": "nosniff"})
     from voiceops.manuals import ManualLibrary
     pdf = await database_call(ManualLibrary().pdf, passage_id)
     if pdf is None:
@@ -319,12 +475,19 @@ async def manual_pdf(passage_id: str):
 
 @app.get("/api/knowledge")
 async def knowledge_index():
+    if await asyncio.to_thread(_cloud_mode_only):
+        return {"documents": await asyncio.to_thread(_cloud_okf_list)}
     from voiceops.manuals import ManualLibrary
     return {"documents": await database_call(ManualLibrary().okf_documents)}
 
 
 @app.get("/api/knowledge/{doc_path:path}")
 async def knowledge_document(doc_path: str):
+    if await asyncio.to_thread(_cloud_mode_only):
+        doc = await asyncio.to_thread(_cloud_okf_doc, doc_path)
+        if not doc:
+            raise HTTPException(404, "OKF document not found.")
+        return doc
     from voiceops.manuals import ManualLibrary
     doc = await database_call(ManualLibrary().okf_document, doc_path)
     if not doc:
@@ -417,6 +580,11 @@ async def rag_search(
 
 @app.get("/api/history/{session_id}")
 async def replay(session_id: str):
+    if await asyncio.to_thread(_cloud_mode_only):
+        saved = await asyncio.to_thread(_cloud_showcase_session, session_id)
+        if saved is None:
+            raise HTTPException(404, "No saved conversation with this ID.")
+        return saved
     saved = await database_call(timeline.read, session_id)
     if saved is None:
         raise HTTPException(404, "No saved conversation with this ID.")
@@ -425,6 +593,11 @@ async def replay(session_id: str):
 
 @app.get("/api/history/{session_id}/trace")
 async def replay_trace(session_id: str):
+    if await asyncio.to_thread(_cloud_mode_only):
+        trace = await asyncio.to_thread(_cloud_showcase_trace, session_id)
+        if trace is None:
+            raise HTTPException(404, "No saved conversation with this ID.")
+        return trace
     saved = await database_call(timeline.read, session_id)
     if saved is None:
         raise HTTPException(404, "No saved conversation with this ID.")
@@ -433,11 +606,15 @@ async def replay_trace(session_id: str):
 
 @app.get("/api/bookings")
 async def bookings():
+    if await asyncio.to_thread(_cloud_mode_only):
+        return {"bookings": [], "demo": True, "cloud_demo": True}
     return {"bookings": await database_call(BookingStore().recent), "demo": True}
 
 
 @app.get("/api/cases")
 async def list_cases():
+    if await asyncio.to_thread(_cloud_mode_only):
+        return {"cases": []}
     return {"cases": await database_call(CaseStore(database.connect).recent)}
 
 
@@ -501,6 +678,8 @@ async def request_operator(session_id: str, body: HandoffRequest):
 
 @app.get("/api/handoffs")
 async def operator_queue():
+    if await asyncio.to_thread(_cloud_mode_only):
+        return {"handoffs": []}
     return {"handoffs": await database_call(handoffs.queue)}
 
 

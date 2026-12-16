@@ -75,6 +75,7 @@ nav a[aria-current], nav a:hover { color: #fff8ed; background: #f4ede021; }
 .system-status:hover { background: #1c2c4ccc; border-color: #f4ede066; }
 .system-status i,.mode-tag i { width: 7px; height: 7px; border-radius: 50%; background: #b68a42; }
 .system-status[data-ready="true"] i { background: #9bdfad; box-shadow: 0 0 0 3px #9bdfad24; }
+.system-status[data-cloud="true"] i { background: #74b8ff; box-shadow: 0 0 0 3px #74b8ff28; }
 .health-popover { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(320px, calc(100vw - 28px)); background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 14px; box-shadow: 0 16px 38px #0912234d; text-align: left; }
 .health-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; }
 .health-refresh { background: #ebe7de; border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; font-size: 11px; color: var(--ink); }

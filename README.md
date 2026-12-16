@@ -10,7 +10,7 @@ Troubleshoot appliances from SHA-256-verified OKF manuals and an 11,203-chunk OK
 ![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![LanceDB + OKF RAG](https://img.shields.io/badge/RAG-3%2C133_OKF_Docs_%C2%B7_11%2C203_Chunks-2E8B57?style=flat-square)
 ![OpenTelemetry](https://img.shields.io/badge/Telemetry-OTLP%2FJSON_Traces-7C3AED?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-150_Py_%2B_14_TS-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-151_Py_%2B_14_TS-16A34A?style=flat-square)
 
 [**Watch 32s Manual Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-manual-support-v1)
 &nbsp;·&nbsp; [**Watch 90s Booking & Handoff Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1)
@@ -139,7 +139,7 @@ All benchmarks ran locally on Windows 11 (16 GB RAM, NVIDIA RTX 4050 6 GB VRAM) 
 
 | Suite | Baseline (`dd1b356`) | Latest | Notes & Tradeoffs |
 | --- | --- | --- | --- |
-| **Backend & Frontend Unit Suites** | `127` Py + `11` TS passed | **`150` Py + `14` TS passed** | `0` skipped/failed; covers OKF compiler & SHA-256 vault, 3D math/picking, LanceDB RAG routes/citations, DSP, SmartTurn, OTLP |
+| **Backend & Frontend Unit Suites** | `127` Py + `11` TS passed | **`151` Py + `14` TS passed** | `0` skipped/failed; covers OKF compiler & SHA-256 vault, Cloud BM25/Render mode, 3D math/picking, LanceDB RAG routes/citations, DSP, SmartTurn, OTLP |
 | **11,203-Chunk OKF-Verified RAG (`setup_rag_database.py`)** | `—` (`20` OKF docs only) | **Hybrid `8/8` (`13.46 ms` mean / `19.14 ms` P95)** | `3,133` validated OKF docs across `12` category hubs; FTS `8/8` (`14.0 ms` / `64.36 ms`); Vector `8/8` (`13.28 ms` / `31.12 ms`) |
 | **Held-Out EN OKF Retrieval (40 queries)** | Lexical `39/40` · MiniLM `40/40` (`197.6 ms` P95) | MiniLM **`40/40`** (`106.5 ms` P95) · **E5 `40/40` (`164.9 ms` P95)** | Single-hit FTS fast-path cut MiniLM P95 by `46%`; `0` wrong-model/stale/unapproved |
 | **Hindi/Hinglish OKF Retrieval (12 queries)** | Lexical `8/12` (`2/6` paraphrase) | **E5 Hybrid `11/12` (`5/6` paraphrase, `200.4 ms` P95)** | `+37.5 pp` answerable Hindi recall (`7/8` vs. `4/8`); missed `ml-bright-hi` at strict `0.82` gate (`87.5% < 90%`) |
@@ -174,6 +174,14 @@ cd VoiceOps
 ```
 
 Open [http://127.0.0.1:8080](http://127.0.0.1:8080), wait for **System online**, explore the **3D Core** visualizer or **Knowledge & Vector RAG database**, select **Auto · English + Hindi / Hinglish**, and click **Start conversation** (**Ctrl+C** stops all local processes).
+
+### Deploy Free on Render (Cloud Preview)
+
+Deploy the FastAPI + React 3D Studio backend as a **Render Free Web Service** using the included [`render.yaml`](render.yaml) Blueprint and [`Dockerfile`](Dockerfile) (`VOICEOPS_CLOUD_DEMO=1`):
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/ArpitThakur7/VoiceOps)
+
+Or in the [Render Dashboard](https://dashboard.render.com/): **New + → Blueprint** (or **Web Service**) → connect `ArpitThakur7/VoiceOps`. Render builds the React bundle and lightweight [`requirements-render.txt`](requirements-render.txt) image, compiles the offline SHA-256 OKF + BM25 index (`scripts/setup_rag_database.py --cloud-only`), and serves the interactive **3D Core Studio**, **OKF Vault Explorer**, **Cloud BM25 search**, **manual PDF provenance**, and **OTLP Replay** well within Render Free's `512 MB` RAM limit without needing a 30-day expiring Postgres instance (or optionally attach `DATABASE_URL`). Live microphone WebRTC inference (`Qwen3-4B`, `Whisper`, `Kokoro`, `11,203`-chunk LanceDB) runs strictly locally on GPU/CPU hardware.
 
 ### Static Read-Only Showcase Mode (No GPU / Backend Required)
 
