@@ -245,7 +245,8 @@ async def test_rag_voice_routing_grounds_open_appliance_without_bypassing_aster_
 def test_compile_okf_rag_vault_validates_graph_and_api(tmp_path, monkeypatch):
     from voiceops.okf import OKF_ROOT
 
-    local_tmp = Path("runtime/rag/_test_okf")
+    local_root = Path("runtime/rag/_test_okf")
+    local_tmp = local_root / "okf"
     guides = [
         {
             "doc_id": "ifixit-appliance:42",
@@ -260,7 +261,7 @@ def test_compile_okf_rag_vault_validates_graph_and_api(tmp_path, monkeypatch):
         }
     ]
     import shutil
-    shutil.rmtree(local_tmp, ignore_errors=True)
+    shutil.rmtree(local_root, ignore_errors=True)
     try:
         compiled = compile_rag_okf_bundle(guides, okf_dir=local_tmp, core_okf_dir=OKF_ROOT, validate=True)
         assert compiled["guide_documents"] == 1
@@ -292,7 +293,7 @@ def test_compile_okf_rag_vault_validates_graph_and_api(tmp_path, monkeypatch):
             assert idx["ready"] is True and idx["total"] == 1
             assert client.get("/api/rag/okf/missing/doc.md").status_code == 404
     finally:
-        shutil.rmtree(local_tmp, ignore_errors=True)
+        shutil.rmtree(local_root, ignore_errors=True)
 
 
 def test_live_lancedb_rag_database_serves_english_and_hinglish_queries():
