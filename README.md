@@ -3,14 +3,14 @@
 # VoiceOps
 
 **A local-first bilingual voice AI agent built for real-time interruption, deterministic state, 3D studio telemetry, and hybrid RAG.**  
-Troubleshoot appliances from SHA-256-verified OKF manuals and an 11,207-chunk local LanceDB repair database, resume open cases across calls in English, Hindi, or Hinglish, and confirm crash-safe technician visits by voice—on a single 6 GB VRAM laptop.
+Troubleshoot appliances from SHA-256-verified OKF manuals and an 11,203-chunk OKF-compiled LanceDB repair vault, resume open cases across calls in English, Hindi, or Hinglish, and confirm crash-safe technician visits by voice—on a single 6 GB VRAM laptop.
 
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19_%2B_TypeScript-61DAFB?style=flat-square&logo=react&logoColor=111827)
 ![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?style=flat-square&logo=postgresql&logoColor=white)
-![LanceDB + E5 RAG](https://img.shields.io/badge/RAG-LanceDB_11%2C207_Chunks_%2B_OKF-2E8B57?style=flat-square)
+![LanceDB + OKF RAG](https://img.shields.io/badge/RAG-3%2C133_OKF_Docs_%C2%B7_11%2C203_Chunks-2E8B57?style=flat-square)
 ![OpenTelemetry](https://img.shields.io/badge/Telemetry-OTLP%2FJSON_Traces-7C3AED?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-149_Py_%2B_14_TS-16A34A?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-150_Py_%2B_14_TS-16A34A?style=flat-square)
 
 [**Watch 32s Manual Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-manual-support-v1)
 &nbsp;·&nbsp; [**Watch 90s Booking & Handoff Demo**](https://github.com/ArpitThakur7/VoiceOps/releases/tag/voiceops-portfolio-v1)
@@ -31,7 +31,7 @@ Troubleshoot appliances from SHA-256-verified OKF manuals and an 11,207-chunk lo
 | Capability | What VoiceOps Does |
 | --- | --- |
 | **Interactive 3D Voice Studio** | Zero-dependency 3D spatial engine ([`VoiceVisual.tsx`](apps/web/src/VoiceVisual.tsx) + [`spatial3d.ts`](apps/web/src/spatial3d.ts)) renders an audio-reactive 144-vertex Fibonacci voice sphere, 3 inclined orbital planes, phase shockwaves, drag/zoom camera controls, clickable 6-stage pipeline nodes (`DSP`, `TURN`, `STT`, `RAG`, `LLM`, `TTS`), a 6-sided 3D inference drum ([`StudioGraphics.tsx`](apps/web/src/StudioGraphics.tsx)), and pointer-tracked card tilt—all honoring `[data-motion="off"]` and `prefers-reduced-motion: reduce`. |
-| **11,207-Chunk LanceDB Hybrid RAG** | [`LanceRAGStore`](backend/voiceops/rag_store.py) indexes **3,121 open repair guides & OKF docs** (`11,207` chunks, `57.18 MB` compacted on disk) from [`MyFixit-Dataset`](https://github.com/rub-ksv/MyFixit-Dataset), `knowledge/`, and bilingual Hinglish FAQs using `IVF_HNSW_SQ(cosine)` vectors (`multilingual-e5-small`), Tantivy BM25 FTS, and RRF reranking (`9.18 ms` mean / `15.78 ms` P95). Searchable interactively in [`KnowledgePanel`](apps/web/src/KnowledgePanel.tsx) and grounded safely in voice calls via [`BookingLLM._rag_answer`](backend/voiceops/booking_agent.py). |
+| **11,203-Chunk OKF-Verified LanceDB RAG** | [`rag_okf.py`](backend/voiceops/rag_okf.py) + [`LanceRAGStore`](backend/voiceops/rag_store.py) compile all [`MyFixit-Dataset`](https://github.com/rub-ksv/MyFixit-Dataset) repair guides, `knowledge/`, and Hinglish FAQs into a validated **3,133-file OKF Markdown graph** (`runtime/rag/okf/`) before embedding `11,203` SHA-256-stamped chunks (`IVF_HNSW_SQ` + Tantivy BM25 + RRF, `13.46 ms` mean). Browse interactively in [`KnowledgePanel`](apps/web/src/KnowledgePanel.tsx) or receive clickable OKF citations directly in voice replies via [`BookingLLM._rag_answer`](backend/voiceops/booking_agent.py). |
 | **OKF PDF Provenance + E5 Manuals** | Reviewed service manuals stay strictly governed inside a Git-tracked [OKF Markdown bundle](knowledge/index.md) validated against physical PDF SHA-256 checksums. [`HybridManualLibrary`](backend/voiceops/manual_semantic.py) preserves unambiguous single-hit English FTS matches and uses `multilingual-e5-small` RRF fallback (`11/12` vs. `8/12` lexical on Hindi/Hinglish). |
 | **Real-Time DSP & Echo-Aware Gate** | Pure-NumPy [`AudioDenoiserGate`](backend/voiceops/audio_dsp.py) runs inline after WebRTC ingress (`~55 µs/frame`), stripping DC / sub-75 Hz mains hum (`-92.3%` RMS), dampening stationary fan noise, and suppressing speaker bleed (`78 → 0` false Silero VAD triggers during `bot_speaking`) while passing human barge-in. |
 | **Smart-Turn Endpointing & Prefetch** | [`SmartTurnTimeout`](backend/voiceops/turn_policy.py) adapts pause windows (`1.15 s` EN / `1.35 s` HI on incomplete clauses vs. `0.55 s` EN / `0.70 s` HI on completed sentences) and speculatively warms passages and booking catalogs while STT finalizes. |
@@ -93,7 +93,7 @@ flowchart TD
 Built directly in TypeScript and Canvas 2D projection ([`spatial3d.ts`](apps/web/src/spatial3d.ts), [`VoiceVisual.tsx`](apps/web/src/VoiceVisual.tsx), [`StudioMotion.tsx`](apps/web/src/StudioMotion.tsx), [`StudioGraphics.tsx`](apps/web/src/StudioGraphics.tsx)) with zero external WebGL bundle bloat (`~319 kB` compiled JS):
 
 - **`3D Core` Spatial Orb + `Orbit` / `Ribbon` / `Aurora`:** 144 Fibonacci geodesic vertices react live to `low`/`mid`/`high` Web Audio bands alongside 3 tilted orbital rings and barge-in shockwaves. Drag anywhere to orbit, adjust zoom (`-` / `Reset` / `+`), or double-click to reset.
-- **Interactive Stage Nodes & 6-Sided 3D Pipeline Drum:** Click any orbiting jewel (`DSP`, `TURN`, `STT`, `RAG`, `LLM`, `TTS`) inside the viewport—or flip through all 6 stages on the hexagonal 3D `Inference pipeline` drum below—to inspect live active runtime stats (`LanceDB + E5 (11,207)`, Whisper, Qwen3, Kokoro).
+- **Interactive Stage Nodes & 6-Sided 3D Pipeline Drum:** Click any orbiting jewel (`DSP`, `TURN`, `STT`, `RAG`, `LLM`, `TTS`) inside the viewport—or flip through all 6 stages on the hexagonal 3D `Inference pipeline` drum below—to inspect live active runtime stats (`LanceDB + E5 (11,203)`, Whisper, Qwen3, Kokoro).
 - **Accessible & Motion-Safe:** Pointer perspective tilt (`.tilt-surface`), specular highlights, liquid heading lens, and 3D transforms automatically disable under **Pause animation** (`data-motion="off"`), `@media(prefers-reduced-motion: reduce)`, and coarse touch pointers.
 
 ### Local Stack Budget (16 GB RAM · RTX 4050 6 GB VRAM)
@@ -104,7 +104,7 @@ Built directly in TypeScript and Canvas 2D projection ([`spatial3d.ts`](apps/web
 | **DSP & Endpointing** | [`AudioDenoiserGate`](backend/voiceops/audio_dsp.py) + [`SmartTurnTimeout`](backend/voiceops/turn_policy.py) | CPU | Causal 75 Hz HPF, speaker-bleed attenuation, clause-aware timeouts & cache prefetch |
 | **Speech Recognition** | `faster-whisper` (`small.en` / `small`) | CPU/CUDA (`int8`) | Single cached model in memory (`gc.collect()` on EN ↔ HI switch); no hotword hallucination bias |
 | **Reasoning & Tools** | `Qwen3-4B-Q4_K_M` via `llama.cpp` `b12921` | GPU (`-ngl 99`, Port `8081`) | 4,096 ctx, thinking disabled, constrained JSON & read/draft tools only ([ADR 0001](docs/adr/0001-zero-write-tool-outbox.md)) |
-| **Vector RAG DB (Large)** | [`LanceRAGStore`](backend/voiceops/rag_store.py) (`lancedb 0.42.1`) | Disk + CPU ONNX | `11,207` chunks / `3,121` guides (`57.18 MB`), `IVF_HNSW_SQ(cosine)` + Tantivy BM25 + RRF fusion (`9.18 ms` mean) |
+| **Vector RAG DB (Large)** | [`rag_okf.py`](backend/voiceops/rag_okf.py) + [`LanceRAGStore`](backend/voiceops/rag_store.py) (`lancedb 0.42.1`) | Disk + CPU ONNX | `3,133` OKF files → `11,203` SHA-256-verified chunks, `IVF_HNSW_SQ(cosine)` + Tantivy BM25 + RRF (`13.46 ms` mean) |
 | **OKF Manual Retrieval** | PostgreSQL FTS + `multilingual-e5-small` INT8 | CPU ONNX (`118 MB`) | Single-hit FTS fast-path + RRF semantic fallback ([ADR 0003](docs/adr/0003-okf-provenance-and-hybrid-rag.md)) |
 | **Speech Synthesis** | `Kokoro-82M v1.0` ONNX + [`HindiEnglishTokenizer`](backend/voiceops/pronunciation.py) | CPU (`af_heart` / `hf_alpha`) | Response-owned frames synced to playout drain (`SpokenTextAligner`) |
 | **Frontend & Traces** | React 19 Studio + [`telemetry.py`](backend/voiceops/telemetry.py) | Port `8080` / Static | 3D Core & RAG Explorer UI, `/api/rag/*`, `/api/history/{id}/trace`, waterfall bars, `?demo=1` static showcase |
@@ -128,8 +128,8 @@ VoiceOps separates **strictly audited service manuals** from **open-world repair
    ```
    On startup or `scripts/manual_library.py sync-okf`, [`okf.py`](backend/voiceops/okf.py) validates frontmatter, internal links, and physical PDF SHA-256 excerpts before activating PostgreSQL records.
 
-2. **Large Embedded LanceDB Database (`runtime/rag/lancedb`, gitignored & reproducible):**
-   Built via `scripts/setup_rag_database.py --benchmark` over open [`rub-ksv/MyFixit-Dataset`](https://github.com/rub-ksv/MyFixit-Dataset) repair guides (`Appliance`, `Household`, `Electronics`), synced `OKF` documents, and bilingual Hinglish troubleshooting FAQs (`11,207` chunks across `3,121` documents). Queryable via `GET /api/rag/stats`, `GET /api/rag/search?mode=hybrid|vector|fts`, the **Vector RAG DB** tab in `#knowledge`, and non-Aster voice questions cleanly without touching reviewed `Aster D100`/`D200` procedures.
+2. **Unified OKF RAG Vault & Embedded LanceDB (`runtime/rag/okf` + `runtime/rag/lancedb`, gitignored & reproducible):**
+   `scripts/setup_rag_database.py --benchmark` compiles open [`rub-ksv/MyFixit-Dataset`](https://github.com/rub-ksv/MyFixit-Dataset) repair guides (`Appliance`, `Household`, `Electronics`), mirrored `knowledge/` docs, and bilingual Hinglish troubleshooting FAQs into a validated **3,133-file OKF Markdown graph** across 12 category hubs (`okf.load_bundle`), then chunks those verified documents into **11,203 LanceDB vector + BM25 rows** carrying `okf_path` and `okf_sha256`. Browse via **Vector RAG DB** (`Inspect OKF doc`) or **OKF Vault Explorer** in `#knowledge` and `/api/rag/okf/{path}`, with voice replies attaching SHA-256-verified OKF source cards without altering `Aster D100`/`D200` procedures.
 
 ---
 
@@ -137,10 +137,10 @@ VoiceOps separates **strictly audited service manuals** from **open-world repair
 
 All benchmarks ran locally on Windows 11 (16 GB RAM, NVIDIA RTX 4050 6 GB VRAM) using synthetic `Kokoro` WebRTC callers, isolated PostgreSQL schemas, and [GitHub Actions CI](.github/workflows/ci.yml) validation.
 
-| Suite | Baseline (`dd1b356`) | Latest (`a75e0f8`) | Notes & Tradeoffs |
+| Suite | Baseline (`dd1b356`) | Latest | Notes & Tradeoffs |
 | --- | --- | --- | --- |
-| **Backend & Frontend Unit Suites** | `127` Py + `11` TS passed | **`149` Py + `14` TS passed** | `0` skipped/failed; covers 3D math/picking, LanceDB RAG routes/routing, DSP, SmartTurn, OTLP, waterfall, single-pass JSON |
-| **11,207-Chunk Hybrid RAG (`setup_rag_database.py`)** | `—` (`20` OKF docs only) | **Hybrid `8/8` (`9.18 ms` mean / `15.78 ms` P95)** | `3,121` guides (`57.18 MB` compacted); FTS `8/8` (`8.71 ms` / `49.23 ms` cold); Vector `8/8` (`90.95 ms` / `675.39 ms` cold ONNX load) |
+| **Backend & Frontend Unit Suites** | `127` Py + `11` TS passed | **`150` Py + `14` TS passed** | `0` skipped/failed; covers OKF compiler & SHA-256 vault, 3D math/picking, LanceDB RAG routes/citations, DSP, SmartTurn, OTLP |
+| **11,203-Chunk OKF-Verified RAG (`setup_rag_database.py`)** | `—` (`20` OKF docs only) | **Hybrid `8/8` (`13.46 ms` mean / `19.14 ms` P95)** | `3,133` validated OKF docs across `12` category hubs; FTS `8/8` (`14.0 ms` / `64.36 ms`); Vector `8/8` (`13.28 ms` / `31.12 ms`) |
 | **Held-Out EN OKF Retrieval (40 queries)** | Lexical `39/40` · MiniLM `40/40` (`197.6 ms` P95) | MiniLM **`40/40`** (`106.5 ms` P95) · **E5 `40/40` (`164.9 ms` P95)** | Single-hit FTS fast-path cut MiniLM P95 by `46%`; `0` wrong-model/stale/unapproved |
 | **Hindi/Hinglish OKF Retrieval (12 queries)** | Lexical `8/12` (`2/6` paraphrase) | **E5 Hybrid `11/12` (`5/6` paraphrase, `200.4 ms` P95)** | `+37.5 pp` answerable Hindi recall (`7/8` vs. `4/8`); missed `ml-bright-hi` at strict `0.82` gate (`87.5% < 90%`) |
 | **Noisy-SNR & Echo Bleed (`evaluate_robustness.py`)** | `78` bleed VAD triggers · `0.2173` hum RMS · HI WER `0.413 / 0.367 / 0.458` | **`0` bleed triggers** · **`0.0168` hum RMS** · **HI WER `0.367 / 0.290 / 0.413`** | `-100%` self-echo triggers (`70` real barge-in triggers retained); `0.0` EN WER across all SNRs; `4/4` adversarial guards |

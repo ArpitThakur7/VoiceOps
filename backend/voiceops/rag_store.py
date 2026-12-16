@@ -50,6 +50,9 @@ class RAGChunk:
     text: str
     steps: tuple[str, ...]
     tools: tuple[str, ...]
+    okf_path: str = ""
+    okf_sha256: str = ""
+    okf_doc_type: str = "okf_repair_guide"
 
     def to_row(self, vector: list[float]) -> dict[str, Any]:
         return {
@@ -65,6 +68,9 @@ class RAGChunk:
             "text": self.text,
             "steps_json": json.dumps(list(self.steps), ensure_ascii=False),
             "tools_json": json.dumps(list(self.tools), ensure_ascii=False),
+            "okf_path": self.okf_path,
+            "okf_sha256": self.okf_sha256,
+            "okf_doc_type": self.okf_doc_type,
             "vector": vector,
         }
 
@@ -102,6 +108,9 @@ def chunk_guide(
     language: str = "en",
     steps_per_chunk: int = 3,
     max_chars: int = 620,
+    okf_path: str = "",
+    okf_sha256: str = "",
+    okf_doc_type: str = "okf_repair_guide",
 ) -> list[RAGChunk]:
     """Split a repair guide or document into bounded searchable chunks preserving guide context."""
     clean_title = _clean_text(title)
@@ -151,9 +160,55 @@ def chunk_guide(
                 text=full_text,
                 steps=tuple(picked),
                 tools=clean_tools,
+                okf_path=okf_path,
+                okf_sha256=okf_sha256,
+                okf_doc_type=okf_doc_type,
             )
         )
         chunk_num += 1
+    return chunks
+
+
+def chunk_okf_documents(documents: dict[str, Any]) -> list[RAGChunk]:
+    """Chunk validated OKF documents into LanceDB rows carrying OKF paths and SHA-256 checksums."""
+    from voiceops.rag_okf import extract_okf_rag_steps
+
+    chunks: list[RAGChunk] = []
+    for rel, doc in sorted(documents.items()):
+        if doc.doc_type in {"okf_index", "okf_log", "okf_category"}:
+            continue
+        meta = doc.metadata or {}
+        steps = extract_okf_rag_steps(doc)
+        if not steps:
+            continue
+        is_core = rel.startswith("core/")
+        model = str(meta.get("model") or meta.get("model_id") or doc.title)
+        raw_appliance = str(meta.get("appliance") or "").strip()
+        category = str(
+            meta.get("category")
+            or (raw_appliance.title() if raw_appliance else ("OKF Service Policy" if doc.doc_type == "service_policy" else "OKF Manuals"))
+        )
+        source = str(meta.get("source") or ("okf" if is_core else "okf-vault"))
+        tools = list(meta.get("tools") or doc.tags[:5])
+        doc_id = str(meta.get("doc_id") or f"okf:{rel}")
+        chunks.extend(
+            chunk_guide(
+                doc_id=doc_id,
+                source=source,
+                category=category,
+                model=model,
+                title=doc.title,
+                steps=steps,
+                tools=tools,
+                url=str(meta.get("url") or ""),
+                language=str(meta.get("language") or "en"),
+                steps_per_chunk=4 if is_core else 3,
+                max_chars=580,
+                okf_path=doc.path,
+                okf_sha256=doc.sha256,
+                okf_doc_type=doc.doc_type,
+            )
+        )
     return chunks
 
 
@@ -218,6 +273,9 @@ def _format_hit(row: dict[str, Any], *, mode: str) -> dict[str, Any]:
         "text": row["text"],
         "steps": steps,
         "tools": tools,
+        "okf_path": row.get("okf_path") or "",
+        "okf_sha256": row.get("okf_sha256") or "",
+        "okf_doc_type": row.get("okf_doc_type") or "okf_repair_guide",
         "score": round(score, 4),
         "mode": mode,
     }
@@ -272,8 +330,9 @@ class LanceRAGStore:
         *,
         replace: bool = True,
         batch_size: int = 64,
-        commit_batch: int = 1024,
+        commit_batch: int = 2048,
         build_vector_index: bool = True,
+        extra_stats: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         import lancedb
         from lancedb.index import FTS
@@ -310,7 +369,8 @@ class LanceRAGStore:
             pending_rows.clear()
 
         t_start = time.perf_counter()
-        for offset in range(0, len(chunks), batch_size):
+        total_chunks_in = len(chunks)
+        for offset in range(0, total_chunks_in, batch_size):
             batch = chunks[offset:offset + batch_size]
             vectors = encode_fn([chunk.text for chunk in batch])
             for chunk, vec in zip(batch, vectors):
@@ -320,6 +380,8 @@ class LanceRAGStore:
                 doc_ids.add(chunk.doc_id)
             if len(pending_rows) >= commit_batch:
                 flush()
+                done = min(offset + batch_size, total_chunks_in)
+                print(f"Embedded {done}/{total_chunks_in} OKF chunks...", flush=True)
         flush()
 
         assert table is not None
@@ -353,10 +415,12 @@ class LanceRAGStore:
             "dimension": 384,
             "total_chunks": total_rows,
             "total_docs": len(doc_ids),
+            "okf_verified": any(chunk.okf_sha256 for chunk in chunks[:10]),
             "categories": dict(sorted(categories.items(), key=lambda kv: (-kv[1], kv[0]))),
             "sources": dict(sorted(sources.items(), key=lambda kv: (-kv[1], kv[0]))),
             "disk_mb": _dir_size_mb(self.db_dir),
             "ingest_seconds": elapsed_s,
+            **(extra_stats or {}),
         }
         self.stats_path.parent.mkdir(parents=True, exist_ok=True)
         self.stats_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")

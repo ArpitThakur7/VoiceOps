@@ -8,7 +8,8 @@ import pytest
 from voiceops import server
 from voiceops.booking_agent import BookingLLM
 from voiceops.dialogue import Dialogue
-from voiceops.rag_store import LanceRAGStore, _filter_expression, chunk_guide, fts_query_text
+from voiceops.rag_okf import build_okf_manifest_index, compile_rag_okf_bundle, read_compiled_okf_document
+from voiceops.rag_store import LanceRAGStore, _filter_expression, chunk_guide, chunk_okf_documents, fts_query_text
 from voiceops.workflow import BookingWorkflow
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -154,6 +155,9 @@ async def test_rag_voice_routing_grounds_open_appliance_without_bypassing_aster_
                         "text": "Clean the lower drain trap and verify the door latch clicks firmly.",
                         "steps": ["Clean the lower drain trap and verify the door latch clicks firmly."],
                         "tools": ["Towel", "Flathead screwdriver"],
+                        "okf_path": "guides/hinglish-faq/washing-machine/washer-spin.md",
+                        "okf_sha256": "deadbeef1234567890abcdef",
+                        "okf_doc_type": "okf_repair_guide",
                         "score": 0.89,
                         "mode": mode,
                     }
@@ -221,6 +225,9 @@ async def test_rag_voice_routing_grounds_open_appliance_without_bypassing_aster_
     assert fake_rag.queries == [q1]
     assert "Kenmore Elite HE3 Washer" in captured[-1]
     assert any(ev["event"] == "tool_finished" and ev.get("name") == "search_knowledge_base" for ev in events)
+    assert dialogue.response.sources
+    assert dialogue.response.sources[0]["okf_path"] == "guides/hinglish-faq/washing-machine/washer-spin.md"
+    assert dialogue.response.sources[0]["checksum"] == "deadbeef1234567890abcdef"
 
     # Unbranded dishwasher error code MUST still require exact reviewed model label via ManualSupport
     q2 = "My dishwasher shows E24."
@@ -235,6 +242,59 @@ async def test_rag_voice_routing_grounds_open_appliance_without_bypassing_aster_
     assert len(fake_rag.queries) == 1
 
 
+def test_compile_okf_rag_vault_validates_graph_and_api(tmp_path, monkeypatch):
+    from voiceops.okf import OKF_ROOT
+
+    local_tmp = Path("runtime/rag/_test_okf")
+    guides = [
+        {
+            "doc_id": "ifixit-appliance:42",
+            "source": "ifixit-appliance",
+            "category": "Washing Machine",
+            "model": "Kenmore Elite HE3",
+            "title": "Relay Repair Guide",
+            "steps": ["Unplug the washer cleanly.", "Inspect relay solder joints."],
+            "tools": ["Torx T20"],
+            "url": "https://example.org/42",
+            "language": "en",
+        }
+    ]
+    import shutil
+    shutil.rmtree(local_tmp, ignore_errors=True)
+    try:
+        compiled = compile_rag_okf_bundle(guides, okf_dir=local_tmp, core_okf_dir=OKF_ROOT, validate=True)
+        assert compiled["guide_documents"] == 1
+        assert compiled["total_documents"] >= 20
+        chunks = chunk_okf_documents(compiled["documents"])
+        guide_chunks = [c for c in chunks if c.doc_id == "ifixit-appliance:42"]
+        assert len(guide_chunks) == 1
+        assert guide_chunks[0].okf_path.startswith("guides/ifixit-appliance/")
+        assert len(guide_chunks[0].okf_sha256) == 64
+
+        doc = read_compiled_okf_document(guide_chunks[0].okf_path, okf_dir=local_tmp)
+        assert doc and doc["sha256"] == guide_chunks[0].okf_sha256
+        assert read_compiled_okf_document("../outside.md", okf_dir=local_tmp) is None
+
+        manifest_path = build_okf_manifest_index(compiled["documents"], okf_dir=local_tmp)
+        assert manifest_path.is_file()
+        monkeypatch.setattr(
+            server,
+            "list_compiled_okf_index",
+            lambda q="", doc_type="all", limit=80: {
+                "ready": True,
+                "total": 1,
+                "doc_types": {"okf_repair_guide": 1},
+                "documents": [{"path": guide_chunks[0].okf_path, "doc_type": "okf_repair_guide", "title": "Relay Repair Guide", "tags": ["washing-machine"], "metadata": {}, "sha256": guide_chunks[0].okf_sha256}],
+            },
+        )
+        with TestClient(server.app) as client:
+            idx = client.get("/api/rag/okf").json()
+            assert idx["ready"] is True and idx["total"] == 1
+            assert client.get("/api/rag/okf/missing/doc.md").status_code == 404
+    finally:
+        shutil.rmtree(local_tmp, ignore_errors=True)
+
+
 def test_live_lancedb_rag_database_serves_english_and_hinglish_queries():
     from voiceops.rag_store import live_rag_store
 
@@ -243,8 +303,12 @@ def test_live_lancedb_rag_database_serves_english_and_hinglish_queries():
         pytest.skip("Optional runtime LanceDB RAG index not populated.")
     stats = rag.stats()
     assert stats["total_chunks"] >= 1000
+    assert stats.get("okf_verified") is True
     en = rag.search("washing machine door lock control board relay", mode="hybrid", limit=3)
     assert en["hits"]
+    assert en["hits"][0]["okf_path"] and len(en["hits"][0]["okf_sha256"]) == 64
+    verified = read_compiled_okf_document(en["hits"][0]["okf_path"])
+    assert verified and verified["sha256"] == en["hits"][0]["okf_sha256"]
     assert any("washer" in (h["model"] + h["title"] + h["category"]).lower() or "washing machine" in h["category"].lower() for h in en["hits"])
     hi = rag.search("वाशिंग मशीन स्पिन नहीं कर रही", mode="hybrid", limit=3)
     assert hi["hits"]

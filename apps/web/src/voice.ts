@@ -63,6 +63,7 @@ export type ManualSource = {
   checksum: string;
   step_id: string;
   step_text: string;
+  okf_path?: string;
 };
 
 export type ManualSupportSummary = {

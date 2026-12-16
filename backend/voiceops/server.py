@@ -340,6 +340,63 @@ async def rag_stats():
         return {"ready": False, "engine": "lancedb", "total_chunks": 0, "total_docs": 0, "categories": {}, "sources": {}, "disk_mb": 0.0}
 
 
+def list_compiled_okf_index(
+    q: str = "",
+    doc_type: str = "all",
+    limit: int = 80,
+) -> dict:
+    from voiceops.rag_okf import DEFAULT_RAG_OKF_DIR
+
+    manifest = DEFAULT_RAG_OKF_DIR.parent / "okf_index.json"
+    if not manifest.is_file():
+        return {"ready": False, "total": 0, "doc_types": {}, "documents": []}
+    import json
+
+    docs = json.loads(manifest.read_text(encoding="utf-8"))
+    type_counts: dict[str, int] = {}
+    for doc in docs:
+        t = doc.get("doc_type") or "unknown"
+        type_counts[t] = type_counts.get(t, 0) + 1
+    needle = q.strip().lower()
+    matched = []
+    for doc in docs:
+        if doc_type != "all" and doc.get("doc_type") != doc_type:
+            continue
+        if needle:
+            meta_vals = " ".join(str(v) for v in (doc.get("metadata") or {}).values())
+            haystack = f"{doc.get('title', '')} {doc.get('path', '')} {' '.join(doc.get('tags') or [])} {meta_vals}".lower()
+            if needle not in haystack:
+                continue
+        matched.append(doc)
+        if len(matched) >= limit:
+            break
+    return {
+        "ready": True,
+        "total": len(docs),
+        "doc_types": type_counts,
+        "documents": matched,
+    }
+
+
+@app.get("/api/rag/okf")
+async def rag_okf_index(
+    q: str = Query(default="", max_length=200),
+    doc_type: str = Query(default="all", max_length=60),
+    limit: int = Query(default=80, ge=1, le=200),
+):
+    return await asyncio.to_thread(list_compiled_okf_index, q, doc_type, limit)
+
+
+@app.get("/api/rag/okf/{doc_path:path}")
+async def rag_okf_document(doc_path: str):
+    from voiceops.rag_okf import read_compiled_okf_document
+
+    doc = await asyncio.to_thread(read_compiled_okf_document, doc_path)
+    if not doc:
+        raise HTTPException(404, "Compiled OKF document not found.")
+    return doc
+
+
 @app.get("/api/rag/search")
 async def rag_search(
     q: str = Query(default="", max_length=300),

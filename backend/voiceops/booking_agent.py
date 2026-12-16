@@ -334,6 +334,26 @@ class BookingLLM(OwnedLLM):
                 else "plain spoken English"
             )
         )
+        okf_sources = [
+            {
+                "passage_id": hit["chunk_id"],
+                "model_id": hit["model"],
+                "revision": hit.get("okf_doc_type") or "okf",
+                "page": 1,
+                "section": hit["section"],
+                "title": hit["title"],
+                "checksum": hit["okf_sha256"],
+                "step_id": f"{hit['chunk_id']}.1",
+                "step_text": (hit["steps"][0] if hit.get("steps") else hit["text"])[:240],
+                "okf_path": hit["okf_path"],
+            }
+            for hit in hits
+            if hit.get("okf_path") and hit.get("okf_sha256")
+        ]
+
+        def _commit_sources():
+            self.dialogue.emit("rag_sources", response_id=response_id, sources=context_items)
+
         try:
             async with asyncio.timeout(15):
                 completion = await self._client.chat.completions.create(
@@ -359,12 +379,17 @@ class BookingLLM(OwnedLLM):
             self.workflow.current(response_id)
             answer = (completion.choices[0].message.content or "").strip()
             if answer:
-                self.dialogue.emit("rag_sources", response_id=response_id, sources=context_items)
+                if okf_sources:
+                    self.dialogue.attach_sources(response_id, okf_sources, _commit_sources)
+                else:
+                    _commit_sources()
                 return answer
         except (APIError, TimeoutError, IndexError, ValueError, TypeError):
             pass
         top = hits[0]
         first_step = top["steps"][0] if top.get("steps") else top["title"]
+        if okf_sources:
+            self.dialogue.attach_sources(response_id, okf_sources, _commit_sources)
         return f"From the {top['model']} guide ({top['title']}): {first_step}"
 
     async def _case_advice(self, text, response_id):

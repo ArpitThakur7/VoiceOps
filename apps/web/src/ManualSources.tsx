@@ -8,32 +8,65 @@ function Passage({ source }: { source: ManualSource }) {
     const abort = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/manuals/passages/" + encodeURIComponent(source.passage_id),
-          { signal: abort.signal });
+        if (source.okf_path) {
+          const encoded = source.okf_path.split("/").map(encodeURIComponent).join("/");
+          const response = await fetch("/api/rag/okf/" + encoded, { signal: abort.signal });
+          if (!response.ok) throw new Error();
+          const doc = await response.json();
+          if (doc.sha256 !== source.checksum || !doc.body) throw new Error();
+          if (!abort.signal.aborted) setText(doc.body);
+          return;
+        }
+        const response = await fetch(
+          "/api/manuals/passages/" + encodeURIComponent(source.passage_id),
+          { signal: abort.signal },
+        );
         if (!response.ok) throw new Error();
         const passage = await response.json();
-        if (passage.sha256 !== source.checksum || passage.passage_id !== source.passage_id || !passage.text) throw new Error();
+        if (passage.sha256 !== source.checksum || passage.passage_id !== source.passage_id || !passage.text)
+          throw new Error();
         if (!abort.signal.aborted) setText(passage.text);
       } catch {
-        if (!abort.signal.aborted) setError("Could not load this manual revision. Close and reopen the source to retry.");
+        if (!abort.signal.aborted)
+          setError("Could not load this verified source revision. Close and reopen the source to retry.");
       }
     }
     void load();
     return () => abort.abort();
-  }, [source.passage_id, source.checksum]);
+  }, [source.passage_id, source.checksum, source.okf_path]);
   return text ? <blockquote>{text}</blockquote> : <p role="status">{error || "Loading passage…"}</p>;
 }
 
 function Source({ source }: { source: ManualSource }) {
   const [open, setOpen] = useState(false);
-  return <details className="manual-source" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{source.section} <small>{source.model_id} · Rev. {source.revision} · p. {source.page}</small></summary>
-    {open && <>
-      <Passage source={source} />
-      <a href={"/api/manuals/passages/" + encodeURIComponent(source.passage_id) + "/pdf#page=" + source.page}
-        target="_blank" rel="noopener noreferrer">Open PDF at page {source.page} ↗</a>
-    </>}
-  </details>;
+  return (
+    <details className="manual-source" onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>
+        {source.section}{" "}
+        <small>
+          {source.model_id} · {source.okf_path ? `OKF ${source.checksum.slice(0, 10)}` : `Rev. ${source.revision} · p. ${source.page}`}
+        </small>
+      </summary>
+      {open && (
+        <>
+          <Passage source={source} />
+          {source.okf_path ? (
+            <small className="okf-tag">
+              Verified OKF · {source.okf_path} (sha256 {source.checksum.slice(0, 12)})
+            </small>
+          ) : (
+            <a
+              href={"/api/manuals/passages/" + encodeURIComponent(source.passage_id) + "/pdf#page=" + source.page}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open PDF at page {source.page} ↗
+            </a>
+          )}
+        </>
+      )}
+    </details>
+  );
 }
 
 export function ManualSources({ sources }: { sources?: ManualSource[] }) {

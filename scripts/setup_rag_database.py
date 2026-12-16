@@ -10,7 +10,8 @@ import httpx
 
 from voiceops.config import ROOT
 from voiceops.okf import OKF_ROOT, load_bundle
-from voiceops.rag_store import LanceRAGStore, RAGChunk, chunk_guide
+from voiceops.rag_okf import DEFAULT_RAG_OKF_DIR, build_okf_manifest_index, compile_rag_okf_bundle
+from voiceops.rag_store import LanceRAGStore, RAGChunk, chunk_guide, chunk_okf_documents
 
 MYFIXIT_BASE = "https://raw.githubusercontent.com/rub-ksv/MyFixit-Dataset/master/jsons"
 DEFAULT_DATASETS = ("Appliance", "Household", "Electronics")
@@ -147,9 +148,9 @@ def download_dataset(name: str, *, refresh: bool = False) -> Path:
     return target
 
 
-def parse_myfixit_file(path: Path, dataset_name: str, max_docs: int = 0) -> list[RAGChunk]:
+def extract_myfixit_guides(path: Path, dataset_name: str, max_docs: int = 0) -> list[dict]:
     source = f"ifixit-{dataset_name.lower()}"
-    chunks: list[RAGChunk] = []
+    guides: list[dict] = []
     docs_parsed = 0
     with path.open("r", encoding="utf-8") as fh:
         for line in fh:
@@ -176,24 +177,43 @@ def parse_myfixit_file(path: Path, dataset_name: str, max_docs: int = 0) -> list
             category = normalize_category(raw_cat, ancestors, title)
             tools = [str(t.get("Name") or "").strip() for t in (item.get("Toolbox") or []) if t.get("Name")]
             guid_id = str(item.get("Guidid") or f"{dataset_name}-{docs_parsed}")
-            chunks.extend(
-                chunk_guide(
-                    doc_id=f"{source}:{guid_id}",
-                    source=source,
-                    category=category,
-                    model=raw_cat,
-                    title=title,
-                    steps=steps,
-                    tools=tools,
-                    url=str(item.get("Url") or ""),
-                    language="en",
-                    steps_per_chunk=3,
-                    max_chars=580,
-                )
+            guides.append(
+                {
+                    "doc_id": f"{source}:{guid_id}",
+                    "source": source,
+                    "category": category,
+                    "model": raw_cat,
+                    "title": title,
+                    "steps": steps,
+                    "tools": tools,
+                    "url": str(item.get("Url") or ""),
+                    "language": "en",
+                }
             )
             docs_parsed += 1
             if max_docs > 0 and docs_parsed >= max_docs:
                 break
+    return guides
+
+
+def parse_myfixit_file(path: Path, dataset_name: str, max_docs: int = 0) -> list[RAGChunk]:
+    chunks: list[RAGChunk] = []
+    for item in extract_myfixit_guides(path, dataset_name, max_docs=max_docs):
+        chunks.extend(
+            chunk_guide(
+                doc_id=item["doc_id"],
+                source=item["source"],
+                category=item["category"],
+                model=item["model"],
+                title=item["title"],
+                steps=item["steps"],
+                tools=item["tools"],
+                url=item["url"],
+                language=item["language"],
+                steps_per_chunk=3,
+                max_chars=580,
+            )
+        )
     return chunks
 
 
@@ -283,17 +303,36 @@ def main():
     parser.add_argument("--benchmark", action="store_true", help="Run retrieval latency/recall check after build")
     args = parser.parse_args()
 
-    all_chunks: list[RAGChunk] = []
-    all_chunks.extend(parse_okf_bundle())
-    all_chunks.extend(parse_bilingual_faqs())
+    guides: list[dict] = [{**item, "source": "hinglish-faq"} for item in _BILINGUAL_APPLIANCE_FAQS]
     for name in args.datasets:
         raw_path = download_dataset(name, refresh=args.refresh)
-        all_chunks.extend(parse_myfixit_file(raw_path, name, max_docs=args.max_docs_per_dataset))
+        guides.extend(extract_myfixit_guides(raw_path, name, max_docs=args.max_docs_per_dataset))
 
-    print(f"Prepared {len(all_chunks)} RAG chunks across {len({c.doc_id for c in all_chunks})} documents.")
+    print(f"Compiling and validating OKF vault for {len(guides)} guides + core OKF bundle...", flush=True)
+    t_okf = time.perf_counter()
+    compiled = compile_rag_okf_bundle(guides, okf_dir=DEFAULT_RAG_OKF_DIR, core_okf_dir=OKF_ROOT, validate=True)
+    build_okf_manifest_index(compiled["documents"], okf_dir=DEFAULT_RAG_OKF_DIR)
+    print(
+        f"Validated OKF vault: {compiled['total_documents']} OKF files across {compiled['categories']} category hubs "
+        f"({time.perf_counter() - t_okf:.2f}s).",
+        flush=True,
+    )
+
+    all_chunks = chunk_okf_documents(compiled["documents"])
+    print(f"Prepared {len(all_chunks)} OKF-verified RAG chunks across {len({c.doc_id for c in all_chunks})} documents.", flush=True)
     store = LanceRAGStore()
     t0 = time.perf_counter()
-    summary = store.ingest_chunks(all_chunks, replace=True, batch_size=64, build_vector_index=True)
+    summary = store.ingest_chunks(
+        all_chunks,
+        replace=True,
+        batch_size=64,
+        commit_batch=2048,
+        build_vector_index=True,
+        extra_stats={
+            "okf_documents_vault": compiled["total_documents"],
+            "okf_categories": compiled["categories"],
+        },
+    )
     summary["wall_seconds"] = round(time.perf_counter() - t0, 2)
     print(json.dumps(summary, indent=2))
     if args.benchmark:
